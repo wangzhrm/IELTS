@@ -18,7 +18,11 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
 .btn:hover{border-color:#b9c8d8;background:#f8fafc}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.primary:hover{background:#115b96}
 .btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn:disabled{opacity:.55;cursor:not-allowed}
-.input,.textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;background:#fff;color:var(--ink)}
+.btn.sm{padding:5px 9px;font-size:12px}.btn.danger{color:var(--red);border-color:#f0c9c4}.btn.danger:hover{background:#fdf0ee;border-color:var(--red)}
+.input,.textarea,.select{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;background:#fff;color:var(--ink)}
+.grid{display:grid;gap:12px}.cols-3{grid-template-columns:repeat(3,1fr)}.cols-2{grid-template-columns:repeat(2,1fr)}
+.field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}.field .row>*{flex:1}
+@media(max-width:960px){.cols-3,.cols-2{grid-template-columns:1fr}}
 .textarea{resize:vertical}.input:focus,.textarea:focus{outline:2px solid #bcd8f2;border-color:var(--blue)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .small{font-size:12px}.muted{color:var(--muted)}
@@ -94,7 +98,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 <div class="wrap">
   <section class="card">
     <h1>把雅思阅读 PDF 转成 HTML</h1>
-    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并生成可直接作答的控件。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
+    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并生成可直接作答的控件。生成后可用修改意见让千问直接调整 HTML（无需重新识别），并保存到下方目录的 Category › Volume › Test 中。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
     <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
     <div class="filelist" id="fileList">未选择文件。</div>
     <div class="row" style="margin-top:14px">
@@ -103,6 +107,34 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
     </div>
     <div class="notice" id="status" style="display:none"></div>
     <div class="progress"><div id="progress"></div></div>
+  </section>
+
+  <section class="card" id="catalogCard">
+    <div class="panel-title"><h2>题库目录 · Category › Volume › Test</h2><div class="actions">
+      <button class="btn sm" id="initCatalogBtn">初始化 Cambridge / V1-21 / T1-4</button>
+      <button class="btn sm" id="reloadCatalogBtn">刷新目录</button>
+    </div></div>
+    <div class="grid cols-3">
+      <div class="field"><span>Category</span><div class="row">
+        <select class="select" id="catSelect"></select>
+        <button class="btn sm" id="catAddBtn" title="新增分类">+</button>
+        <button class="btn sm" id="catRenameBtn" title="重命名">改</button>
+        <button class="btn sm danger" id="catDeleteBtn" title="删除">×</button>
+      </div></div>
+      <div class="field"><span>Volume</span><div class="row">
+        <select class="select" id="volSelect"></select>
+        <button class="btn sm" id="volAddBtn" title="新增卷">+</button>
+        <button class="btn sm" id="volRenameBtn" title="重命名/改编号">改</button>
+        <button class="btn sm danger" id="volDeleteBtn" title="删除">×</button>
+      </div></div>
+      <div class="field"><span>Test</span><div class="row">
+        <select class="select" id="testSelect"></select>
+        <button class="btn sm" id="testAddBtn" title="新增测试">+</button>
+        <button class="btn sm" id="testRenameBtn" title="重命名/改编号">改</button>
+        <button class="btn sm danger" id="testDeleteBtn" title="删除">×</button>
+      </div></div>
+    </div>
+    <div class="small muted" id="catalogHint" style="margin-top:10px">正在加载目录…</div>
   </section>
 
   <section class="card result-grid" id="result" style="display:none">
@@ -116,6 +148,16 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
       </div>
       <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，右侧实时预览"></textarea>
       <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。作答控件按题型自动生成，不会写进源码。</div>
+      <div class="panel" style="margin-top:12px;background:#fbfdff">
+        <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
+        <textarea id="editInstruction" class="textarea" style="min-height:76px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><span class="small muted">修改意见会连同当前源码一起发给云端千问，只改 HTML、不重新识别 PDF。</span></div>
+      </div>
+      <div class="panel" style="margin-top:12px">
+        <div class="panel-title"><h2>保存到题库</h2></div>
+        <div class="row" style="margin-bottom:8px"><span class="small muted">目标：</span><span class="small" id="saveTarget">未选择</span></div>
+        <div class="row"><button class="btn green" id="saveHtmlBtn">保存 HTML 到当前 Test</button><button class="btn" id="loadHtmlBtn">读取当前 Test 的 HTML</button><button class="btn danger" id="clearHtmlBtn">清空该 Test 的 HTML</button></div>
+      </div>
       <div class="image-strip" id="imageStrip"></div>
     </div>
     <div class="holder">
@@ -470,7 +512,108 @@ function clearAll() {
   state.images = []; state.pages = []; state.answers = {};
 }
 
+/* ============ 题库目录管理 ============ */
+state.catalog = [];
+function cat() { return state.catalog.find(c => c.id === state.selCat); }
+function vol() { return cat()?.volumes.find(v => v.id === state.selVol); }
+function test() { return vol()?.tests.find(t => t.id === state.selTest); }
+function renderCatalogSelects() {
+  const cs = document.getElementById('catSelect'), vs = document.getElementById('volSelect'), ts = document.getElementById('testSelect');
+  cs.innerHTML = state.catalog.map(c => `<option value="${esc(c.id)}" ${c.id===state.selCat?'selected':''}>${esc(c.name)}</option>`).join('');
+  const c = cat();
+  vs.innerHTML = (c?.volumes || []).map(v => `<option value="${esc(v.id)}" ${v.id===state.selVol?'selected':''}>${esc(v.title)} (${v.number})</option>`).join('');
+  const v = vol();
+  ts.innerHTML = (v?.tests || []).map(t => `<option value="${esc(t.id)}" ${t.id===state.selTest?'selected':''}>${esc(t.title)} (${t.number})${t.hasHtml?' ●':''}</option>`).join('');
+  const t = test();
+  document.getElementById('saveTarget').textContent = c && v && t ? `${c.name} › ${v.title} › ${t.title}${t.hasHtml?'（已有 HTML）':''}` : '未选择';
+  const total = state.catalog.reduce((a,c)=>a+c.volumes.reduce((b,v)=>b+v.tests.length,0),0);
+  document.getElementById('catalogHint').textContent = `共 ${state.catalog.length} 个分类、${state.catalog.reduce((a,c)=>a+c.volumes.length,0)} 个 Volume、${total} 个 Test。● 表示该 Test 已保存 HTML。`;
+}
+async function loadCatalog(keepSelection = true) {
+  try {
+    const r = await api('catalog.get');
+    state.catalog = r.categories || [];
+    if (!state.catalog.length) { await api('catalog.init'); return loadCatalog(false); }
+    const keep = keepSelection && cat();
+    state.selCat = keep ? state.selCat : state.catalog[0]?.id;
+    state.selVol = keep && vol() ? state.selVol : cat()?.volumes[0]?.id;
+    state.selTest = keep && test() ? state.selTest : vol()?.tests[0]?.id;
+    renderCatalogSelects();
+  } catch (e) { toast('目录加载失败：' + e.message, true); }
+}
+
+/* ============ AI 修改 / 保存 ============ */
+async function aiEdit() {
+  const html = document.getElementById('htmlSource').value;
+  const instruction = document.getElementById('editInstruction').value.trim();
+  if (!html) return toast('还没有 HTML 内容', true);
+  if (!instruction) return toast('请填写修改意见', true);
+  try {
+    setStatus('正在让千问按你的意见修改 HTML…', 60);
+    const r = await uploadAndRun('ai.editHtml', { html, instruction }, 62, 92);
+    const out = String(r.html || '').trim();
+    if (!out) throw new Error('AI 未返回 HTML');
+    document.getElementById('htmlSource').value = out;
+    renderPreview();
+    setStatus('完成：AI 已按修改意见更新 HTML。', 100);
+    toast('AI 已修改 HTML');
+  } catch (e) { setStatus('修改失败：' + e.message, 0); toast(e.message, true); }
+}
+async function saveHtml() {
+  const t = test();
+  if (!t) return toast('请先在上方目录选择一个 Test', true);
+  const html = document.getElementById('htmlSource').value;
+  if (!html) return toast('还没有 HTML 内容', true);
+  try {
+    await api('html.save', { testId: t.id, html });
+    t.hasHtml = true;
+    renderCatalogSelects();
+    toast(`已保存到 ${cat().name} › ${vol().title} › ${t.title}`);
+  } catch (e) { toast('保存失败：' + e.message, true); }
+}
+async function loadHtml() {
+  const t = test();
+  if (!t) return toast('请先在上方目录选择一个 Test', true);
+  try {
+    const r = await api('html.get', { testId: t.id });
+    if (!r.html) return toast('该 Test 还没有保存 HTML', true);
+    if (!confirm('加载会替换当前源码与识别出的图片标记，确定继续？')) return;
+    document.getElementById('htmlSource').value = r.html;
+    state.images = []; renderImageStrip(); renderPreview();
+    document.getElementById('result').style.display = 'grid';
+    toast(`已加载 ${t.title} 的 HTML`);
+  } catch (e) { toast('读取失败：' + e.message, true); }
+}
+async function clearHtml() {
+  const t = test();
+  if (!t) return toast('请先选择一个 Test', true);
+  if (!confirm(`确定清空 ${t.title} 已保存的 HTML？`)) return;
+  try { await api('html.clear', { testId: t.id }); t.hasHtml = false; renderCatalogSelects(); toast('已清空'); }
+  catch (e) { toast('清空失败：' + e.message, true); }
+}
+
 /* ============ 事件绑定 ============ */
+document.getElementById('catSelect').onchange = e => { state.selCat = e.target.value; state.selVol = cat()?.volumes[0]?.id; state.selTest = vol()?.tests[0]?.id; renderCatalogSelects(); };
+document.getElementById('volSelect').onchange = e => { state.selVol = e.target.value; state.selTest = vol()?.tests[0]?.id; renderCatalogSelects(); };
+document.getElementById('testSelect').onchange = e => { state.selTest = e.target.value; renderCatalogSelects(); };
+document.getElementById('reloadCatalogBtn').onclick = () => loadCatalog();
+document.getElementById('initCatalogBtn').onclick = async () => {
+  if (!confirm('初始化会在当前分类下补齐 Volume 1-21、每个 Volume 下 Test 1-4（已有的不重复创建）。继续？')) return;
+  try { await api('catalog.init'); await loadCatalog(); toast('目录已初始化'); } catch (e) { toast('初始化失败：' + e.message, true); }
+};
+document.getElementById('catAddBtn').onclick = async () => { const name = prompt('新分类名称：'); if (!name) return; try { const r = await api('category.add', { name }); await loadCatalog(); state.selCat = r.id; renderCatalogSelects(); toast('已新增分类'); } catch(e){ toast(e.message,true); } };
+document.getElementById('catRenameBtn').onclick = async () => { const c = cat(); if (!c) return; const name = prompt('重命名分类：', c.name); if (!name) return; try { await api('category.rename', { id: c.id, name }); await loadCatalog(); toast('已重命名'); } catch(e){ toast(e.message,true); } };
+document.getElementById('catDeleteBtn').onclick = async () => { const c = cat(); if (!c) return; if (!confirm(`确定删除分类「${c.name}」及其下所有 Volume/Test？`)) return; try { await api('category.delete', { categoryId: c.id }); await loadCatalog(false); toast('已删除'); } catch(e){ toast(e.message,true); } };
+document.getElementById('volAddBtn').onclick = async () => { const c = cat(); if (!c) return; const n = prompt('新 Volume 编号：', String(c.volumes.length+1)); if (!n) return; try { await api('volume.add', { categoryId: c.id, number: Number(n) }); await loadCatalog(); toast('已新增 Volume'); } catch(e){ toast(e.message,true); } };
+document.getElementById('volRenameBtn').onclick = async () => { const v = vol(); if (!v) return; const title = prompt('Volume 名称：', v.title); if (!title) return; const n = prompt('Volume 编号：', String(v.number)); if (!n) return; try { await api('volume.rename', { id: v.id, title, number: Number(n) }); await loadCatalog(); toast('已更新 Volume'); } catch(e){ toast(e.message,true); } };
+document.getElementById('volDeleteBtn').onclick = async () => { const v = vol(); if (!v) return; if (!confirm(`确定删除 ${v.title} 及其下所有 Test？`)) return; try { await api('volume.delete', { id: v.id }); await loadCatalog(false); toast('已删除'); } catch(e){ toast(e.message,true); } };
+document.getElementById('testAddBtn').onclick = async () => { const v = vol(); if (!v) return; const n = prompt('新 Test 编号：', String(v.tests.length+1)); if (!n) return; try { await api('test.add', { volumeId: v.id, number: Number(n) }); await loadCatalog(); toast('已新增 Test'); } catch(e){ toast(e.message,true); } };
+document.getElementById('testRenameBtn').onclick = async () => { const t = test(); if (!t) return; const title = prompt('Test 名称：', t.title); if (!title) return; const n = prompt('Test 编号：', String(t.number)); if (!n) return; try { await api('test.rename', { id: t.id, title, number: Number(n) }); await loadCatalog(); toast('已更新 Test'); } catch(e){ toast(e.message,true); } };
+document.getElementById('testDeleteBtn').onclick = async () => { const t = test(); if (!t) return; if (!confirm(`确定删除 ${t.title}？`)) return; try { await api('test.delete', { id: t.id }); await loadCatalog(false); toast('已删除'); } catch(e){ toast(e.message,true); } };
+document.getElementById('aiEditBtn').onclick = aiEdit;
+document.getElementById('saveHtmlBtn').onclick = saveHtml;
+document.getElementById('loadHtmlBtn').onclick = loadHtml;
+document.getElementById('clearHtmlBtn').onclick = clearHtml;
 document.getElementById('pdfFiles').onchange = e => {
   const files = selectedPdfs();
   document.getElementById('fileList').textContent = files.length
@@ -498,6 +641,7 @@ async function ping() {
   catch (e) { el.textContent = '云端检测失败：' + e.message; }
 }
 ping();
+loadCatalog();
 </script>
 </body>
 </html>
