@@ -11,7 +11,7 @@
 body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#000;background:#fff}
 .hidden{display:none!important}
 button{font-family:inherit;cursor:pointer}
-/* ---------- 教师 / 学生首页 ---------- */
+/* 首页 */
 .home{max-width:980px;margin:0 auto;padding:24px}
 .home h1{font-size:22px;margin:0 0 16px}
 .tabs button{padding:8px 16px;border:1px solid #999;background:#f2f2f2;margin-right:6px}
@@ -21,12 +21,13 @@ button{font-family:inherit;cursor:pointer}
 .card input[type=text],.card input[type=password]{width:100%;padding:6px;margin-top:4px}
 .primary{padding:8px 18px;background:#1f5fa8;color:#fff;border:none;margin-top:10px}
 .primary:disabled{background:#999}
-pre#log{background:#111;color:#9f9;padding:10px;height:200px;overflow:auto;font-size:12px;white-space:pre-wrap}
+pre#log{background:#111;color:#9f9;padding:10px;height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
 table{border-collapse:collapse;width:100%;margin-top:10px}
 td,th{border:1px solid #bbb;padding:5px 8px;text-align:left;font-size:13px;vertical-align:top}
 td input{width:100%;padding:3px}
 .plist button{display:block;width:100%;text-align:left;padding:10px;margin:6px 0;border:1px solid #bbb;background:#fff}
-/* ---------- 考试界面（仿 IELTS Online） ---------- */
+.warn{color:#a40;font-size:13px;margin-top:8px}
+/* 考试界面 */
 #exam{height:100vh;display:flex;flex-direction:column}
 .topbar{height:46px;background:#2b2b2b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;flex-shrink:0}
 .topbar .timer{background:#fff;color:#000;padding:4px 12px;font-weight:bold;font-size:16px}
@@ -50,7 +51,6 @@ img.fig{display:block;max-width:100%;margin:14px auto;border:1px solid #ccc;back
 .part{display:inline-flex;align-items:center;padding:0 10px;border-right:1px solid #aaa;font-size:13px;font-weight:bold}
 .qnav{width:28px;height:28px;border:1px solid #777;background:#fff;font-size:12px}
 .qnav.done{background:#9cc3ea}
-/* 结果弹窗 */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9}
 .modal .card{background:#fff;width:min(680px,94vw);max-height:86vh;overflow:auto;margin:0}
 .ok{color:#080;font-weight:bold}.bad{color:#c00;font-weight:bold}
@@ -99,6 +99,7 @@ img.fig{display:block;max-width:100%;margin:14px auto;border:1px solid #ccc;back
 /* ================= 配置 ================= */
 const CONFIG = {
   ENV: 'civil-prawn-d0gflguvzee35fad8',
+  REGION: 'ap-shanghai',
   KEY: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjZkN2IyMmIyLWI4NjktNDNjNy04NGY0LWY0NTE2MDgxNDRhNSJ9.eyJpc3MiOiJodHRwczovL2NpdmlsLXByYXduLWQwZ2ZsZ3V2emVlMzVmYWQ4LmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsImV4cCI6NDA5ODg1NDQzMywiaWF0IjoxNzk1MTcxMjMzLCJub25jZSI6IlpOYXlDMXJ5VERxTmg1UFpFM0pxN3ciLCJhdF9oYXNoIjoiWk5heUMxcnlURHFOaDVQWkUzSnE3dyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.udoyytgC9Z6QZjHnz7-v9rtM7K2C6PVYhVX9KgOrx76Q_j4phvYpItbrMc8eAfRiewAzXvyW2heL2U3mTofad8-q10i5R8TyJ6ZsR80qzsTs6CcAk699o3uAhB0E5QTa7GqEDrhlnVtu9Bi9-DroWgMMgV6CXgLCz-d0h1YQq1AReBNe1JNJv7MYMQG08YGmUEqgfgGlKwB-G7YJ5Ya6b3WLEVNLRBAPHOCMa8ExCiy9fAK1oDRyBlLq4ieH7pOaMriPYm7Y7C0XyemeLQ_0E5PDRPg9QNTCenwDG3usKCKV9hZGeiVmTKZHPYFBMgwM-iBlOslXPAjDW3Au8u85Jw',
   QWEN_URL: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
   QWEN_MODEL: 'qwen-vl-max',
@@ -114,19 +115,42 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
 const BANDS = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5]];
 
-let app = null, db = null;
+/* 把任意错误对象转成可读文本（修复之前显示 undefined 的问题） */
+function errMsg(e) {
+  if (!e) return '未知错误';
+  if (typeof e === 'string') return e;
+  if (e.message) return e.message + (e.code ? ` (code: ${e.code})` : '');
+  if (e.errMsg) return e.errMsg;
+  try { return JSON.stringify(e); } catch { return String(e); }
+}
+
+function log(m) {
+  const el = $('log');
+  el.textContent += m + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+let app = null, db = null, loginOk = false;
 const S = { paper: null, answers: {}, urls: {}, left: 0, timer: null };
 
-function log(m) { const el = $('log'); el.textContent += m + '\n'; el.scrollTop = el.scrollHeight; }
-
+/* ================= CloudBase 初始化 ================= */
 async function initCloud() {
   if (app) return;
-  app = cloudbase.init({ env: CONFIG.ENV, accessKey: CONFIG.KEY });
-  await app.auth().signInAnonymously();
+  if (typeof cloudbase === 'undefined') throw new Error('CloudBase SDK 未加载，请检查网络或 SDK 地址');
+  app = cloudbase.init({ env: CONFIG.ENV, region: CONFIG.REGION, accessKey: CONFIG.KEY });
+  try {
+    await app.auth().signInAnonymously();
+    loginOk = true;
+    log('CloudBase 匿名登录成功');
+  } catch (e) {
+    loginOk = false;
+    log('匿名登录失败：' + errMsg(e));
+    log('请检查：1) 控制台“安全配置”中是否添加了 wangzhrm.github.io；2) 是否开启了匿名登录；3) 环境 ID 与地域是否正确');
+  }
   db = app.database();
 }
 
-/* ================= 千问识别提示词 ================= */
+/* ================= 千问识别 ================= */
 const PROMPT = `You are an expert IELTS Academic Reading transcriber. The image is ONE page of an IELTS Reading test.
 Return ONLY a JSON object (no markdown, no commentary) with this schema:
 {
@@ -160,13 +184,13 @@ async function askQwen(imgUrl, key) {
   });
   if (!res.ok) throw new Error(`千问接口 ${res.status}: ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
-  const txt = j.choices[0].message.content.replace(/```json|```/g, '');
+  const txt = String(j.choices[0].message.content).replace(/```json|```/g, '');
   const m = txt.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('模型未返回 JSON');
   return JSON.parse(m[0]);
 }
 
-/* ================= 按坐标截图并上传 CloudBase ================= */
+/* ================= 按坐标截图并上传云存储 ================= */
 async function uploadCrop(canvas, bbox, name) {
   const [a, b, c, d] = bbox.map(v => Math.max(0, Math.min(1000, v)) / 1000);
   const sx = Math.round(a * canvas.width), sy = Math.round(b * canvas.height);
@@ -181,7 +205,7 @@ async function uploadCrop(canvas, bbox, name) {
   return up.fileID;
 }
 
-/* ================= 合并每页识别结果 ================= */
+/* ================= 合并识别结果 ================= */
 const labelOf = (o, isMatch, i) => {
   const re = isMatch ? /^\s*([ivxlcdm]+|[A-Za-z])[.)\s]/i : /^\s*([A-Za-z])[.)\s]/;
   const m = String(o).match(re);
@@ -240,7 +264,7 @@ async function parseFiles(files, key) {
       log(`第 ${pageNo} 页：调用千问识别…`);
       let r;
       try { r = await askQwen(canvas.toDataURL('image/jpeg', 0.9), key); }
-      catch (e) { log(`  失败：${e.message}`); continue; }
+      catch (e) { log(`  失败：${errMsg(e)}`); continue; }
       await mergePage(map, r, canvas, `${tag}_p${pageNo}`);
     }
   }
@@ -277,8 +301,11 @@ $('btnParse').onclick = async () => {
     paper._id = res.id;
     log(`已保存到云数据库，id=${paper._id}`);
     renderReview(paper);
-  } catch (e) { log('错误：' + e.message); }
-  finally { $('btnParse').disabled = false; }
+  } catch (e) {
+    log('错误：' + errMsg(e));
+  } finally {
+    $('btnParse').disabled = false;
+  }
 };
 
 function renderReview(p) {
@@ -290,13 +317,15 @@ function renderReview(p) {
   h += `</table><button class="primary" id="btnSaveAns">保存答案</button>`;
   $('reviewBox').innerHTML = h;
   $('btnSaveAns').onclick = async () => {
-    document.querySelectorAll('[data-ans]').forEach(inp => {
-      const q = p.questions.find(x => x.no == inp.dataset.ans);
-      if (q) q.answer = inp.value.trim() || null;
-    });
-    await initCloud();
-    await db.collection(CONFIG.PAPERS).doc(p._id).update({ questions: p.questions });
-    log('答案已更新');
+    try {
+      document.querySelectorAll('[data-ans]').forEach(inp => {
+        const q = p.questions.find(x => x.no == inp.dataset.ans);
+        if (q) q.answer = inp.value.trim() || null;
+      });
+      await initCloud();
+      await db.collection(CONFIG.PAPERS).doc(p._id).update({ questions: p.questions });
+      log('答案已更新');
+    } catch (e) { log('保存答案失败：' + errMsg(e)); }
   };
 }
 
@@ -307,28 +336,36 @@ async function loadPapers() {
     await initCloud();
     const r = await db.collection(CONFIG.PAPERS).get();
     const list = r.data.sort((a, b) => b.createdAt - a.createdAt);
-    $('paperList').innerHTML = list.length ? '' : '<p>暂无试卷，请先由教师上传识别。</p>';
+    $('paperList').innerHTML = '';
+    if (!list.length) $('paperList').innerHTML = '<p>暂无试卷，请先由教师上传识别。</p>';
     list.forEach(p => {
       const b = document.createElement('button');
       b.textContent = `${p.title}（${p.passages?.length || 0} 篇 / ${p.questions?.length || 0} 题）`;
       b.onclick = () => openPaper(p);
       $('paperList').appendChild(b);
     });
-  } catch (e) { $('paperList').innerHTML = '加载失败：' + esc(e.message); }
+  } catch (e) {
+    $('paperList').innerHTML = '<p class="warn">加载失败：' + esc(errMsg(e)) + '</p>';
+  }
 }
 
 async function openPaper(p) {
-  await initCloud();
-  S.paper = p; S.answers = {}; S.urls = {};
-  const ids = [...new Set(p.passages.flatMap(ps => ps.images.map(i => i.fileID)))];
-  if (ids.length) {
-    const r = await app.getTempFileURL({ fileList: ids });
-    r.fileList.forEach(f => S.urls[f.fileID] = f.tempFileURL);
+  try {
+    await initCloud();
+    S.paper = p; S.answers = {}; S.urls = {};
+    const ids = [...new Set(p.passages.flatMap(ps => ps.images.map(i => i.fileID)))];
+    if (ids.length) {
+      const r = await app.getTempFileURL({ fileList: ids });
+      r.fileList.forEach(f => S.urls[f.fileID] = f.tempFileURL);
+    }
+  } catch (e) {
+    alert('加载图片失败：' + errMsg(e) + '\n文章仍可显示，但图片可能无法加载。');
   }
   $('home').classList.add('hidden');
   $('exam').classList.remove('hidden');
   $('examTitle').textContent = p.title;
   renderExam(p);
+  clearInterval(S.timer);
   S.left = CONFIG.SECONDS;
   tick();
   S.timer = setInterval(tick, 1000);
@@ -396,8 +433,12 @@ function setAns(n, v) { S.answers[n] = String(v ?? '').trim(); updateNav(); }
 function updateNav() {
   document.querySelectorAll('.qnav').forEach(b => b.classList.toggle('done', !!S.answers[b.dataset.go]));
 }
-$('questions').addEventListener('change', e => { if (e.target.dataset && e.target.dataset.no) setAns(e.target.dataset.no, e.target.value); });
-$('questions').addEventListener('input', e => { if (e.target.classList.contains('blank')) setAns(e.target.dataset.no, e.target.value); });
+$('questions').addEventListener('change', e => {
+  if (e.target.dataset && e.target.dataset.no) setAns(e.target.dataset.no, e.target.value);
+});
+$('questions').addEventListener('input', e => {
+  if (e.target.classList.contains('blank')) setAns(e.target.dataset.no, e.target.value);
+});
 $('nav').addEventListener('click', e => {
   const n = e.target.dataset.go;
   if (n) document.getElementById('q' + n)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -445,7 +486,10 @@ async function saveAttempt(p, correct, total, band, used) {
       paperId: p._id, paperTitle: p.title, answers: S.answers,
       correct, total, band, usedSeconds: used, submittedAt: Date.now()
     });
-  } catch (e) { console.warn('保存成绩失败', e); }
+  } catch (e) {
+    console.warn('保存成绩失败', e);
+    log('保存成绩失败：' + errMsg(e));
+  }
 }
 </script>
 </body>
