@@ -611,7 +611,7 @@
 
   <section id="studentAdminSection" class="card" style="display:none;margin-top:16px;">
     <h2 style="margin-top:0;">Student Accounts (Shared with Reading)</h2>
-    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system.</p>
+    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system. The password is shown in the table for your reference.</p>
     <div class="stu-admin-field">
       <div><label for="wStuName">Name</label><input id="wStuName" type="text" placeholder="e.g. Zhang San"></div>
       <div><label for="wStuUser">Username</label><input id="wStuUser" type="text" placeholder="Login username"></div>
@@ -619,7 +619,7 @@
     </div>
     <div style="margin-top:12px;"><button id="wStuAddBtn" type="button">Add Student</button> <span id="wStuStatus" style="color:var(--muted);"></span></div>
     <table class="stu-admin-table">
-      <thead><tr><th>Name</th><th>Username</th><th style="width:180px;">Action</th></tr></thead>
+      <thead><tr><th>Name</th><th>Username</th><th>Password</th><th style="width:180px;">Action</th></tr></thead>
       <tbody id="wStuBody"></tbody>
     </table>
   </section>
@@ -1379,13 +1379,14 @@
 
   function renderWritingStudents(students) {
     if (!students.length) {
-      wStuBody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">No students yet.</td></tr>';
+      wStuBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No students yet.</td></tr>';
       return;
     }
     wStuBody.innerHTML = students.map(s => `
       <tr>
         <td>${esc(s.name || '')}</td>
         <td>${esc(s.username || '')}</td>
+        <td>${esc(s.password || '(not stored)')}</td>
         <td>
           <button type="button" class="secondary" data-edit="${esc(s.id)}" data-name="${esc(s.name || '')}" data-username="${esc(s.username || '')}">Edit</button>
           <button type="button" class="secondary" data-del="${esc(s.id)}">Delete</button>
