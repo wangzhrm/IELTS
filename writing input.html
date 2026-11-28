@@ -51,8 +51,10 @@ dialog::backdrop{background:#0008}
 @media(max-width:900px){.split{grid-template-columns:1fr}.pvwrap{position:static}}
 @media(max-width:560px){.q .two{grid-template-columns:1fr}.q .top{grid-template-columns:80px 1fr}.q .top button{grid-column:1/-1}}
 </style>
+<link rel="stylesheet" href="ielts-common.css?v=20261129b">
 </head>
-<body>
+<body data-ielts-mode="teacher" data-ielts-group="writing" data-ielts-page="writing-input">
+<div id="ieltsNav"></div>
 <header>
   <h1>IELTS question entry</h1>
   <button id="btnManage" aria-expanded="false">Manage structure</button>
@@ -85,6 +87,7 @@ dialog::backdrop{background:#0008}
 </dialog>
 <div id="toast" role="status"></div>
 
+<script src="ielts-common.js?v=20261129b"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -327,9 +330,11 @@ async function start(c){
   drawPicker();drawManage();drawEditor();
   if(data.category!==undefined)toast('Connected');
 }
-drawPicker();
-const c0=cfg();
-if(c0.url&&c0.key&&!c0.mail)start(c0);else openCfg();
+IELTSAuth.require(() => {
+  drawPicker();
+  const c0 = cfg();
+  if (c0.url && c0.key && !c0.mail) start(c0); else openCfg();
+});
 </script>
 </body>
 </html>
