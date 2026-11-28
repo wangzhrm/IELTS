@@ -3,45 +3,90 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IELTS Reading · PDF 转 HTML</title>
+<title>IELTS Reading Lab · 老师端</title>
 <style>
-:root{--bg:#f5f7fa;--panel:#fff;--ink:#16212e;--muted:#6b7a8d;--line:#dfe6ee;--blue:#1769aa;--green:#1b8a5a;--red:#c0392b;--navy:#12283f}
-*{box-sizing:border-box}html,body{margin:0;padding:0}
-body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
-a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
-.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.brand{font-size:17px;font-weight:700}.topbar .sub{font-size:12px;color:#bcd3e8}.ping{margin-left:auto;font-size:12px;color:#cfe0f0}
-.wrap{max-width:1500px;margin:0 auto;padding:20px 20px 60px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(20,40,70,.05)}
-.card h1{font-size:23px}.card h2{font-size:16px}
-.lead{color:var(--muted);max-width:900px;margin:0 0 16px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
+
+:root{--bg:#f5f7fa;--panel:#fff;--ink:#16212e;--muted:#6b7a8d;--line:#dfe6ee;--blue:#1769aa;--green:#1b8a5a;--red:#c0392b;--amber:#b8770a;--navy:#12283f}
+*{box-sizing:border-box}html,body{margin:0;padding:0}body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue);text-decoration:none}h1,h2,h3,h4{margin:0 0 10px}p{margin:0 0 10px}hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:18px;padding:12px 20px;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.brand{font-size:17px;font-weight:700;letter-spacing:.3px}.topnav{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.topnav a{color:#cfe0f0;padding:6px 12px;border-radius:6px;font-size:13px}.topnav a:hover,.topnav a.active{background:rgba(255,255,255,.15);color:#fff}
+.wrap{max-width:1360px;margin:0 auto;padding:18px 20px 60px}.view{display:none}.view.active{display:block}
+.hero{background:linear-gradient(135deg,#16385c,#1769aa);color:#fff;border-radius:14px;padding:28px 30px;margin-bottom:18px}
+.hero h1{font-size:26px;margin-bottom:8px}.hero p{opacity:.9;max-width:780px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;box-shadow:0 1px 3px rgba(20,40,70,.04)}
+.panel h2{font-size:18px}.panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
 .btn:hover{border-color:#b9c8d8;background:#f8fafc}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.primary:hover{background:#115b96}
-.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn:disabled{opacity:.55;cursor:not-allowed}
-.input,.textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;background:#fff;color:var(--ink)}
-.textarea{resize:vertical}.input:focus,.textarea:focus{outline:2px solid #bcd8f2;border-color:var(--blue)}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.small{font-size:12px}.muted{color:var(--muted)}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn.danger{background:#fff;border-color:#efc9c4;color:var(--red)}
+.btn.sm{padding:5px 9px;font-size:12px}.btn:disabled{opacity:.55;cursor:not-allowed}
+.field{display:block;margin-bottom:10px}.field>span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+.input,.select,.textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:#fff;color:var(--ink)}
+.textarea{resize:vertical;min-height:70px}.input:focus,.select:focus,.textarea:focus{outline:2px solid #bcd8f2;border-color:var(--blue)}
+.grid{display:grid;gap:10px}.cols-2{grid-template-columns:repeat(2,1fr)}.cols-3{grid-template-columns:repeat(3,1fr)}.cols-4{grid-template-columns:repeat(4,1fr)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.small{font-size:12px}.muted{color:var(--muted)}
 .notice{padding:10px 12px;border-radius:7px;background:#eef5fb;border:1px solid #d5e7f7;margin:10px 0;font-size:13px}
 .notice.error{background:#fdf0ee;border-color:#f3cfc9;color:var(--red)}
-.progress{height:8px;background:#e8eef5;border-radius:4px;overflow:hidden;margin-top:10px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .25s}
-.filelist{margin-top:10px;font-size:13px;color:var(--muted)}
-.result-grid{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.15fr);gap:16px;align-items:start}
-.panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.panel-title .actions{display:flex;gap:8px;flex-wrap:wrap}
-#htmlSource{min-height:620px;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre;tab-size:2}
-.holder .hint{margin-top:8px}
-.image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:150px;overflow:auto}
-.image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
-.image-strip img{height:58px;max-width:130px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
-#preview{position:relative;max-height:760px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.chip{border:1px solid var(--line);background:#fff;padding:5px 10px;border-radius:14px;cursor:pointer;font-size:12px;color:var(--muted)}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff}.chip.has-content::after{content:" •";color:var(--green)}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:8px 13px;cursor:pointer;border:0;background:none;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}.tab-view{display:none}.tab-view.active{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(12,24,40,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:18px}
+.modal-backdrop.show{display:flex}.modal{background:#fff;border-radius:12px;padding:22px;width:min(560px,100%);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#17324d;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--red)}
-@media(max-width:960px){.result-grid{grid-template-columns:1fr}#htmlSource{min-height:360px}#preview{max-height:520px}}
-</style>
-<!-- 机考试卷样式：预览与「下载 HTML」共用，自包含 -->
-<style id="paperStyle">
-.ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;padding:2px 0 20px}
+.editor-card{border:1px solid var(--line);border-radius:9px;padding:12px;margin-bottom:12px;background:#fcfdff}
+.editor-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
+.image-strip img{height:70px;max-width:140px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.answer-grid{display:grid;gap:6px}.answer-row{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center}.answer-num{font-weight:700;color:var(--blue);font-size:13px}
+.preview-box{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:14px;background:#fff}
+.progress{height:7px;background:#e8eef5;border-radius:4px;overflow:hidden;margin-top:8px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .2s}
+.attempt-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
+.attempt-item{border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer}.attempt-item:hover{background:#f6f9fc}.attempt-item.active{border-color:var(--blue);background:#eef5fb}
+.grade-q{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.option-mark{padding:4px 8px;border-radius:5px;margin:3px 0;font-size:13px}
+.student-mark{background:#e7f1fb;border-left:3px solid var(--blue)}.correct-mark{background:#e8f6ef;border-left:3px solid var(--green)}
+.answer-line{padding:5px 8px;border-radius:5px;margin:5px 0}.decision{display:block;margin-top:8px;font-size:12px}
+.result-card{margin-bottom:12px}.result-card .right{color:var(--green)}.result-card .wrong{color:var(--red)}
+/* exam */
+.exam-shell{display:none;grid-template-columns:minmax(360px,1fr) minmax(360px,1fr);gap:0;height:calc(100vh - 58px);background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.exam-shell.active{display:grid}
+.exam-main{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line)}
+.exam-side{display:flex;flex-direction:column;min-width:0;background:#fbfcfe}
+.exam-head{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}
+.exam-head h2{font-size:15px;margin:0}.timer{margin-left:auto;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--navy)}
+.timer.danger{color:var(--red)}
+.passage-tabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line);background:#f8fafc}
+.passage-tab{border:0;background:none;padding:6px 11px;border-radius:6px;cursor:pointer;font-size:12px;color:var(--muted)}
+.passage-tab.active{background:var(--blue);color:#fff}.passage-content{flex:1;overflow:auto;padding:18px 22px;font-size:15px;line-height:1.85}
+.passage-content img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:10px 0}
+.question-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.question-scroll{flex:1;overflow:auto;padding:18px 20px}.question-card{max-width:640px}
+.option-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.option{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;background:#fff}
+.option:hover{background:#f6f9fc}.option input{margin-top:3px}.option .letter{font-weight:700;color:var(--blue);min-width:16px}
+.three-options{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.three-options .option{min-width:110px}
+.answer-input{width:100%;max-width:420px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;font:inherit;margin-top:10px}
+.question-context{padding:9px 11px;background:#f3f7fb;border-radius:7px;margin:8px 0;color:var(--muted);font-size:13px}
+.word-limit{color:var(--amber);font-weight:600;font-size:12px;margin-top:8px}
+.question-nav{display:flex;flex-wrap:wrap;gap:5px;padding:10px 14px;border-top:1px solid var(--line);max-height:110px;overflow:auto;background:#fff}
+.q-num{width:31px;height:31px;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;font-size:12px}
+.q-num.answered{background:#e7f1fb;border-color:#9dc4e5}.q-num.current{background:var(--blue);color:#fff;border-color:var(--blue)}
+.q-num.flagged{box-shadow:0 0 0 2px var(--amber)}
+.exam-footer{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--line);background:#fff}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:12px 0}
+.review-item{border:1px solid var(--line);border-radius:7px;padding:8px;cursor:pointer;text-align:left;background:#fff}
+.review-item.answered{background:#e7f1fb}.review-item.flagged{outline:2px solid var(--amber)}
+@media(max-width:900px){.exam-shell{grid-template-columns:1fr;height:auto}.exam-main,.exam-side{min-height:420px}.cols-4{grid-template-columns:1fr 1fr}.cols-3{grid-template-columns:1fr 1fr}}
+/* ===== IELTS 机考阅读试卷样式 ===== */
+.ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff}
 .ielts-paper .passage{padding:2px 0 20px}
 .ielts-paper .passage+.passage{border-top:1px dashed var(--paper-line);margin-top:18px;padding-top:18px}
 .ielts-paper .passage-head{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--paper-blue)}
@@ -52,110 +97,136 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .passage-body h3{font-family:Arial,"PingFang SC",sans-serif;font-size:16px;color:var(--paper-blue)}
 .ielts-paper .figure{margin:14px 0;text-align:center}
 .ielts-paper .figure img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px}
-.ielts-paper img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px;margin:8px 0}
 .ielts-paper .paper-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
 .ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid #b9c7d4;padding:7px 10px;vertical-align:top}
 .ielts-paper .paper-table th{background:#eef4f9;color:#274c6b;font-weight:700}
 .ielts-paper .questions{margin-top:22px;padding-top:14px;border-top:1px solid var(--paper-line)}
 .ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 10px}
-.ielts-paper .q{position:relative;margin:10px 0;padding:11px 13px 11px 50px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
-.ielts-paper .q::before{content:attr(data-number);position:absolute;left:11px;top:11px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
+.ielts-paper .q{position:relative;margin:8px 0;padding:10px 12px 10px 48px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
+.ielts-paper .q::before{content:attr(data-number);position:absolute;left:10px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
 .ielts-paper .q:hover{border-color:#b9d3e8;background:#fafcfe}
+.ielts-paper .q.current{border-color:#e6b455;background:#fff9e9;box-shadow:0 0 0 2px rgba(230,180,85,.18)}
 .ielts-paper .q p{margin:0 0 6px}
 .ielts-paper .q-blank{display:inline-block;min-width:76px;border-bottom:1px solid #44566a;margin:0 4px;vertical-align:baseline}
 .ielts-paper .q-options{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
 .ielts-paper .q-options li{border:1px solid #d9e3ec;border-radius:5px;padding:5px 10px;background:#fbfdff;font-size:14px}
 .ielts-paper .q-options.q-options-inline{display:flex;flex-wrap:wrap;gap:6px}
 .ielts-paper .q-options.q-options-inline li{min-width:118px;text-align:center;font-weight:700;letter-spacing:.3px}
-.paper-toolbar{display:flex;align-items:center;gap:12px;padding:11px 15px;background:#17324d;color:#fff;border-radius:8px 8px 0 0}
-.paper-toolbar-title{font-weight:700}.paper-toolbar-note{margin-left:auto;font-size:12px;color:#cfe0f0}
+.ielts-paper .inline-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.ielts-paper .inline-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9e3ec;border-radius:18px;padding:5px 11px;background:#fff;cursor:pointer;font-size:13px}
+.ielts-paper .inline-choice:hover{border-color:var(--paper-blue);background:#f2f8fd}
+.ielts-paper .inline-choice input{margin:0;accent-color:var(--paper-blue)}
+.ielts-paper .inline-input{border:0;border-bottom:1px solid #44566a;border-radius:0;background:transparent;padding:4px 2px;min-width:140px;font:inherit;color:var(--paper-ink)}
+.ielts-paper .inline-input:focus{outline:none;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .inline-select{border:1px solid #b9c7d4;border-radius:5px;padding:5px 8px;background:#fff;font:inherit;max-width:280px}
+.ielts-paper .inline-q .q-blank{display:none}
+.paper-toolbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#17324d;color:#fff;border-radius:8px 8px 0 0}
+.paper-toolbar-title{font-weight:700}.paper-toolbar-time{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
 .paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border:1px solid #d9e3ec;border-top:0}
 .paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
-.paper-tab:hover{background:#fff}.paper-tab.active{background:#1769aa;color:#fff}
+.paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
 .paper-scroll{border:1px solid #d9e3ec;border-top:0;border-radius:0 0 8px 8px;padding:18px 22px;background:#fff}
-</style>
-</head>
-<body>
-<div class="topbar">
-  <div class="brand">IELTS Reading · PDF 转 HTML</div>
-  <div class="sub">上传阅读 PDF → 千问识别 → 生成机考风格 HTML</div>
-  <div class="ping" id="pingState">正在检测云端…</div>
-</div>
-<div class="wrap">
-  <section class="card">
-    <h1>把雅思阅读 PDF 转成 HTML</h1>
-    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并在右侧实时预览。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
-    <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
-    <div class="filelist" id="fileList">未选择文件。</div>
-    <div class="row" style="margin-top:14px">
-      <button class="btn primary" id="convertBtn">AI 转成 HTML</button>
-      <button class="btn" id="clearBtn">清空</button>
-    </div>
-    <div class="notice" id="status" style="display:none"></div>
-    <div class="progress"><div id="progress"></div></div>
-  </section>
+@media(max-width:700px){.paper-scroll{padding:12px}.ielts-paper .q{padding-left:42px}}
 
-  <section class="card result-grid" id="result" style="display:none">
-    <div class="holder">
-      <div class="panel-title">
-        <h2>HTML 源码</h2>
-        <div class="actions">
-          <button class="btn" id="copyBtn">复制</button>
-          <button class="btn green" id="downloadBtn">下载 HTML</button>
+</style>
+<link rel="stylesheet" href="ielts-common.css?v=20261129a">
+</head>
+<body data-ielts-mode="teacher" data-ielts-page="teacher">
+<div id="ieltsNav"></div>
+<div class="wrap">
+<section class="view" id="view-teacher">
+  <div id="teacherGate" class="notice">正在验证老师身份…</div>
+  <div id="teacherBody" style="display:none">
+    <div class="panel" style="margin-bottom:14px">
+      <div class="panel-title"><h2>题库位置</h2><span class="muted small" id="testMeta"></span></div>
+      <div class="small muted">Volume（1–21）</div><div class="chips" id="volumePicker"></div>
+      <div class="small muted">Test（每卷 4 套）</div><div class="chips" id="testPicker"></div>
+      <div class="row"><span class="small muted">当前：Vol <b id="curVolume"></b> · Test <b id="curTest"></b></span></div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-tab="paper">题库编辑</button>
+      <button class="tab" data-tab=" students">学生管理</button>
+      <button class="tab" data-tab="settings">系统设置</button>
+    </div>
+    <div class="tab-view active" id="view-paper">
+      <div class="grid cols-2" style="align-items:start">
+        <div>
+          <div class="panel" style="margin-bottom:12px">
+            <h2>上传 PDF 并识别</h2>
+            <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
+            <div id="pdfFileList" class="small muted" style="margin-top:6px">未选择文件；可一次选择多个 PDF（例如 3 个文件组成一套 Test）。</div>
+            <div class="row" style="margin-top:10px"><button class="btn primary" id="parseBtn">AI 转成整页 HTML</button><button class="btn" id="parseStructuredBtn">旧版结构化识别</button><button class="btn" id="generateAnswersBtn">AI 生成答案</button><button class="btn green" id="saveBtn">保存题库</button></div>
+            <div class="small muted" id="parseStatus" style="margin-top:10px">图片会以 [[IMAGE:n]] 标记插入文章，可在编辑器中调整位置。</div>
+            <div class="progress"><div id="parseProgress"></div></div>
+          </div>
+          <div class="panel" style="margin-bottom:12px">
+            <label class="field"><span>试卷标题</span><input class="input" id="paperTitle"></label>
+            <label class="field"><span>指导语</span><textarea class="textarea" id="paperInstructions"></textarea></label>
+          </div>
+        </div>
+        <div>
+          <div class="panel" id="htmlPanel">
+            <div class="panel-title"><h2>整页 HTML 源码</h2><button class="btn sm" id="applyHtmlBtn">应用修改</button></div>
+            <textarea id="htmlSource" class="textarea" spellcheck="false" style="min-height:460px;font:12px/1.5 Consolas,Menlo,monospace"></textarea>
+            <div class="small muted" style="margin-top:8px">题目与文章都在同一段 HTML 中；修改后会自动刷新预览，点击「应用修改」会重新编号题目。</div>
+            <div class="small muted" style="margin-top:10px">点击图片插入 [[IMAGE:n]] 标记：</div>
+            <div class="image-strip" id="htmlImageStrip"></div>
+            <div class="panel-title" style="margin-top:18px"><h2>答案核对</h2><span class="small muted">题目内容请在上方 HTML 修改，这里只填正确答案</span></div>
+            <div id="answerEditor"></div>
+          </div>
         </div>
       </div>
-      <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，右侧实时预览"></textarea>
-      <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。</div>
-      <div class="image-strip" id="imageStrip"></div>
+      <div class="panel" style="margin-top:12px"><h2>预览</h2><div class="preview-box" id="contentPreview"></div></div>
     </div>
-    <div class="holder">
-      <div class="panel-title">
-        <h2>预览</h2>
-        <span class="small muted" id="previewMeta"></span>
+    <div class="tab-view" id="view-students">
+      <div class="panel"><div class="panel-title"><h2>学生账号</h2><button class="btn primary" id="addStudentBtn">+ 新建学生</button></div>
+        <table><thead><tr><th>姓名</th><th>账号</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="studentTable"></tbody></table></div>
+    </div>
+    <div class="tab-view" id="view-settings">
+      <div class="panel"><h2>AI 与账户设置</h2>
+        <div class="notice" id="pingState">正在检测…</div>
+        <div class="small muted">千问 API Key 与模型已配置在云函数环境变量中，页面不会保存或显示 Key。</div>
+        <button class="btn" id="changeAdminUserBtn" style="margin-top:12px">修改管理员用户名</button>
+        <button class="btn" id="changeAdminPwdBtn">修改管理员密码</button>
+        <button class="btn" id="logoutBtn">退出老师端</button>
       </div>
-      <div id="preview"></div>
     </div>
-  </section>
+  </div>
+</section>
 </div>
-<div class="toast" id="toast"></div>
-
+<div class="toast" id="globalToast"></div>
+<div class="modal-backdrop" id="modal"></div>
+<script src="ielts-common.js?v=20261129a"></script>
 <script>
-'use strict';
 
-/* ============ 配置 ============ */
+'use strict';
+/* ========================= 基础工具 ========================= */
 const DEFAULT_API_URL = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ielts-api';
-const params = new URLSearchParams(location.search);
 const storedApi = localStorage.getItem('ielts_api');
-let API_URL = params.get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
-if (params.get('api')) localStorage.setItem('ielts_api', API_URL);
+const API_URL = new URLSearchParams(location.search).get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
+if (new URLSearchParams(location.search).get('api')) localStorage.setItem('ielts_api', API_URL);
 
 async function api(action, payload = {}) {
-  const body = Object.assign({ action }, payload);
+  const body = Object.assign({}, payload);
+  const studentToken = localStorage.getItem('ielts_student_token');
+  if (studentToken && !body.token) body.token = studentToken;
   let res;
   try {
-    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    });
+    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action }, body)) });
   } catch (e) { throw new Error('无法连接云函数，请检查 API 地址：' + e.message); }
   const text = await res.text();
   let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
-  if (!res.ok || json.ok === false) throw new Error(json.error || '请求失败 (' + res.status + ')');
+  if (!res.ok || json.ok === false) throw new Error(json.error || `请求失败 (${res.status})`);
   return json.data;
 }
-
-/* ============ 工具 ============ */
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function toast(msg, error = false) {
-  const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.toggle('error', error); el.classList.add('show');
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
-}
-function setStatus(text, p) {
-  const el = document.getElementById('status');
-  el.style.display = 'block'; el.textContent = text;
-  el.classList.toggle('error', /失败|错误/.test(text));
-  document.getElementById('progress').style.width = (p || 0) + '%';
-}
+const answerText = v => Array.isArray(v) ? v.join(', ') : String(v ?? '');
+function fmtTime(ms) { const t = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`; }
+function fmtDate(v) { if (!v) return '—'; const d = new Date(v); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+function toast(msg, error = false) { const el = document.getElementById('globalToast'); el.textContent = msg; el.classList.toggle('error', error); el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200); }
+function showModal(html) { const m = document.getElementById('modal'); m.innerHTML = '<div class="modal">' + html + '</div>'; m.classList.add('show'); return m; }
+function hideModal() { document.getElementById('modal').classList.remove('show'); }
+function band(score, total) { if (!total) return 0; const scaled = Math.round(score / total * 40); return [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5],[2,2],[1,1],[0,0]].find(([min]) => scaled >= min)[1]; }
 function sanitizeHtml(html) {
   const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
   const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
@@ -163,20 +234,13 @@ function sanitizeHtml(html) {
   doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
-    [...child.attributes].forEach(a => {
-      const n = a.name.toLowerCase();
-      const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
-      if (!ok) child.removeAttribute(a.name);
-    });
+    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-'); if (!ok) child.removeAttribute(a.name); });
     clean(child);
   }); };
   clean(doc.body); return doc.body.innerHTML;
 }
 function renderPassage(html, images = []) {
-  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => {
-    const img = images[Number(n) - 1];
-    return img ? '<img src="' + esc(img.dataUrl) + '" alt="Passage image ' + n + '">' : '';
-  });
+  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; });
   const doc = new DOMParser().parseFromString(s, 'text/html');
   let n = 0;
   doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
@@ -185,12 +249,190 @@ function renderPassage(html, images = []) {
   });
   return doc.body.innerHTML;
 }
+function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
+function asArray(v) { if (Array.isArray(v)) return v.map(String); if (v === undefined || v === null || v === '') return []; return [String(v)]; }
 
-/* ============ 大载荷分片 ============ */
+/* ========================= 路由 ========================= */
+/* ========================= 管理员登录 ========================= */
+function requireAdmin(cb) {
+  if (localStorage.getItem('ielts_admin') === '1') { cb(); return; }
+  const m = showModal(`<h2>老师端登录</h2>
+    <label class="field"><span>管理员用户名</span><input class="input" id="adminUser" placeholder="请输入管理员用户名" autocomplete="username"></label>
+    <label class="field"><span>管理员密码</span><input class="input" id="adminPwd" type="password" placeholder="请输入管理员密码" autocomplete="current-password"></label>
+    <div id="adminErr" class="notice error" style="display:none"></div>
+    <div class="modal-actions"><button class="btn" id="cancelAdmin">取消</button><button class="btn primary" id="okAdmin">登录</button></div>`);
+  const submit = async () => {
+    try {
+      const r = await api('admin.login', { username: m.querySelector('#adminUser').value, password: m.querySelector('#adminPwd').value });
+      if (!r.ok) throw new Error('账号或密码错误');
+      localStorage.setItem('ielts_admin', '1'); hideModal(); cb();
+    } catch (e) { const err = m.querySelector('#adminErr'); err.textContent = e.message; err.style.display = 'block'; }
+  };
+  m.querySelector('#okAdmin').onclick = submit;
+  m.querySelector('#adminUser').onkeydown = e => { if (e.key === 'Enter') submit(); };
+  m.querySelector('#adminPwd').onkeydown = e => { if (e.key === 'Enter') submit(); };
+  m.querySelector('#cancelAdmin').onclick = () => { hideModal(); };
+}
+
+/* ========================= 首页 ========================= */
+async function ping() {
+  const el = document.getElementById('pingState');
+  if (!el) return;
+  try { const r = await api('ping'); el.innerHTML = `云函数正常 · 模型 <b>${esc(r.model)}</b> · AI Key ${r.keySet ? '已配置' : '未配置'}`; }
+  catch (e) { el.textContent = '云函数检测失败：' + e.message; }
+}
+if (document.getElementById('pingBtn')) document.getElementById('pingBtn').onclick = ping;
+
+/* ========================= 老师端 ========================= */
+const TYPE_LABELS = { mcq:'单项选择题', multiple:'多项选择题', tfng:'True / False / Not Given', ynng:'Yes / No / Not Given', matching:'匹配题', completion:'摘要 / 笔记填空', 'short-answer':'简答题', diagram:'图表 / 流程图填空' };
+const T = { volumes: [], volumeId: '1', testId: null, content: null, answers: {}, images: [], pages: [], lastTextarea: null, inited: false };
+function emptyContent() { return { title:'IELTS Academic Reading Test', instructions:'You should spend about 20 minutes on each passage.', timeLimitMinutes:60, passages:[{id:'p1',title:'Reading Passage 1',html:''}], sections:[], questions:[], images:[] }; }
+function normalizeContent(c) {
+  c = c || emptyContent(); c.timeLimitMinutes = 60; c.passages ||= []; c.questions ||= []; c.sections ||= []; c.images ||= [];
+  while (c.passages.length < 3) { const n=c.passages.length+1; c.passages.push({id:'p'+n,title:'Reading Passage '+n,html:''}); }
+  c.questions.forEach((q,i) => { q.id ||= `q${i+1}`; q.number = Number(q.number) || i+1; q.type ||= 'completion'; q.prompt ||= ''; q.options = Array.isArray(q.options) ? q.options : []; q.answer = Array.isArray(q.answer) ? q.answer : (q.answer ? [q.answer] : []); q.passageId ||= c.passages[0]?.id || 'p1'; });
+  return c;
+}
+function teacherInit() {
+  if (!localStorage.getItem('ielts_admin')) { document.getElementById('teacherGate').textContent = '请先登录老师端。'; requireAdmin(() => { document.getElementById('teacherGate').style.display = 'none'; document.getElementById('teacherBody').style.display = 'block'; teacherLoad(); }); return; }
+  document.getElementById('teacherGate').style.display = 'none'; document.getElementById('teacherBody').style.display = 'block';
+  if (!T.inited) teacherLoad();
+}
+async function teacherLoad() {
+  try {
+    const data = await api('bootstrap'); T.volumes = data.volumes; T.inited = true;
+    renderVolumePicker('volumePicker', 'testPicker');
+    await selectVolume('1'); await selectTest('1'); await loadStudents(); await ping();
+  } catch (e) { document.getElementById('teacherGate').style.display = 'block'; document.getElementById('teacherGate').textContent = '加载失败：' + e.message; }
+}
+function renderVolumePicker(volHost, testHost, stateRef = T) {
+  document.getElementById(volHost).innerHTML = stateRef.volumes.map(v => `<button class="chip ${v.id === stateRef.volumeId ? 'active' : ''}" data-volume="${esc(v.id)}">Vol ${v.number}</button>`).join('');
+  renderTestPicker(testHost, stateRef);
+}
+function renderTestPicker(host, stateRef = T) {
+  const vol = stateRef.volumes.find(v => v.id === stateRef.volumeId);
+  document.getElementById(host).innerHTML = (vol?.tests || []).map(t => `<button class="chip ${t.id === stateRef.testId ? 'active' : ''} ${t.hasContent ? 'has-content' : ''}" data-test="${esc(t.id)}">Test ${t.number}</button>`).join('');
+}
+async function selectVolume(id, testHost = 'testPicker', stateRef = T) { stateRef.volumeId = String(id); renderVolumePicker(stateRef === T ? 'volumePicker' : 'selVolumePicker', testHost, stateRef); }
+async function selectTest(id, stateRef = T) {
+  stateRef.testId = String(id); renderTestPicker(stateRef === T ? 'testPicker' : 'selTestPicker', stateRef);
+  const vol = stateRef.volumes.find(v => v.id === stateRef.volumeId); const test = vol?.tests.find(t => t.id === stateRef.testId);
+  if (stateRef === T) {
+    document.getElementById('curVolume').textContent = vol?.number || ''; document.getElementById('curTest').textContent = test?.number || '';
+    document.getElementById('testMeta').textContent = test?.hasContent ? `已保存 · ${test.questionCount} 题` : '空题库';
+    const data = await api('test.get', { id: stateRef.testId });
+    T.content = normalizeContent(data.content); T.answers = data.answers || {}; T.images = T.content.images || [];
+    document.getElementById('paperTitle').value = T.content.title || ''; document.getElementById('paperInstructions').value = T.content.instructions || '';
+    syncEditorPanels(); renderAnswerTable(); renderPreview();
+  } else {
+    document.getElementById('selMeta').textContent = test?.hasContent ? `Vol ${vol.number} · Test ${test.number} · ${test.questionCount} 题` : `Vol ${vol.number} · Test ${test.number} · 空题库`;
+  }
+}
+function bindTeacher() {
+  document.getElementById('volumePicker').onclick = e => { const b = e.target.closest('[data-volume]'); if (b) selectVolume(b.dataset.volume); };
+  document.getElementById('testPicker').onclick = e => { const b = e.target.closest('[data-test]'); if (b) selectTest(b.dataset.test); };
+  document.querySelectorAll('#view-teacher .tab').forEach(tab => tab.onclick = () => {
+    document.querySelectorAll('#view-teacher .tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('#view-teacher .tab-view').forEach(v => v.classList.remove('active'));
+    tab.classList.add('active'); document.getElementById('view-' + tab.dataset.tab.trim()).classList.add('active');
+  });
+  document.getElementById('pdfFiles').onchange = renderPdfFileList;
+  document.getElementById('parseBtn').onclick = parsePdfHtml;
+  document.getElementById('parseStructuredBtn').onclick = parsePdf;
+  document.getElementById('generateAnswersBtn').onclick = generateAnswers;
+  document.getElementById('saveBtn').onclick = saveTest;
+  document.getElementById('htmlSource').oninput = e => { T.content.fullHtml = e.target.value; T.content.htmlMode = true; renderPreview(); };
+  document.getElementById('applyHtmlBtn').onclick = () => {
+    const old = T.answers || {}, raw = document.getElementById('htmlSource').value;
+    T.content = buildContentFromHtml(raw, T.images);
+    T.content.questions.forEach((q,i) => { q.answer = old[q.id] || old['q'+(i+1)] || []; });
+    T.answers = Object.fromEntries(T.content.questions.map(q => [q.id, q.answer]));
+    T.content.title = document.getElementById('paperTitle').value || T.content.title;
+    syncEditorPanels(); renderAnswerTable(); renderImageStrip(); renderPreview(); toast('HTML 已应用，题号已重新编号');
+  };
+  document.getElementById('htmlImageStrip').onclick = e => {
+    const img = e.target.closest('[data-marker]'); if (!img) return;
+    const ta = document.getElementById('htmlSource'), marker = `[[IMAGE:${img.dataset.marker}]]`;
+    const s = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, s) + marker + ta.value.slice(s);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  document.getElementById('paperTitle').oninput = e => { T.content.title = e.target.value; };
+  document.getElementById('paperInstructions').oninput = e => { T.content.instructions = e.target.value; };
+  document.getElementById('addStudentBtn').onclick = () => openStudentModal();
+  if (document.getElementById('changeAdminUserBtn')) document.getElementById('changeAdminUserBtn').onclick = openAdminUserModal;
+  document.getElementById('changeAdminPwdBtn').onclick = openAdminPwdModal;
+  document.getElementById('logoutBtn').onclick = () => { localStorage.removeItem('ielts_admin'); location.reload(); };
+}
+const lineToArray = v => String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
+const arrayToText = v => Array.isArray(v) ? v.join('\n') : (v ? String(v) : '');
+function renderImageStrip() {
+  document.getElementById('htmlImageStrip').innerHTML = T.images.map((img,n) => `<figure><img data-marker="${n+1}" src="${esc(img.dataUrl)}"><figcaption>IMAGE:${n+1}</figcaption></figure>`).join('') || '<span class="muted small">暂无图片</span>';
+}
+function renderAnswerTable() {
+  const host = document.getElementById('answerEditor');
+  const qs = T.content.questions || [];
+  host.innerHTML = qs.length ? `<div class="answer-grid">${qs.map((q,i) => `<div class="answer-row"><span class="answer-num">${q.number}</span><input class="input" data-answer-q="${i}" value="${esc(arrayToText(q.answer))}" placeholder="正确答案；多个答案用 | 分隔"></div>`).join('')}</div>` : '<div class="notice">还没有题目。上传 PDF 让 AI 生成整页 HTML，或直接在源码中写题目块。</div>';
+  host.oninput = e => { const t = e.target; if (t.dataset.answerQ === undefined) return; const q = T.content.questions[Number(t.dataset.answerQ)]; q.answer = lineToArray(t.value); T.answers[q.id] = q.answer; };
+}
+function previewControls(q) {
+  const type=q?.type||'completion';
+  const opts=(q?.options||[]).map(o=>parseOption(o)).filter(x=>x.text);
+  const tfng=type==='tfng'?['True','False','Not Given']:type==='ynng'?['Yes','No','Not Given']:null;
+  if (tfng || (opts.length && ['mcq','matching'].includes(type))) {
+    const list=tfng||opts.map(o=>o.text);
+    return `<div class="inline-controls">${list.map(x=>`<label class="inline-choice"><input type="radio" disabled> ${esc(x)}</label>`).join('')}</div>`;
+  }
+  if (type==='multiple' && opts.length) return `<div class="inline-controls">${opts.map(o=>`<label class="inline-choice"><input type="checkbox" disabled> ${esc(o.text)}</label>`).join('')}</div>`;
+  return `<div class="inline-controls"><input class="inline-input" disabled placeholder="Type your answer"></div>`;
+}
+function contentToHtml(c) {
+  const byP = {};
+  (c.questions||[]).forEach(q => { (byP[q.passageId||'p1'] ||= []).push(q); });
+  return (c.passages||[]).map((p,i) => {
+    const qs = byP[p.id] || [];
+    const qHtml = qs.map(q => {
+      const opts = (q.options||[]).map(o => `<li>${esc(o)}</li>`).join('');
+      return `<div class="q" id="${esc(q.id||'q'+(q.number||1))}" data-number="${q.number||1}" data-type="${esc(q.type||'completion')}"><p>${esc(q.prompt||'')}</p>${opts?`<ul class="q-options">${opts}</ul>`:''}</div>`;
+    }).join('\n');
+    return `<section class="passage" data-passage="${esc(p.id||'p'+(i+1))}"><header class="passage-head"><h2 class="passage-title">${esc(p.title||'Reading Passage '+(i+1))}</h2></header><div class="passage-body">${p.html||''}</div><div class="questions">${qHtml}</div></section>`;
+  }).join('\n');
+}
+function syncEditorPanels() {
+  if (!T.content.fullHtml || !T.content.htmlMode) {
+    T.content.fullHtml = contentToHtml(T.content);
+    T.content.htmlMode = true;
+  }
+  document.getElementById('htmlSource').value = T.content.fullHtml || '';
+  renderImageStrip();
+}
+function renderPreview() {
+  const c=T.content;
+  if (c.htmlMode && c.fullHtml) {
+    const doc=new DOMParser().parseFromString(renderPassage(c.fullHtml,T.images),'text/html');
+    doc.querySelectorAll('.q').forEach((el,i)=>el.insertAdjacentHTML('beforeend',previewControls(c.questions[i]||{})));
+    const tabs=(c.passages||[]).map((p,i)=>`<button class="paper-tab ${i===0?'active':''}" data-scroll="${esc(p.id||'p'+(i+1))}">Passage ${i+1}</button>`).join('');
+    document.getElementById('contentPreview').innerHTML=`<div class="paper-toolbar"><span class="paper-toolbar-title">${esc(c.title||'IELTS Academic Reading Test')}</span><span class="paper-toolbar-time">60:00</span></div><div class="paper-tabs">${tabs}</div><div class="ielts-paper paper-scroll" id="paperPreviewBody">${doc.body.innerHTML}</div>`;
+    const tabBar=document.querySelector('#contentPreview .paper-tabs');
+    tabBar.onclick=e=>{ const b=e.target.closest('[data-scroll]'); if(!b)return; const target=document.querySelector('#paperPreviewBody section[data-passage="'+CSS.escape(b.dataset.scroll)+'"]'); if(target){tabBar.querySelectorAll('.paper-tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');target.scrollIntoView({block:'start',behavior:'smooth'});} };
+    return;
+  }
+  const passages=c.passages.map(p=>`<section><h3>${esc(p.title)}</h3>${renderPassage(p.html,T.images)}</section>`).join('<hr>');
+  const qs=c.questions.map(q=>`<div style="margin-bottom:12px"><strong>${q.number}. ${esc(q.prompt)}</strong><div class="small muted">${TYPE_LABELS[q.type]||q.type}</div>${q.context?`<div class="small">${esc(q.context)}</div>`:''}<div class="small">${(q.options||[]).map(o=>`<div>${esc(o)}</div>`).join('')}</div><div class="small" style="color:var(--green)">正确答案：${esc((q.answer||[]).join(' / ')||'未设置')}</div></div>`).join('');
+  document.getElementById('contentPreview').innerHTML = (passages||'<p class="muted">暂无文章</p>')+'<hr><h3>Questions</h3>'+(qs||'<p class="muted">暂无题目</p>');
+}
+function renderPdfFileList() {
+  const files = Array.from(document.getElementById('pdfFiles').files || []);
+  const el = document.getElementById('pdfFileList');
+  el.textContent = files.length
+    ? `已选择 ${files.length} 个 PDF：${files.map(f => f.name).join('、')}。AI 会把它们合并识别为一套 Test（3 篇文章、约 40 题）。`
+    : '未选择文件；可一次选择多个 PDF（例如 3 个文件组成一套 Test）。';
+}
+function setParseStatus(text, p) { document.getElementById('parseStatus').textContent = text; document.getElementById('parseProgress').style.width = (p||0)+'%'; }
 function splitBytes(str, maxBytes) {
   const out = []; let cur = '', n = 0;
   for (let i = 0; i < str.length; i++) {
-    const c = str.charCodeAt(i), b = c < 0x80 ? 1 : (c < 0x800 ? 2 : 3);
+    const c = str.charCodeAt(i); const b = c < 0x80 ? 1 : (c < 0x800 ? 2 : 3);
     if (n + b > maxBytes) { out.push(cur); cur = ''; n = 0; }
     cur += str[i]; n += b;
   }
@@ -198,202 +440,214 @@ function splitBytes(str, maxBytes) {
   return out;
 }
 async function uploadAndRun(target, payload, from, to) {
-  const chunks = splitBytes(JSON.stringify(payload), 60000);
+  const json = JSON.stringify(payload);
+  const chunks = splitBytes(json, 60000);
   const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   for (let i = 0; i < chunks.length; i++) {
     await api('ai.uploadChunk', { uploadId, index: i, total: chunks.length, chunk: chunks[i] });
-    setStatus('正在上传识别数据 ' + (i + 1) + '/' + chunks.length + ' 片…', Math.round(from + (i + 1) / chunks.length * (to - from)));
+    setParseStatus(`正在上传识别数据 ${i + 1}/${chunks.length} 片…`, Math.round(from + (i + 1) / chunks.length * (to - from)));
   }
   return api('ai.runUploaded', { uploadId, target });
 }
-
-/* ============ 读取 PDF ============ */
-function transformToRect(m, page, scale, cw, ch) {
-  const [a, b, c, d, e, f] = m;
-  const pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [a * u + c * v + e, b * u + d * v + f]);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
-  const vx = page.view?.[0] || 0, vy = page.view?.[3] || (ch / scale);
-  const left = (x1 - vx) * scale, right = (x2 - vx) * scale, top = (vy - y2) * scale, bottom = (vy - y1) * scale;
-  const x = Math.max(0, Math.min(cw - 1, Math.round(left))), y = Math.max(0, Math.min(ch - 1, Math.round(top)));
-  return { x, y, w: Math.min(cw - x, Math.round(right - left)), h: Math.min(ch - y, Math.round(bottom - top)) };
-}
 async function readPdfs(files) {
-  setStatus('正在加载 PDF 解析组件…', 3);
+  setParseStatus('正在加载 PDF 解析组件…', 3);
   const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
-  const pages = [], images = [], fileMeta = [];
+  const pages = [], images = [], fileMeta = [], groups = [];
   for (let fi = 0; fi < files.length; fi++) {
     const file = files[fi];
-    setStatus('正在解析文件 ' + (fi + 1) + '/' + files.length + '：' + file.name, 5 + Math.round(fi / files.length * 40));
+    setParseStatus(`正在解析文件 ${fi + 1}/${files.length}：${file.name}`, 5 + Math.round(fi / files.length * 40));
     const bytes = new Uint8Array(await file.arrayBuffer());
     const pdf = await pdfjs.getDocument({ data: bytes }).promise;
     const firstPage = pages.length + 1;
-    fileMeta.push({ index: fi + 1, name: file.name, pageCount: pdf.numPages, firstPage, lastPage: firstPage + pdf.numPages - 1 });
+    const fileInfo = { index: fi + 1, name: file.name, pageCount: pdf.numPages, firstPage, lastPage: firstPage + pdf.numPages - 1 };
+    fileMeta.push(fileInfo);
+    const groupPages = [];
     for (let no = 1; no <= pdf.numPages; no++) {
       const globalPage = pages.length + 1;
-      const page = await pdf.getPage(no);
-      const tc = await page.getTextContent();
-      const lines = new Map();
-      for (const item of tc.items) {
-        if (!item.str?.trim()) continue;
-        const y = Math.round(item.transform[5] / 4) * 4;
-        if (!lines.has(y)) lines.set(y, []);
-        lines.get(y).push({ x: item.transform[4], t: item.str });
-      }
-      const sorted = [...lines.entries()].sort((a, b) => b[0] - a[0]).map(([y, items]) => ({ y, text: items.sort((a, b) => a.x - b.x).map(i => i.t).join(' ') }));
-      const vp = page.getViewport({ scale: 1.6 });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const page = await pdf.getPage(no); const tc = await page.getTextContent(); const lines = new Map();
+      for (const item of tc.items) { if (!item.str?.trim()) continue; const y=Math.round(item.transform[5]/4)*4; if (!lines.has(y)) lines.set(y,[]); lines.get(y).push({x:item.transform[4],t:item.str}); }
+      const sorted = [...lines.entries()].sort((a,b)=>b[0]-a[0]).map(([y,items])=>({y,text:items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ')}));
+      const vp = page.getViewport({ scale: 1.6 }); const canvas=document.createElement('canvas'); canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
+      const ctx=canvas.getContext('2d',{willReadFrequently:true}); await page.render({canvasContext:ctx,viewport:vp}).promise;
       const ops = await page.getOperatorList();
-      for (let i = 0; i < ops.fnArray.length && images.length < 32; i++) {
-        const fn = ops.fnArray[i];
-        if (![pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintJpegXObject, pdfjs.OPS.paintInlineImageXObject].includes(fn)) continue;
-        const args = ops.argsArray[i], m = Array.isArray(args?.[1]) ? args[1] : null;
-        if (!m || m.length < 6) continue;
-        const rect = transformToRect(m, page, 1.6, canvas.width, canvas.height);
-        if (rect.w < 18 || rect.h < 18) continue;
-        const crop = document.createElement('canvas');
-        crop.width = Math.min(800, Math.max(1, Math.round(rect.w)));
-        crop.height = Math.min(800, Math.max(1, Math.round(rect.h)));
-        crop.getContext('2d').drawImage(canvas, rect.x, rect.y, rect.w, rect.h, 0, 0, crop.width, crop.height);
-        const near = sorted.reduce((best, l) => {
-          const d = Math.abs(l.y - ((rect.y + rect.h / 2) / 1.6 + (page.view?.[1] || 0)));
-          return !best || d < best.d ? { d, text: l.text } : best;
-        }, null);
-        images.push({ index: images.length + 1, page: globalPage, pdfPage: no, file: file.name, fileIndex: fi + 1, dataUrl: crop.toDataURL('image/jpeg', 0.8), nearText: near?.text || '' });
+      for (let i=0;i<ops.fnArray.length && images.length<32;i++) {
+        const fn=ops.fnArray[i]; if (![pdfjs.OPS.paintImageXObject,pdfjs.OPS.paintJpegXObject,pdfjs.OPS.paintInlineImageXObject].includes(fn)) continue;
+        const args=ops.argsArray[i]; const m=Array.isArray(args?.[1])?args[1]:null; if (!m||m.length<6) continue;
+        const rect=transformToRect(m,page,1.6,canvas.width,canvas.height); if (rect.w<18||rect.h<18) continue;
+        const crop=document.createElement('canvas'); crop.width=Math.min(800,Math.max(1,Math.round(rect.w))); crop.height=Math.min(800,Math.max(1,Math.round(rect.h)));
+        crop.getContext('2d').drawImage(canvas,rect.x,rect.y,rect.w,rect.h,0,0,crop.width,crop.height);
+        const near=sorted.reduce((best,l)=>{const d=Math.abs(l.y-((rect.y+rect.h/2)/1.6+(page.view?.[1]||0)));return !best||d<best.d?{d,text:l.text}:best;},null);
+        images.push({index:images.length+1,page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,dataUrl:crop.toDataURL('image/jpeg',0.8),nearText:near?.text||''});
       }
-      pages.push({ page: globalPage, pdfPage: no, file: file.name, fileIndex: fi + 1, text: sorted.map(l => l.text).join('\n'), image: canvas.toDataURL('image/jpeg', 0.65), images: images.filter(x => x.page === globalPage) });
-      setStatus('已解析 ' + file.name + ' 第 ' + no + '/' + pdf.numPages + ' 页（文件 ' + (fi + 1) + '/' + files.length + '）', 5 + Math.round((fi + no / pdf.numPages) / files.length * 45));
+      const pageObj = {page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,text:sorted.map(l=>l.text).join('\n'),image:canvas.toDataURL('image/jpeg',0.65),images:images.filter(x=>x.page===globalPage)};
+      pages.push(pageObj); groupPages.push(pageObj);
+      setParseStatus(`已解析 ${file.name} 第 ${no}/${pdf.numPages} 页（文件 ${fi+1}/${files.length}）`, 5+Math.round((fi+no/pdf.numPages)/files.length*45));
     }
+    groups.push({ file: fileInfo, pages: groupPages });
   }
-  return { pages, images, fileMeta };
+  return { pages, images, fileMeta, groups };
 }
-
-/* ============ 预览与导出 ============ */
-const state = { images: [], pages: [] };
-
-function buildPaperHtml(rendered) {
-  const doc = new DOMParser().parseFromString(rendered, 'text/html');
-  const sections = [...doc.body.querySelectorAll('section.passage, section')];
-  const tabs = sections.map((s, i) => {
-    const h = s.querySelector('h1,h2,h3');
-    return '<button class="paper-tab' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '">' + esc((h?.textContent || '').trim() || ('Passage ' + (i + 1))) + '</button>';
-  }).join('');
-  return '<div class="paper-toolbar"><span class="paper-toolbar-title">IELTS Academic Reading Test</span><span class="paper-toolbar-note">机考风格预览</span></div>'
-    + '<div class="paper-tabs">' + tabs + '</div>'
-    + '<div class="ielts-paper paper-scroll">' + doc.body.innerHTML + '</div>';
+function selectedPdfs() { return Array.from(document.getElementById('pdfFiles').files || []).filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf'); }
+function applyContent(content, images, status) {
+  T.content=normalizeContent(content); T.content.images=images; insertImageMarkers(T.content,images);
+  T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
+  document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
+  syncEditorPanels(); renderAnswerTable(); renderPreview();
+  setParseStatus(status,100);
 }
-function renderPreview() {
-  const raw = document.getElementById('htmlSource').value;
-  const rendered = renderPassage(raw, state.images);
-  const host = document.getElementById('preview');
-  host.innerHTML = buildPaperHtml(rendered);
-  const doc = new DOMParser().parseFromString(rendered, 'text/html');
-  document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + doc.body.querySelectorAll('.q').length + ' 道题';
-  const tabBar = host.querySelector('.paper-tabs');
-  tabBar.onclick = e => {
-    const b = e.target.closest('[data-idx]'); if (!b) return;
-    const secs = host.querySelectorAll('.ielts-paper section');
-    const target = secs[Number(b.dataset.idx)];
-    if (target) {
-      tabBar.querySelectorAll('.paper-tab').forEach(x => x.classList.remove('active'));
-      b.classList.add('active');
-      host.scrollTop = Math.max(0, target.offsetTop - host.querySelector('.paper-toolbar').offsetHeight - tabBar.offsetHeight);
-    }
-  };
-}
-function renderImageStrip() {
-  document.getElementById('imageStrip').innerHTML = state.images.map((img, i) =>
-    '<figure><img data-marker="' + (i + 1) + '" src="' + esc(img.dataUrl) + '" alt="IMAGE:' + (i + 1) + '"><figcaption>IMAGE:' + (i + 1) + '</figcaption></figure>'
-  ).join('') || '<span class="small muted">未识别到图片</span>';
-}
-function fullHtmlForDownload() {
-  const rendered = renderPassage(document.getElementById('htmlSource').value, state.images);
-  const css = document.getElementById('paperStyle').textContent;
-  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;padding:18px;background:#f5f7fa}\n.wrap{max-width:1000px;margin:0 auto}\n' + css + '\n</style>\n</head>\n<body>\n<div class="wrap">\n' + buildPaperHtml(rendered) + '\n</div>\n</body>\n</html>';
-}
-async function copyHtml() {
-  const text = document.getElementById('htmlSource').value;
-  if (!text) return toast('还没有 HTML 内容', true);
-  try { await navigator.clipboard.writeText(text); toast('已复制 HTML 源码'); }
-  catch (_) { const ta = document.getElementById('htmlSource'); ta.select(); document.execCommand('copy'); toast('已复制 HTML 源码'); }
-}
-function downloadHtml() {
-  if (!document.getElementById('htmlSource').value) return toast('还没有 HTML 内容', true);
-  const blob = new Blob([fullHtmlForDownload()], { type: 'text/html;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'IELTS-Reading-Test.html';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('已下载完整 HTML（图片已内嵌）');
-}
-
-/* ============ 主流程 ============ */
-function selectedPdfs() {
-  return [...(document.getElementById('pdfFiles').files || [])].filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
-}
-async function convert() {
-  const files = selectedPdfs();
-  if (!files.length) return toast('请先选择 PDF 文件', true);
+async function parsePdfHtml() {
+  const files = selectedPdfs(); if (!files.length) return toast('请先选择 PDF 文件（可多选）', true);
   try {
-    document.getElementById('result').style.display = 'none';
     const { pages, images, fileMeta } = await readPdfs(files);
-    state.pages = pages; state.images = images;
-    setStatus('已解析 ' + files.length + ' 个 PDF，共 ' + pages.length + ' 页、' + images.length + ' 张图片；正在让 AI 转成 HTML…', 50);
-    const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta }, 52, 90);
-    const html = String(r.html || '').trim();
-    if (!html) throw new Error('AI 未返回 HTML 内容');
-    document.getElementById('htmlSource').value = html;
-    renderImageStrip(); renderPreview();
-    document.getElementById('result').style.display = 'grid';
-    setStatus('完成：已生成 HTML（' + html.length + ' 字符）。可直接编辑、复制或下载。', 100);
-    toast('AI 已生成 HTML');
-  } catch (e) {
-    setStatus('转换失败：' + e.message, 0);
-    toast(e.message, true);
-  }
+    T.pages=pages; T.images=images;
+    setParseStatus(`已解析 ${files.length} 个 PDF，共 ${pages.length} 页；正在让 AI 转成整页 HTML…`,50);
+    let html;
+    try { const r=await uploadAndRun('ai.parsePdfHtml',{pages,files:fileMeta},52,88); html=r.html; toast('AI 已生成 HTML'); }
+    catch(e) { setParseStatus('HTML 模式失败，回退到结构化识别：'+e.message,55); return parsePdf(); }
+    T.content=buildContentFromHtml(html,images,fileMeta);
+    T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
+    document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
+    syncEditorPanels(); renderAnswerTable(); renderPreview();
+    setParseStatus(`完成：${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片；题目已内联在文章中。`,100);
+  } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
 }
-function clearAll() {
-  document.getElementById('pdfFiles').value = '';
-  document.getElementById('fileList').textContent = '未选择文件。';
-  document.getElementById('htmlSource').value = '';
-  document.getElementById('result').style.display = 'none';
-  document.getElementById('status').style.display = 'none';
-  document.getElementById('progress').style.width = '0%';
-  state.images = []; state.pages = [];
+function guessQuestionType(text) {
+  const t=String(text||'').toLowerCase();
+  if (/true\s*\/\s*false\s*\/\s*not\s*given|true\/false\/not given/.test(t)) return 'tfng';
+  if (/yes\s*\/\s*no\s*\/\s*not\s*given|yes\/no\/not given/.test(t)) return 'ynng';
+  if (/choose (the )?correct letter|choose from|match /i.test(t)) return 'matching';
+  if (/^\s*[A-D][\.\)]\s/m.test(String(text||''))) return 'mcq';
+  if (/complete (the|each) (note|summary|table|flow|sentence)|no more than/i.test(t)) return 'completion';
+  return 'short-answer';
 }
+function buildContentFromHtml(html, images, files=[]) {
+  let source=String(html||'').replace(/\[\[IMAGE:(\d+)\]\]/g,(_,n)=>{const img=images[Number(n)-1];return img?`<img src="${img.dataUrl}" style="max-width:100%" alt="image ${n}">`:'';});
+  const doc=new DOMParser().parseFromString(source,'text/html');
+  let sections=[...doc.body.querySelectorAll('section.passage, section')];
+  if(!sections.length) sections=[doc.body];
+  if(sections.length>3) sections=sections.slice(0,3);
+  const passages=[], questions=[], blockById=new Map();
+  sections.forEach((sec,i)=>{
+    const pid='p'+(i+1);
+    const heading=sec.querySelector('h1,h2,h3,h4');
+    const title=(heading?.textContent||'').trim()||`Reading Passage ${i+1}`;
+    const blocks=[...sec.querySelectorAll('.q, [id^="q"]')].filter((el,idx,arr)=>arr.indexOf(el)===idx);
+    blocks.forEach(block=>{
+      block.classList.add('q'); block.dataset.number=String(questions.length+1); block.id='q'+(questions.length+1);
+      const text=(block.textContent||'').replace(/\s+/g,' ').trim();
+      const options=[...block.querySelectorAll('li,p,div')].map(x=>(x.textContent||'').trim()).filter(x=>/^[A-D][\.\)]\s/.test(x)).slice(0,4);
+      questions.push({id:block.id,number:questions.length+1,type:block.dataset.type||guessQuestionType(text),passageId:pid,prompt:text.slice(0,1200),context:'',options,answer:[],wordLimit:null});
+      blockById.set(block.id,block);
+    });
+    passages.push({id:pid,title,page:i+1,html:sec.innerHTML});
+  });
+  while(passages.length<3){const n=passages.length+1;passages.push({id:'p'+n,title:'Reading Passage '+n,page:n,html:''});}
+  const sectionsOut=passages.map((p,i)=>{const ids=questions.filter(q=>q.passageId===p.id).map(q=>q.id);if(!ids.length)return null;const nums=ids.map(id=>questions.find(q=>q.id===id).number);return{id:'s'+(i+1),passageId:p.id,instruction:`Questions ${Math.min(...nums)}-${Math.max(...nums)}`,questionIds:ids};}).filter(Boolean);
+  return {title:'IELTS Academic Reading Test',instructions:'You should spend about 20 minutes on each passage.',timeLimitMinutes:60,htmlMode:true,fullHtml:doc.body.innerHTML,passages,sections:sectionsOut,questions,images};
+}
+async function parsePdf() {
+  const files = selectedPdfs(); if (!files.length) return toast('请先选择 PDF 文件（可多选）', true);
+  try {
+    const { pages, images, fileMeta, groups } = await readPdfs(files);
+    T.pages=pages; T.images=images;
+    setParseStatus(`已解析 ${files.length} 个 PDF，共 ${pages.length} 页；正在上传并逐份识别…`,50);
+    let content;
+    try { const r=await uploadAndRun('ai.parsePdfBatch',{groups},52,88); content=r.content; toast('AI 识别完成'); }
+    catch(e) {
+      try { const r=await uploadAndRun('ai.parsePdf',{pages,files:fileMeta},52,88); content=r.content; toast('AI 识别完成（合并模式）'); }
+      catch(e2) { content=fallbackParse(pages,images,fileMeta); toast('AI 识别失败，已使用简化解析：'+e2.message,true); }
+    }
+    applyContent(content,images,`解析完成：来自 ${files.length} 个 PDF，${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片。请核实后保存。`);
+  } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
+}
+function transformToRect(m,page,scale,cw,ch) { const [a,b,c,d,e,f]=m; const pts=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>[a*u+c*v+e,b*u+d*v+f]); const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]); const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys); const vx=page.view?.[0]||0, vy=page.view?.[3]||(ch/scale); const left=(x1-vx)*scale,right=(x2-vx)*scale,top=(vy-y2)*scale,bottom=(vy-y1)*scale; const x=Math.max(0,Math.min(cw-1,Math.round(left))),y=Math.max(0,Math.min(ch-1,Math.round(top))); return {x,y,w:Math.min(cw-x,Math.round(right-left)),h:Math.min(ch-y,Math.round(bottom-top))}; }
+function fallbackParse(pages, images, files = []) { const text=pages.map(p=>`[${p.file||'PDF'} P${p.pdfPage||p.page}]\n${p.text||''}`).join('\n'); const idx=text.search(/Questions\s+1\b/i); const article=idx>=0?text.slice(0,idx):text.slice(0,Math.floor(text.length*.65)); const qtext=idx>=0?text.slice(idx):text.slice(Math.floor(text.length*.65)); const passageCount=Math.min(3,Math.max(1,files.length||1)); const chunkSize=Math.max(200,Math.ceil(article.length/passageCount)); const passages=[]; for(let i=0;i<passageCount;i++){const part=article.slice(i*chunkSize,(i+1)*chunkSize); passages.push({id:'p'+(i+1),title:'Reading Passage '+(i+1),html:part.split(/\n{2,}|\n(?=[A-Z])/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('\n')});} const qLines=qtext.split('\n').map(x=>x.trim()).filter(x=>/^\d+[\.\)]?\s+/.test(x)).slice(0,40); const questions=qLines.map((l,i)=>({id:'q'+(i+1),number:i+1,type:'completion',passageId:'p'+Math.min(3,Math.floor(i/(qLines.length/3))+1),prompt:l.replace(/^\d+[\.\)]?\s+/,''),options:[],answer:[]})); return { title:'IELTS Academic Reading Test',instructions:'Answer all questions.',passages,sections:[],questions,images }; }
+function insertImageMarkers(c,imgs) { imgs.forEach((img,i)=>{ const marker=`[[IMAGE:${i+1}]]`; const needle=String(img.nearText||'').trim().slice(0,80); let placed=false; for (const p of c.passages) { if (needle&&p.html.includes(needle)) { p.html=p.html.replace(needle,needle+' '+marker); placed=true; break; } } if (!placed&&c.passages[0]) c.passages[0].html+=`\n<p>${marker}</p>`; }); }
+async function generateAnswers() { try { setParseStatus('正在调用 AI 生成答案…',70); const r=await api('ai.generateAnswers',{id:T.testId}); T.answers=r.answers; T.content.questions.forEach(q=>{q.answer=r.answers[q.id]||q.answer||[];}); renderAnswerTable(); renderPreview(); toast('答案已生成，请逐题核实后保存'); setParseStatus('AI 答案已生成，请核实并点击保存。',100); } catch(e){ toast(e.message,true); } }
+async function saveTest() { try { T.content.images=T.images; const answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]])); setParseStatus('正在保存题库…',5); await uploadAndRun('test.save',{id:T.testId,content:T.content,answers},5,95); const d=await api('bootstrap'); T.volumes=d.volumes; renderTestPicker('testPicker'); toast('已保存到当前 Test'); setParseStatus('题库已保存。',100); } catch(e){ toast(e.message,true); } }
+async function loadStudents() {
+  try { const d=await api('students.list'); document.getElementById('studentTable').innerHTML=d.students.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.username)}</td><td class="small muted">${fmtDate(s.created_at)}</td><td><button class="btn sm" data-edit="${esc(s.id)}">修改</button> <button class="btn sm danger" data-del="${esc(s.id)}">删除</button></td></tr>`).join('')||'<tr><td colspan="4" class="muted">暂无学生</td></tr>';
+    document.getElementById('studentTable').onclick=e=>{ const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]'); if(ed) openStudentModal(d.students.find(s=>s.id===ed.dataset.edit)); if(dl) deleteStudent(dl.dataset.del); };
+  } catch(e){ toast(e.message,true); }
+}
+function openStudentModal(s=null) { const m=showModal(`<h2>${s?'修改':'新建'}学生账号</h2><label class="field"><span>姓名</span><input class="input" id="stuName" value="${esc(s?.name||'')}"></label><label class="field"><span>账号</span><input class="input" id="stuUser" value="${esc(s?.username||'')}"></label><label class="field"><span>${s?'新密码（留空不修改）':'密码'}</span><input class="input" id="stuPwd" type="password"></label><div class="modal-actions"><button class="btn" id="cancelStu">取消</button><button class="btn primary" id="okStu">保存</button></div>`);
+  m.querySelector('#cancelStu').onclick=hideModal; m.querySelector('#okStu').onclick=async()=>{ const p={ name:m.querySelector('#stuName').value.trim(),username:m.querySelector('#stuUser').value.trim(),password:m.querySelector('#stuPwd').value }; if(!p.name||!p.username||(!s&&!p.password)) return toast('请填写完整信息',true); try { await api(s?'students.update':'students.add',Object.assign({id:s?.id},p)); hideModal(); await loadStudents(); toast('学生账号已保存'); } catch(e){ toast(e.message,true); } }; }
+async function deleteStudent(id) { if(!confirm('确定删除这个学生账号吗？')) return; try { await api('students.delete',{id}); await loadStudents(); toast('已删除'); } catch(e){ toast(e.message,true); } }
+function openAdminUserModal() { const m=showModal(`<h2>修改管理员用户名</h2><label class="field"><span>当前密码</span><input class="input" id="currentPwdForUser" type="password" autocomplete="current-password"></label><label class="field"><span>新用户名</span><input class="input" id="newUser"></label><div class="modal-actions"><button class="btn" id="cancelUser">取消</button><button class="btn primary" id="okUser">保存</button></div>`); m.querySelector('#cancelUser').onclick=hideModal; m.querySelector('#okUser').onclick=async()=>{ const v=m.querySelector('#newUser').value.trim(), c=m.querySelector('#currentPwdForUser').value; if(!v) return toast('用户名不能为空',true); if(!c) return toast('请输入当前管理员密码',true); try { await api('admin.username',{username:v,currentPassword:c}); hideModal(); toast('管理员用户名已修改'); } catch(e){ toast(e.message,true); } }; }
+function openAdminPwdModal() { const m=showModal(`<h2>修改管理员密码</h2><label class="field"><span>当前密码</span><input class="input" id="currentPwd" type="password" autocomplete="current-password"></label><label class="field"><span>新密码</span><input class="input" id="newPwd" type="password" autocomplete="new-password"></label><div class="modal-actions"><button class="btn" id="cancelPwd">取消</button><button class="btn primary" id="okPwd">保存</button></div>`); m.querySelector('#cancelPwd').onclick=hideModal; m.querySelector('#okPwd').onclick=async()=>{ const v=m.querySelector('#newPwd').value, c=m.querySelector('#currentPwd').value; if(v.length<4) return toast('密码至少 4 位',true); if(!c) return toast('请输入当前管理员密码',true); try { await api('admin.password',{newPassword:v,currentPassword:c}); hideModal(); toast('管理员密码已修改，请牢记新密码'); } catch(e){ toast(e.message,true); } }; }
+if (document.getElementById('volumePicker')) bindTeacher();
 
-/* ============ 事件绑定 ============ */
-document.getElementById('pdfFiles').onchange = e => {
-  const files = selectedPdfs();
-  document.getElementById('fileList').textContent = files.length
-    ? '已选择 ' + files.length + ' 个 PDF：' + files.map(f => f.name).join('、')
-    : '未选择文件。';
-};
-document.getElementById('convertBtn').onclick = convert;
-document.getElementById('clearBtn').onclick = clearAll;
-document.getElementById('copyBtn').onclick = copyHtml;
-document.getElementById('downloadBtn').onclick = downloadHtml;
-document.getElementById('htmlSource').oninput = renderPreview;
-document.getElementById('imageStrip').onclick = e => {
-  const img = e.target.closest('[data-marker]'); if (!img) return;
-  const ta = document.getElementById('htmlSource');
-  const marker = '[[IMAGE:' + img.dataset.marker + ']]';
-  const s = ta.selectionStart ?? ta.value.length;
-  ta.value = ta.value.slice(0, s) + marker + ta.value.slice(s);
-  ta.dispatchEvent(new Event('input', { bubbles: true }));
-  ta.focus(); ta.selectionStart = ta.selectionEnd = s + marker.length;
-};
-async function ping() {
-  const el = document.getElementById('pingState');
-  try { const r = await api('ping'); el.textContent = '云端正常 · ' + (r.model || 'AI') + ' · Key ' + (r.keySet ? '已配置' : '未配置'); }
-  catch (e) { el.textContent = '云端检测失败：' + e.message; }
+/* ========================= 选择测试 ========================= */
+const S = { volumes: [], volumeId: '1', testId: null, inited: false };
+async function selectInit() { if (S.inited) return; try { const d=await api('bootstrap'); S.volumes=d.volumes; S.inited=true; renderVolumePicker('selVolumePicker','selTestPicker',S); await selectVolume('1','selTestPicker',S); bindSelect(); } catch(e){ toast(e.message,true); } }
+function bindSelect() {
+  document.getElementById('selVolumePicker').onclick=e=>{ const b=e.target.closest('[data-volume]'); if(b) selectVolume(b.dataset.volume,'selTestPicker',S); };
+  document.getElementById('selTestPicker').onclick=e=>{ const b=e.target.closest('[data-test]'); if(b) selectTest(b.dataset.test,S); };
+  document.getElementById('genLinkBtn').onclick=()=>{ const v=S.volumes.find(x=>x.id===S.volumeId); const t=v?.tests.find(x=>x.id===S.testId); if(!v||!t) return; const url=location.origin+location.pathname+'#exam&volume='+v.number+'&test='+t.number; const box=document.getElementById('linkBox'); box.style.display='block'; box.innerHTML=`学生答题链接：<br><a href="${esc(url)}" target="_blank"><code>${esc(url)}</code></a><br><span class="small muted">复制此链接发给学生。学生打开后输入账号密码，点击 Start 开始 60 分钟计时。</span>`; };
+  document.getElementById('histBtn').onclick=queryHistory; document.getElementById('histName').onkeydown=e=>{ if(e.key==='Enter') queryHistory(); };
 }
-ping();
+async function queryHistory() { const name=document.getElementById('histName').value.trim(); if(!name) return; try { const d=await api('student.history',{name}); document.getElementById('histList').innerHTML=d.history.map(h=>`<div class="panel" style="margin-bottom:8px"><strong>Vol ${h.volume} · Test ${h.test}</strong> <span class="small muted">${fmtDate(h.submittedAt)}</span><div class="small">答对 ${h.score??'—'} · Band ${h.band!=null?Number(h.band).toFixed(1):'—'} ${h.published?'<span class="chip" style="color:var(--green)">已发布</span>':'<span class="chip">待批改</span>'}</div></div>`).join('')||'<div class="notice">该姓名暂无考试记录。</div>'; } catch(e){ toast(e.message,true); } }
+
+/* ========================= 批改发布 ========================= */
+const G = { attempts: [], currentId: null, detail: null, decisions: {}, inited: false };
+function gradeInit() { if(!localStorage.getItem('ielts_admin')) { document.getElementById('gradeGate').textContent='请先登录老师端。'; requireAdmin(()=>{ document.getElementById('gradeGate').style.display='none'; document.getElementById('gradeBody').style.display='block'; gradeLoad(); }); return; } document.getElementById('gradeGate').style.display='none'; document.getElementById('gradeBody').style.display='block'; if(!G.inited) gradeLoad(); }
+async function gradeLoad() { try { await loadAttempts(); bindGrade(); G.inited=true; } catch(e){ document.getElementById('gradeGate').style.display='block'; document.getElementById('gradeGate').textContent='加载失败：'+e.message; } }
+async function loadAttempts() { const d=await api('grading.attempts'); G.attempts=d.attempts; document.getElementById('attemptList').innerHTML=d.attempts.map(a=>`<div class="attempt-item ${a.id===G.currentId?'active':''}" data-attempt="${esc(a.id)}"><strong>${esc(a.studentName)}</strong><div class="small muted">V${a.volume} · T${a.test} · ${fmtDate(a.submittedAt)}</div><div class="small">${a.score!=null?`答对 ${a.score}/${a.total||'?'} · ${Number(a.band).toFixed(1)}`:'待批改'} ${a.published?'<span class="chip" style="color:var(--green)">已发布</span>':''}</div></div>`).join('')||'<div class="notice">暂无已提交答卷。</div>'; document.getElementById('attemptList').onclick=e=>{ const it=e.target.closest('[data-attempt]'); if(it) selectAttempt(it.dataset.attempt); }; if(d.attempts.length&&!G.currentId) await selectAttempt(d.attempts[0].id); }
+async function selectAttempt(id) { G.currentId=id; const d=await api('grading.detail',{id}); G.detail=d; G.decisions={}; (d.content?.questions||[]).forEach(q=>{ const r=(d.attempt.report||[]).find(x=>x.questionId===q.id); G.decisions[q.id]=r?!!r.correct:false; }); await loadAttempts(); renderGradeSummary(); renderGradeArticle(); renderGradeQuestions(); }
+function renderGradeSummary() { const a=G.detail.attempt, c=G.detail.content||{}; const n=Object.values(G.decisions).filter(Boolean).length, total=c.questions?.length||0; document.getElementById('summaryPanel').innerHTML=`<div class="panel-title"><h2>${esc(a.studentName)} · Volume ${a.volume} · Test ${a.test}</h2><span class="muted small">${fmtDate(a.submittedAt)}</span></div><div class="notice">当前判定：答对 <strong>${n}</strong> / ${total} 题 · 折算 40 题约 <strong>${total?Math.round(n/total*40):0}</strong> 题 · 雅思阅读分数 <strong>${total?band(n,total).toFixed(1):'—'}</strong> ${a.published?'· <strong style="color:var(--green)">已发布</strong>':''}</div>`; }
+function renderGradeArticle() { const ps=G.detail.content?.passages||[]; document.getElementById('gradeArticle').innerHTML=ps.map(p=>`<section><h3>${esc(p.title)}</h3>${renderPassage(p.html,G.detail.content?.images||[])}</section>`).join('<hr>'); }
+function renderGradeQuestions() { const c=G.detail.content||{}, answers=G.detail.attempt.answers||{}, report=G.detail.attempt.report||[]; document.getElementById('gradeQuestions').innerHTML=(c.questions||[]).map(q=>{ const st=asArray(answers[q.id]), co=asArray(q.answer), ok=!!G.decisions[q.id], by=report.find(r=>r.questionId===q.id)?.decidedBy||'auto'; const opts=(q.options||[]).map(o=>{ const op=parseOption(o), key=op.letter||op.text, s=st.includes(key), cr=co.includes(key); return `<div class="option-mark ${s?'student-mark':''} ${cr?'correct-mark':''}">${op.letter?`<strong>${esc(op.letter)}.</strong> `:''}${esc(op.text)}${s?' <span class="small">（学生答案）</span>':''}${cr?' <span class="small">（正确答案）</span>':''}</div>`; }).join(''); return `<div class="grade-q"><div style="display:flex;justify-content:space-between;gap:10px"><strong>Q${q.number}. ${esc(q.prompt)}</strong><span class="chip" style="color:${ok?'var(--green)':'var(--red)'}">${ok?'正确':'错误'}</span></div>${q.context?`<div class="small muted">${esc(q.context)}</div>`:''}<div class="answer-line student-mark">学生答案：<strong>${esc(st.join(', ')||'未作答')}</strong></div><div class="answer-line correct-mark">正确答案：<strong>${esc(co.join(', ')||'未设置')}</strong></div>${opts}<label class="decision"><input type="checkbox" data-decision="${esc(q.id)}" ${ok?'checked':''}> 判为正确 <span class="small muted">（${by==='ai'?'AI 初判':'系统/人工初判'}，可人工覆盖）</span></label></div>`; }).join('')||'<div class="notice">该题库没有题目。</div>'; document.getElementById('gradeQuestions').onchange=e=>{ const i=e.target.closest('[data-decision]'); if(i){ G.decisions[i.dataset.decision]=i.checked; renderGradeSummary(); } }; }
+function bindGrade() { document.getElementById('aiGradeBtn').onclick=async()=>{ try { toast('正在调用 AI 比对…'); const r=await api('ai.grade',{testId:G.detail.attempt.testId,answers:G.detail.attempt.answers}); r.results.forEach(x=>{G.decisions[x.questionId]=!!x.correct;}); renderGradeQuestions(); renderGradeSummary(); toast('AI 比对完成，请人工核实'); } catch(e){ toast(e.message,true); } };
+  document.getElementById('saveGradeBtn').onclick=()=>saveGrade(false); document.getElementById('publishBtn').onclick=()=>saveGrade(true); }
+async function saveGrade(publish) { try { const c=G.detail.content||{}, answers=G.detail.attempt.answers||{}; const report=(c.questions||[]).map(q=>({questionId:q.id,studentAnswer:answers[q.id]??'',correctAnswer:q.answer||[],correct:!!G.decisions[q.id],decidedBy:'teacher'})); const r=await api('grading.save',{id:G.currentId,report,publish}); toast(publish?'成绩已保存并发布，学生可查看':'批改结果已保存'); G.detail.attempt.published=r.published; const keep=G.currentId; await loadAttempts(); if(keep) await selectAttempt(keep); } catch(e){ toast(e.message,true); } }
+
+/* ========================= 学生答题 ========================= */
+const E = { testId:null, content:null, token:'', answers:{}, flags:{}, current:0, currentPassage:'p1', deadlineAt:null, attemptId:null, submitted:false, timer:null, saveTimer:null, inited:false };
+function examParams() { const p=new URLSearchParams((location.hash.split('&').slice(1).join('&'))); return { volume:Number(p.get('volume')||p.get('v')||1), test:Number(p.get('test')||p.get('t')||1) }; }
+async function examInit() { if(E.inited) return; E.inited=true; bindExam(); try { const d=await api('bootstrap'); const { volume:vno,t:tno }=examParams(); const vol=d.volumes.find(v=>v.number===vno), test=vol?.tests.find(t=>t.number===tno); if(!test) throw new Error(`找不到 Volume ${vno} Test ${tno}`); E.testId=test.id; const td=await api('test.get',{id:test.id}); E.content=td.content; if(!E.content) throw new Error('该 Test 尚未上传题库内容'); document.getElementById('examTitle').textContent=E.content.title||`Reading Test ${vno}.${tno}`; document.getElementById('examTitle2').textContent=E.content.title||`Reading Test ${vno}.${tno}`; document.getElementById('examMeta').textContent=`Volume ${vno} · Test ${tno} · ${E.content.questions?.length||0} 题`; E.currentPassage=E.content.passages[0]?.id||'p1'; E.flags=JSON.parse(localStorage.getItem('ielts_flags_'+E.testId)||'{}'); E.token=localStorage.getItem('ielts_student_token')||''; if(E.token && localStorage.getItem('ielts_student_testid')!==String(E.testId)) { E.token=''; localStorage.removeItem('ielts_student_token'); } if(E.token) { try { const me=await api('exam.me'); if(me.attempt) { E.answers=me.attempt.answers||{}; E.submitted=me.attempt.status==='submitted'; E.deadlineAt=me.attempt.deadlineAt; E.attemptId=me.attempt.id; if(E.submitted) showSubmitted(true); else enterExam(); } } catch(_) { E.token=''; } } } catch(e) { const err=document.getElementById('loginError'); err.textContent=e.message; err.style.display='block'; } }
+function bindExam() {
+  document.getElementById('startBtn').onclick=startExam; document.getElementById('password').onkeydown=e=>{if(e.key==='Enter')startExam();};
+  document.getElementById('resultBtn').onclick=openResultModal; document.getElementById('prevBtn').onclick=()=>goTo(E.current-1); document.getElementById('nextBtn').onclick=()=>goTo(E.current+1);
+  document.getElementById('flagBtn').onclick=toggleFlag; document.getElementById('reviewBtn').onclick=openReview; document.getElementById('submitBtn').onclick=confirmSubmit;
+}
+async function startExam() { try { const l=await api('exam.login',{testId:E.testId,username:document.getElementById('username').value.trim(),password:document.getElementById('password').value}); E.token=l.token; localStorage.setItem('ielts_student_token',l.token); localStorage.setItem('ielts_student_testid',String(E.testId)); const st=await api('exam.start'); E.attemptId=st.attemptId; E.deadlineAt=st.deadlineAt; const me=await api('exam.me'); E.answers=me.attempt?.answers||{}; enterExam(); } catch(e){ const err=document.getElementById('loginError'); err.textContent=e.message; err.style.display='block'; } }
+function enterExam() { document.getElementById('examLoginWrap').style.display='none'; document.getElementById('examShell').classList.add('active'); renderPassages(); renderQuestion(); clearInterval(E.timer); E.timer=setInterval(tick,500); tick(); }
+function renderPassages() { const ps=E.content.passages||[]; document.getElementById('passageTabs').innerHTML=ps.map(p=>`<button class="passage-tab ${p.id===E.currentPassage?'active':''}" data-passage="${esc(p.id)}">${esc(p.title||'Passage')}</button>`).join(''); const p=ps.find(x=>x.id===E.currentPassage)||ps[0]; document.getElementById('passageContent').innerHTML=p?`<h3>${esc(p.title||'Reading Passage')}</h3>${renderPassage(p.html,E.content.images||[])}`:'<p class="muted">暂无文章</p>'; document.getElementById('passageTabs').onclick=e=>{ const b=e.target.closest('[data-passage]'); if(b){E.currentPassage=b.dataset.passage;renderPassages();} }; }
+function renderQuestion() { const qs=E.content.questions||[]; if(!qs.length) return; E.current=Math.max(0,Math.min(E.current,qs.length-1)); const q=qs[E.current]; if(q.passageId) E.currentPassage=q.passageId; renderPassages(); const sec=(E.content.sections||[]).find(s=>(s.questionIds||[]).includes(q.id)); document.getElementById('questionPosition').textContent=`Question ${q.number} of ${qs.length}`; document.getElementById('questionScroll').innerHTML=`<div class="question-card">${sec?.instruction?`<p class="muted small">${esc(sec.instruction)}</p>`:''}<h3>${q.number}. ${esc(q.prompt)}</h3>${questionBody(q)}</div>`; renderNav(); bindAnswers(); }
+function questionBody(q) { const v=E.answers[q.id], opts=q.options||[];
+  if(q.type==='mcq') return `<div class="option-list">${opts.map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label class="option"><input type="radio" name="q_${esc(q.id)}" value="${esc(val)}" ${answerText(v)===val?'checked':''} data-answer-input data-qid="${esc(q.id)}">${op.letter?`<span class="letter">${esc(op.letter)}</span>`:''}<span>${esc(op.text)}</span></label>`;}).join('')}</div>`;
+  if(q.type==='multiple') { const sel=Array.isArray(v)?v:[]; const hint=q.maxAnswers?`<div class="word-limit">Choose ${q.maxAnswers} answers.</div>`:''; return hint+`<div class="option-list">${opts.map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label class="option"><input type="checkbox" name="q_${esc(q.id)}" value="${esc(val)}" ${sel.includes(val)?'checked':''} data-answer-input data-qid="${esc(q.id)}">${op.letter?`<span class="letter">${esc(op.letter)}</span>`:''}<span>${esc(op.text)}</span></label>`;}).join('')}</div>`; }
+  if(q.type==='tfng'||q.type==='ynng') { const o=opts.length?opts:(q.type==='tfng'?['True','False','Not Given']:['Yes','No','Not Given']); return `<div class="three-options">${o.map(x=>`<label class="option"><input type="radio" name="q_${esc(q.id)}" value="${esc(x)}" ${answerText(v)===x?'checked':''} data-answer-input data-qid="${esc(q.id)}"><span>${esc(x)}</span></label>`).join('')}</div>`; }
+  if(q.type==='matching') return `${q.context?`<div class="question-context">${esc(q.context)}</div>`:''}<select class="answer-input" data-answer-input data-qid="${esc(q.id)}"><option value="">Choose an answer</option>${opts.map(o=>`<option value="${esc(o)}" ${answerText(v)===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  const hint=q.wordLimit?`<div class="word-limit">Write NO MORE THAN ${q.wordLimit} WORD${q.wordLimit>1?'S':''}.</div>`:''; return `${q.context?`<div class="question-context">${esc(q.context)}</div>`:''}${hint}<input class="answer-input" type="text" value="${esc(answerText(v))}" placeholder="Type your answer" data-answer-input data-qid="${esc(q.id)}">`; }
+function bindAnswers() { const h=document.getElementById('questionScroll'); h.onchange=e=>{ const i=e.target.closest('[data-answer-input]'); if(i) updateAnswer(i); }; h.oninput=e=>{ const i=e.target.closest('[data-answer-input]'); if(i&&!['radio','checkbox'].includes(i.type)&&i.tagName!=='SELECT') updateAnswer(i); }; }
+function updateAnswer(input) { const id=input.dataset.qid, q=E.content.questions.find(x=>x.id===id); if(q?.type==='multiple') { E.answers[id]=[...document.querySelectorAll(`input[name="q_${CSS.escape(id)}"]:checked`)].map(x=>x.value); } else E.answers[id]=input.value; renderNav(); scheduleSave(); }
+function scheduleSave() { clearTimeout(E.saveTimer); document.getElementById('autoSaveStatus').textContent='正在保存…'; E.saveTimer=setTimeout(async()=>{ try { await api('exam.save',{attemptId:E.attemptId,answers:E.answers}); document.getElementById('autoSaveStatus').textContent='已自动保存 '+new Date().toLocaleTimeString(); } catch(e){ document.getElementById('autoSaveStatus').textContent=e.message; if(e.message.includes('时间')) autoSubmit(); } },700); }
+function isAnswered(id) { const v=E.answers[id]; return Array.isArray(v)?v.length>0:String(v??'').trim().length>0; }
+function renderNav() { const qs=E.content.questions||[]; document.getElementById('questionNav').innerHTML=qs.map((q,i)=>`<button class="q-num ${isAnswered(q.id)?'answered':''} ${i===E.current?'current':''} ${E.flags[q.id]?'flagged':''}" data-goto="${i}">${q.number}</button>`).join(''); document.getElementById('questionNav').onclick=e=>{ const b=e.target.closest('[data-goto]'); if(b) goTo(Number(b.dataset.goto)); }; }
+function goTo(i) { const n=E.content.questions?.length||0; if(i<0||i>=n) return; E.current=i; renderQuestion(); }
+function toggleFlag() { const q=E.content.questions[E.current]; if(!q) return; E.flags[q.id]=!E.flags[q.id]; localStorage.setItem('ielts_flags_'+E.testId,JSON.stringify(E.flags)); renderNav(); document.getElementById('flagBtn').textContent=E.flags[q.id]?'Unflag':'Flag'; }
+function openReview() { const qs=E.content.questions||[]; const m=showModal(`<h2>Review Answers</h2><p class="small muted">蓝色 = 已作答，橙色边框 = 已标记。</p><div class="review-grid">${qs.map((q,i)=>`<button class="review-item ${isAnswered(q.id)?'answered':''} ${E.flags[q.id]?'flagged':''}" data-jump="${i}"><strong>${q.number}</strong><div class="small muted">${isAnswered(q.id)?esc(answerText(E.answers[q.id])):'未作答'}</div></button>`).join('')}</div><div class="modal-actions"><button class="btn" id="closeReview">关闭</button><button class="btn primary" id="reviewSubmit">Submit</button></div>`); m.querySelector('#closeReview').onclick=hideModal; m.querySelector('#reviewSubmit').onclick=()=>{hideModal();confirmSubmit();}; m.querySelector('.review-grid').onclick=e=>{const b=e.target.closest('[data-jump]'); if(b){goTo(Number(b.dataset.jump));hideModal();}}; }
+function tick() { if(!E.deadlineAt) return; const left=new Date(E.deadlineAt).getTime()-Date.now(); const el=document.getElementById('timer'); el.textContent=fmtTime(left); el.classList.toggle('danger',left<=5*60*1000); if(left<=0){clearInterval(E.timer);autoSubmit();} }
+function confirmSubmit() { const a=(E.content.questions||[]).filter(q=>isAnswered(q.id)).length, n=E.content.questions?.length||0; const m=showModal(`<h2>确认提交</h2><p>已作答 <strong>${a}</strong> / ${n} 题。提交后不能修改。</p><div class="modal-actions"><button class="btn" id="cancelSub">取消</button><button class="btn primary" id="okSub">确认提交</button></div>`); m.querySelector('#cancelSub').onclick=hideModal; m.querySelector('#okSub').onclick=()=>{hideModal();submitExam(false);}; }
+async function autoSubmit() { await submitExam(true); }
+async function submitExam(auto) { try { clearTimeout(E.saveTimer); await api('exam.submit',{attemptId:E.attemptId,answers:E.answers}); E.submitted=true; clearInterval(E.timer); showSubmitted(auto); } catch(e){ alert(e.message); } }
+function showSubmitted(auto) { document.getElementById('examLoginWrap').style.display='none'; document.getElementById('examShell').classList.remove('active'); const m=showModal(`<h2>答卷已提交</h2><p>${auto?'考试时间已到，系统已自动提交。':'你的答案已保存。'}老师批改并发布成绩后，可点击「查看已发布成绩」输入姓名查询结果。</p><div class="modal-actions"><button class="btn" id="subClose">关闭</button><button class="btn primary" id="subResult">查看成绩</button></div>`); m.querySelector('#subClose').onclick=hideModal; m.querySelector('#subResult').onclick=()=>{hideModal();openResultModal();}; }
+function openResultModal() { const m=showModal(`<h2>查看已发布成绩</h2><label class="field"><span>学生姓名</span><input class="input" id="resultName" placeholder="请输入姓名"></label><div id="resultList"></div><div class="modal-actions"><button class="btn" id="closeResult">关闭</button><button class="btn primary" id="queryResult">查询</button></div>`); m.querySelector('#closeResult').onclick=hideModal; m.querySelector('#queryResult').onclick=queryResult; m.querySelector('#resultName').onkeydown=e=>{if(e.key==='Enter')queryResult();}; }
+async function queryResult() { const name=document.getElementById('resultName').value.trim(); if(!name) return; try { const d=await api('exam.result',{name}); document.getElementById('resultList').innerHTML=d.results.map(r=>`<div class="panel" style="margin-bottom:10px"><h3>Volume ${r.volume} · Test ${r.test}</h3><div class="small muted">${fmtDate(r.submittedAt)}</div><p><strong>答对 ${r.score} / ${r.total} 题</strong> · <strong>雅思阅读分数：${Number(r.band).toFixed(1)}</strong></p>${(r.questions||[]).map(q=>`<div class="${q.correct?'right':'wrong'}" style="margin:6px 0"><strong>Q${q.number} ${q.correct?'✓ 正确':'✗ 错误'}</strong><div class="small">${esc(q.prompt)}</div><div class="small">你的答案：<span style="color:var(--blue);font-weight:700">${esc(answerText(q.studentAnswer)||'未作答')}</span></div><div class="small">正确答案：<span style="color:var(--green);font-weight:700">${esc(answerText(q.correctAnswer))}</span></div></div>`).join('')}</div>`).join('')||'<div class="notice">暂无已发布的成绩。</div>'; } catch(e){ document.getElementById('resultList').innerHTML='<div class="notice error">'+esc(e.message)+'</div>'; } }
+
+/* ========================= 启动 ========================= */
+
+
+/* ========================= 单页启动 ========================= */
+function route() {
+  document.getElementById('view-teacher').classList.add('active');
+  document.querySelectorAll('.topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === 'teacher'));
+  teacherInit();
+}
+window.addEventListener('hashchange', () => IELTSAuth.require(route));
+IELTSAuth.require(route);
 </script>
 </body>
 </html>
