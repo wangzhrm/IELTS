@@ -121,12 +121,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .ielts-paper .inline-q .q-blank{display:none}
 
 </style>
+<link rel="stylesheet" href="ielts-common.css?v=20261129a">
 </head>
-<body>
-<div class="topbar">
-  <div class="brand">IELTS Reading Lab <span class="small" style="opacity:.7">CloudBase</span></div>
-  <nav class="topnav"><a href="./reading%20teacher.html" data-nav="teacher" class="">老师端</a><a href="./reading%20test.html" data-nav="select" class="active">选择测试</a><a href="./reading%20viewer.html" data-nav="grade" class="">批改发布</a></nav>
-</div>
+<body data-ielts-mode="student" data-ielts-page="exam">
+<div id="ieltsNav"></div>
 <div class="wrap">
 <section class="view" id="view-select">
   <div class="panel" style="margin-bottom:14px"><h2>选择 Volume 与 Test</h2>
@@ -169,6 +167,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 </div>
 <div class="toast" id="globalToast"></div>
 <div class="modal-backdrop" id="modal"></div>
+<script src="ielts-common.js?v=20261129a"></script>
 <script>
 
 'use strict';
@@ -546,8 +545,8 @@ function route() {
   document.querySelectorAll('.topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === 'select'));
   if (isExam) examInit(); else selectInit();
 }
-window.addEventListener('hashchange', route);
-route();
+window.addEventListener('hashchange', () => IELTSAuth.require(route));
+IELTSAuth.require(route);
 </script>
 </body>
 </html>
