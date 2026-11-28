@@ -151,7 +151,8 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
       <div class="panel" style="margin-top:12px;background:#fbfdff">
         <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
         <textarea id="editInstruction" class="textarea" style="min-height:76px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><span class="small muted">修改意见会连同当前源码一起发给云端千问，只改 HTML、不重新识别 PDF。</span></div>
+        <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
+        <div class="hint small muted" style="margin-top:6px">修改意见只针对结构与要求（题型、答题要求、题号等）；文章正文与题目原文会原样保留。每次修改前会自动保存快照，可一键回滚。</div>
       </div>
       <div class="panel" style="margin-top:12px">
         <div class="panel-title"><h2>保存到题库</h2></div>
@@ -416,7 +417,32 @@ async function readPdfs(files) {
 }
 
 /* ============ 预览与导出 ============ */
-const state = { images: [], pages: [], answers: {} };
+const state = { images: [], pages: [], answers: {}, history: [] };
+
+/* ============ HTML 修改历史 / 回滚 ============ */
+function pushHistory(html, label) {
+  if (!html) return;
+  const last = state.history[state.history.length - 1];
+  if (last && last.html === html) return;
+  state.history.push({ html, label: label || '修改前', at: Date.now() });
+  if (state.history.length > 20) state.history.shift();
+  updateHistoryUI();
+}
+function updateHistoryUI() {
+  const btn = document.getElementById('undoEditBtn');
+  const info = document.getElementById('historyInfo');
+  if (!btn || !info) return;
+  btn.disabled = state.history.length === 0;
+  info.textContent = state.history.length ? `已保存 ${state.history.length} 个历史版本` : '暂无历史版本';
+}
+function undoEdit() {
+  if (!state.history.length) return toast('没有可回滚的版本', true);
+  const prev = state.history.pop();
+  document.getElementById('htmlSource').value = prev.html;
+  renderPreview(); updateHistoryUI();
+  setStatus('已回滚到「' + prev.label + '」版本。', 100);
+  toast('已回滚');
+}
 
 function buildPaperHtml(rendered) {
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -492,6 +518,7 @@ async function convert() {
     const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta }, 52, 90);
     const html = String(r.html || '').trim();
     if (!html) throw new Error('AI 未返回 HTML 内容');
+    pushHistory(document.getElementById('htmlSource').value, '识别前');
     document.getElementById('htmlSource').value = html;
     renderImageStrip(); renderPreview();
     document.getElementById('result').style.display = 'grid';
@@ -509,7 +536,7 @@ function clearAll() {
   document.getElementById('result').style.display = 'none';
   document.getElementById('status').style.display = 'none';
   document.getElementById('progress').style.width = '0%';
-  state.images = []; state.pages = []; state.answers = {};
+  state.images = []; state.pages = []; state.answers = {}; state.history = []; updateHistoryUI();
 }
 
 /* ============ 题库目录管理 ============ */
@@ -553,9 +580,10 @@ async function aiEdit() {
     const r = await uploadAndRun('ai.editHtml', { html, instruction }, 62, 92);
     const out = String(r.html || '').trim();
     if (!out) throw new Error('AI 未返回 HTML');
+    pushHistory(html, 'AI 修改前');
     document.getElementById('htmlSource').value = out;
     renderPreview();
-    setStatus('完成：AI 已按修改意见更新 HTML。', 100);
+    setStatus('完成：AI 已按修改意见更新 HTML（正文已原样保留）；如不满意可点「回滚」。', 100);
     toast('AI 已修改 HTML');
   } catch (e) { setStatus('修改失败：' + e.message, 0); toast(e.message, true); }
 }
@@ -578,6 +606,7 @@ async function loadHtml() {
     const r = await api('html.get', { testId: t.id });
     if (!r.html) return toast('该 Test 还没有保存 HTML', true);
     if (!confirm('加载会替换当前源码与识别出的图片标记，确定继续？')) return;
+    pushHistory(document.getElementById('htmlSource').value, '加载前');
     document.getElementById('htmlSource').value = r.html;
     state.images = []; renderImageStrip(); renderPreview();
     document.getElementById('result').style.display = 'grid';
@@ -611,6 +640,7 @@ document.getElementById('testAddBtn').onclick = async () => { const v = vol(); i
 document.getElementById('testRenameBtn').onclick = async () => { const t = test(); if (!t) return; const title = prompt('Test 名称：', t.title); if (!title) return; const n = prompt('Test 编号：', String(t.number)); if (!n) return; try { await api('test.rename', { id: t.id, title, number: Number(n) }); await loadCatalog(); toast('已更新 Test'); } catch(e){ toast(e.message,true); } };
 document.getElementById('testDeleteBtn').onclick = async () => { const t = test(); if (!t) return; if (!confirm(`确定删除 ${t.title}？`)) return; try { await api('test.delete', { id: t.id }); await loadCatalog(false); toast('已删除'); } catch(e){ toast(e.message,true); } };
 document.getElementById('aiEditBtn').onclick = aiEdit;
+document.getElementById('undoEditBtn').onclick = undoEdit;
 document.getElementById('saveHtmlBtn').onclick = saveHtml;
 document.getElementById('loadHtmlBtn').onclick = loadHtml;
 document.getElementById('clearHtmlBtn').onclick = clearHtml;
@@ -640,6 +670,7 @@ async function ping() {
   try { const r = await api('ping'); el.textContent = '云端正常 · ' + (r.model || 'AI') + ' · Key ' + (r.keySet ? '已配置' : '未配置'); }
   catch (e) { el.textContent = '云端检测失败：' + e.message; }
 }
+updateHistoryUI();
 ping();
 loadCatalog();
 </script>
