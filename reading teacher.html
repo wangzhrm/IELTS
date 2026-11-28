@@ -1,543 +1,399 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IELTS Academic Reading</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://static.cloudbase.net/cloudbase-js-sdk/2.9.0/cloudbase.full.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IELTS Reading · PDF 转 HTML</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#000;background:#fff}
-.hidden{display:none!important}
-button{font-family:inherit;cursor:pointer}
-.home{max-width:980px;margin:0 auto;padding:24px}
-.home h1{font-size:22px;margin:0 0 16px}
-.tabs button{padding:8px 16px;border:1px solid #999;background:#f2f2f2;margin-right:6px}
-.tabs button.active{background:#2b2b2b;color:#fff}
-.card{border:1px solid #ccc;padding:16px;margin-top:14px;background:#fafafa}
-.card label{display:block;margin:8px 0}
-.card input[type=text],.card input[type=password]{width:100%;padding:6px;margin-top:4px}
-.primary{padding:8px 18px;background:#1f5fa8;color:#fff;border:none;margin:10px 8px 0 0}
-.primary:disabled{background:#999}
-.secondary{padding:8px 18px;background:#fff;border:1px solid #1f5fa8;color:#1f5fa8;margin-top:10px}
-pre#log{background:#111;color:#9f9;padding:10px;height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
-table{border-collapse:collapse;width:100%;margin-top:10px}
-td,th{border:1px solid #bbb;padding:5px 8px;text-align:left;font-size:13px;vertical-align:top}
-td input{width:100%;padding:3px}
-.plist button{display:block;width:100%;text-align:left;padding:10px;margin:6px 0;border:1px solid #bbb;background:#fff}
-.warn{color:#a40;font-size:13px;margin-top:8px}
-#exam{height:100vh;display:flex;flex-direction:column}
-.topbar{height:46px;background:#2b2b2b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;flex-shrink:0}
-.topbar .timer{background:#fff;color:#000;padding:4px 12px;font-weight:bold;font-size:16px}
-.topbar button{background:#fff;border:none;padding:6px 14px;font-weight:bold}
-.main{flex:1;display:flex;min-height:0}
-.pane{flex:1;overflow:auto;padding:22px 30px}
-.passagePane{border-right:3px solid #aaa}
-.questionPane{background:#f4f4f4}
-.passagePane h2{font-size:18px;margin:0 0 4px}
-.passagePane h3{font-size:16px;margin:4px 0 14px;font-style:italic}
-.para{line-height:1.75;text-align:justify;margin:0 0 14px}
-.plet{font-weight:bold;margin-right:8px}
-img.fig{display:block;max-width:100%;margin:14px auto;border:1px solid #ccc;background:#fff}
-.instr{font-weight:bold;margin:20px 0 8px;line-height:1.5}
-.qblock{margin:12px 0;line-height:1.6;background:#fff;padding:8px 12px;border:1px solid #ddd}
-.num{display:inline-block;min-width:26px;height:22px;line-height:22px;text-align:center;border:1px solid #555;background:#fff;margin-right:8px;font-weight:bold;font-size:13px;vertical-align:middle}
-.qblock label{display:block;margin:4px 0 4px 34px;cursor:pointer}
-.blank{width:170px;padding:3px 6px;border:1px solid #444;font-size:14px}
-.qblock select{margin-left:34px;padding:3px;font-size:14px;max-width:90%}
-.footer{height:58px;background:#e9e9e9;border-top:1px solid #aaa;display:flex;align-items:center;overflow-x:auto;padding:0 12px;gap:6px;white-space:nowrap;flex-shrink:0}
-.part{display:inline-flex;align-items:center;padding:0 10px;border-right:1px solid #aaa;font-size:13px;font-weight:bold}
-.qnav{width:28px;height:28px;border:1px solid #777;background:#fff;font-size:12px}
-.qnav.done{background:#9cc3ea}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9}
-.modal .card{background:#fff;width:min(680px,94vw);max-height:86vh;overflow:auto;margin:0}
-.ok{color:#080;font-weight:bold}.bad{color:#c00;font-weight:bold}
-@media(max-width:800px){.main{flex-direction:column}.passagePane{border-right:none;border-bottom:3px solid #aaa}}
+:root{--bg:#f5f7fa;--panel:#fff;--ink:#16212e;--muted:#6b7a8d;--line:#dfe6ee;--blue:#1769aa;--green:#1b8a5a;--red:#c0392b;--navy:#12283f}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.brand{font-size:17px;font-weight:700}.topbar .sub{font-size:12px;color:#bcd3e8}.ping{margin-left:auto;font-size:12px;color:#cfe0f0}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 20px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(20,40,70,.05)}
+.card h1{font-size:23px}.card h2{font-size:16px}
+.lead{color:var(--muted);max-width:900px;margin:0 0 16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 15px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
+.btn:hover{border-color:#b9c8d8;background:#f8fafc}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.primary:hover{background:#115b96}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn:disabled{opacity:.55;cursor:not-allowed}
+.input,.textarea{width:100%;border:1px solid var(--line);border-radius:7px;padding:9px 11px;font:inherit;background:#fff;color:var(--ink)}
+.textarea{resize:vertical}.input:focus,.textarea:focus{outline:2px solid #bcd8f2;border-color:var(--blue)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.small{font-size:12px}.muted{color:var(--muted)}
+.notice{padding:10px 12px;border-radius:7px;background:#eef5fb;border:1px solid #d5e7f7;margin:10px 0;font-size:13px}
+.notice.error{background:#fdf0ee;border-color:#f3cfc9;color:var(--red)}
+.progress{height:8px;background:#e8eef5;border-radius:4px;overflow:hidden;margin-top:10px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .25s}
+.filelist{margin-top:10px;font-size:13px;color:var(--muted)}
+.result-grid{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.15fr);gap:16px;align-items:start}
+.panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.panel-title .actions{display:flex;gap:8px;flex-wrap:wrap}
+#htmlSource{min-height:620px;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre;tab-size:2}
+.holder .hint{margin-top:8px}
+.image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:150px;overflow:auto}
+.image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
+.image-strip img{height:58px;max-width:130px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+#preview{position:relative;max-height:760px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#17324d;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--red)}
+@media(max-width:960px){.result-grid{grid-template-columns:1fr}#htmlSource{min-height:360px}#preview{max-height:520px}}
+</style>
+<!-- 机考试卷样式：预览与「下载 HTML」共用，自包含 -->
+<style id="paperStyle">
+.ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;padding:2px 0 20px}
+.ielts-paper .passage{padding:2px 0 20px}
+.ielts-paper .passage+.passage{border-top:1px dashed var(--paper-line);margin-top:18px;padding-top:18px}
+.ielts-paper .passage-head{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .passage-title{font-size:21px;line-height:1.3;color:var(--paper-blue);margin:0;font-weight:700}
+.ielts-paper .passage-kicker{margin:4px 0 0;font-size:12px;letter-spacing:.4px;color:#6b7a8d;text-transform:uppercase}
+.ielts-paper .passage-body{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:15px;line-height:1.8}
+.ielts-paper .passage-body p{margin:0 0 13px}
+.ielts-paper .passage-body h3{font-family:Arial,"PingFang SC",sans-serif;font-size:16px;color:var(--paper-blue)}
+.ielts-paper .figure{margin:14px 0;text-align:center}
+.ielts-paper .figure img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px}
+.ielts-paper img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px;margin:8px 0}
+.ielts-paper .paper-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid #b9c7d4;padding:7px 10px;vertical-align:top}
+.ielts-paper .paper-table th{background:#eef4f9;color:#274c6b;font-weight:700}
+.ielts-paper .questions{margin-top:22px;padding-top:14px;border-top:1px solid var(--paper-line)}
+.ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 10px}
+.ielts-paper .q{position:relative;margin:10px 0;padding:11px 13px 11px 50px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
+.ielts-paper .q::before{content:attr(data-number);position:absolute;left:11px;top:11px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
+.ielts-paper .q:hover{border-color:#b9d3e8;background:#fafcfe}
+.ielts-paper .q p{margin:0 0 6px}
+.ielts-paper .q-blank{display:inline-block;min-width:76px;border-bottom:1px solid #44566a;margin:0 4px;vertical-align:baseline}
+.ielts-paper .q-options{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.ielts-paper .q-options li{border:1px solid #d9e3ec;border-radius:5px;padding:5px 10px;background:#fbfdff;font-size:14px}
+.ielts-paper .q-options.q-options-inline{display:flex;flex-wrap:wrap;gap:6px}
+.ielts-paper .q-options.q-options-inline li{min-width:118px;text-align:center;font-weight:700;letter-spacing:.3px}
+.paper-toolbar{display:flex;align-items:center;gap:12px;padding:11px 15px;background:#17324d;color:#fff;border-radius:8px 8px 0 0}
+.paper-toolbar-title{font-weight:700}.paper-toolbar-note{margin-left:auto;font-size:12px;color:#cfe0f0}
+.paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border:1px solid #d9e3ec;border-top:0}
+.paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
+.paper-tab:hover{background:#fff}.paper-tab.active{background:#1769aa;color:#fff}
+.paper-scroll{border:1px solid #d9e3ec;border-top:0;border-radius:0 0 8px 8px;padding:18px 22px;background:#fff}
 </style>
 </head>
 <body>
-
-<div id="home" class="home">
-  <h1>IELTS Academic Reading 题库</h1>
-  <div class="tabs">
-    <button id="tabT" class="active">教师：上传识别</button>
-    <button id="tabS">学生：开始作答</button>
-  </div>
-
-  <section id="teacher" class="card">
-    <label>千问 API Key（仅保存在本页内存中）<input id="apiKey" type="password" placeholder="sk-..."></label>
-    <label>模型名称<input id="qModel" type="text" value="qwen3-vl-plus"></label>
-    <label>接口地址（北京版 / 国际版请按 Key 所属地域选择）<input id="qUrl" type="text" value="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"></label>
-    <label>试卷名称<input id="paperTitle" type="text" value="雅思阅读真题"></label>
-    <label>选择 PDF（可多选，所有文件合并为一套试卷）<input id="pdfs" type="file" accept="application/pdf" multiple></label>
-    <button id="btnParse" class="primary">开始识别</button>
-    <button id="btnDownload" class="secondary hidden">下载试卷 JSON</button>
-    <pre id="log"></pre>
-    <div id="reviewBox"></div>
+<div class="topbar">
+  <div class="brand">IELTS Reading · PDF 转 HTML</div>
+  <div class="sub">上传阅读 PDF → 千问识别 → 生成机考风格 HTML</div>
+  <div class="ping" id="pingState">正在检测云端…</div>
+</div>
+<div class="wrap">
+  <section class="card">
+    <h1>把雅思阅读 PDF 转成 HTML</h1>
+    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并在右侧实时预览。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
+    <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
+    <div class="filelist" id="fileList">未选择文件。</div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn primary" id="convertBtn">AI 转成 HTML</button>
+      <button class="btn" id="clearBtn">清空</button>
+    </div>
+    <div class="notice" id="status" style="display:none"></div>
+    <div class="progress"><div id="progress"></div></div>
   </section>
 
-  <section id="student" class="card hidden">
-    <label>导入本地试卷 JSON（云数据库不可用时使用）<input id="importJson" type="file" accept="application/json"></label>
-    <div id="paperList" class="plist"></div>
+  <section class="card result-grid" id="result" style="display:none">
+    <div class="holder">
+      <div class="panel-title">
+        <h2>HTML 源码</h2>
+        <div class="actions">
+          <button class="btn" id="copyBtn">复制</button>
+          <button class="btn green" id="downloadBtn">下载 HTML</button>
+        </div>
+      </div>
+      <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，右侧实时预览"></textarea>
+      <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。</div>
+      <div class="image-strip" id="imageStrip"></div>
+    </div>
+    <div class="holder">
+      <div class="panel-title">
+        <h2>预览</h2>
+        <span class="small muted" id="previewMeta"></span>
+      </div>
+      <div id="preview"></div>
+    </div>
   </section>
 </div>
-
-<div id="exam" class="hidden">
-  <div class="topbar">
-    <span id="examTitle"></span>
-    <span>Reading</span>
-    <span><span id="timer" class="timer">60:00</span> &nbsp; <button id="btnSubmit">Submit</button></span>
-  </div>
-  <div class="main">
-    <div id="passages" class="pane passagePane"></div>
-    <div id="questions" class="pane questionPane"></div>
-  </div>
-  <div id="nav" class="footer"></div>
-</div>
-
-<div id="modal" class="modal hidden"><div id="resultBody" class="card"></div></div>
+<div class="toast" id="toast"></div>
 
 <script>
-/* ================= 配置 ================= */
-const CONFIG = {
-  ENV: 'civil-prawn-d0gflguvzee35fad8',
-  REGION: 'ap-shanghai',
-  KEY: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjZkN2IyMmIyLWI4NjktNDNjNy04NGY0LWY0NTE2MDgxNDRhNSJ9.eyJpc3MiOiJodHRwczovL2NpdmlsLXByYXduLWQwZ2ZsZ3V2emVlMzVmYWQ4LmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsImV4cCI6NDA5ODg1NDQzMywiaWF0IjoxNzk1MTcxMjMzLCJub25jZSI6IlpOYXlDMXJ5VERxTmg1UFpFM0pxN3ciLCJhdF9oYXNoIjoiWk5heUMxcnlURHFOaDVQWkUzSnE3dyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.udoyytgC9Z6QZjHnz7-v9rtM7K2C6PVYhVX9KgOrx76Q_j4phvYpItbrMc8eAfRiewAzXvyW2heL2U3mTofad8-q10i5R8TyJ6ZsR80qzsTs6CcAk699o3uAhB0E5QTa7GqEDrhlnVtu9Bi9-DroWgMMgV6CXgLCz-d0h1YQq1AReBNe1JNJv7MYMQG08YGmUEqgfgGlKwB-G7YJ5Ya6b3WLEVNLRBAPHOCMa8ExCiy9fAK1oDRyBlLq4ieH7pOaMriPYm7Y7C0XyemeLQ_0E5PDRPg9QNTCenwDG3usKCKV9hZGeiVmTKZHPYFBMgwM-iBlOslXPAjDW3Au8u85Jw',
-  PAPERS: 'ielts_papers',
-  ATTEMPTS: 'ielts_attempts',
-  SECONDS: 3600
-};
+'use strict';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+/* ============ 配置 ============ */
+const DEFAULT_API_URL = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ielts-api';
+const params = new URLSearchParams(location.search);
+const storedApi = localStorage.getItem('ielts_api');
+let API_URL = params.get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
+if (params.get('api')) localStorage.setItem('ielts_api', API_URL);
 
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm = s => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
-const BANDS = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5]];
-
-function errMsg(e) {
-  if (!e) return '未知错误';
-  if (typeof e === 'string') return e;
-  if (e.message) return e.message + (e.code ? ` (code: ${e.code})` : '');
-  if (e.error_description) return `${e.error || ''} ${e.error_description}`.trim();
-  if (e.errMsg) return e.errMsg;
-  try { return JSON.stringify(e); } catch { return String(e); }
-}
-
-function log(m) {
-  const el = $('log');
-  el.textContent += m + '\n';
-  el.scrollTop = el.scrollHeight;
-}
-
-let app = null, db = null, loginOk = false;
-const S = { paper: null, answers: {}, urls: {}, left: 0, timer: null };
-
-/* ================= CloudBase（失败时进入离线模式，不中断） ================= */
-async function initCloud() {
-  if (app) return loginOk;
-  if (typeof cloudbase === 'undefined') { log('CloudBase SDK 未加载，使用离线模式'); return false; }
+async function api(action, payload = {}) {
+  const body = Object.assign({ action }, payload);
+  let res;
   try {
-    app = cloudbase.init({ env: CONFIG.ENV, region: CONFIG.REGION, accessKey: CONFIG.KEY });
-    await app.auth().signInAnonymously();
-    db = app.database();
-    loginOk = true;
-    log('CloudBase 连接成功');
-  } catch (e) {
-    loginOk = false;
-    log('CloudBase 不可用，已切换为离线模式：' + errMsg(e));
-    log('（若要启用云端，请在控制台安全配置中添加 wangzhrm.github.io 并开启匿名登录）');
-  }
-  return loginOk;
+    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+  } catch (e) { throw new Error('无法连接云函数，请检查 API 地址：' + e.message); }
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
+  if (!res.ok || json.ok === false) throw new Error(json.error || '请求失败 (' + res.status + ')');
+  return json.data;
 }
 
-/* ================= 千问识别 ================= */
-const PROMPT = `You are an expert IELTS Academic Reading transcriber. The image is ONE page of an IELTS Reading test.
-Return ONLY a JSON object (no markdown, no commentary) with this schema:
-{
- "passages":[{"number":1,"title":"string","paragraphs":["text of each paragraph, WITHOUT its letter label"]}],
- "groups":[{"passage":1,"type":"mcq|tfng|fill|match","instruction":"full instruction text of this question group",
-   "options":["shared options for match type, e.g. i Heading text"],
-   "questions":[{"no":1,"text":"question stem or statement","options":["A ...","B ...","C ..."],"answer":"letter, TRUE/FALSE/NOT GIVEN, exact text, or null"}]}],
- "figures":[{"passage":1,"afterParagraph":0,"bbox":[x1,y1,x2,y2]}]
+/* ============ 工具 ============ */
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg, error = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.toggle('error', error); el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
 }
-Rules:
-- Copy text verbatim. Do not summarize or invent anything.
-- type: "mcq" = multiple choice; "tfng" = TRUE/FALSE/NOT GIVEN or YES/NO/NOT GIVEN; "fill" = completion with blanks; "match" = matching headings or information.
-- For fill questions, keep the blank as ____ inside "text".
-- Use the printed question numbers.
-- Set "answer" only if an answer key is printed on this page; otherwise null.
-- figures: every image, chart, diagram, map or table belonging to the reading passages. bbox is [x1,y1,x2,y2] normalized to 0-1000 relative to the full page width and height, including the printed caption. afterParagraph is the 0-based index of the paragraph (within this page's paragraphs of that passage) after which the figure appears; use -1 if before the first paragraph.
-- If the page has no reading content, return {"passages":[],"groups":[],"figures":[]}.`;
-
-async function askQwen(imgUrl, key, model, url) {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      messages: [{ role: 'user', content: [
-        { type: 'image_url', image_url: { url: imgUrl } },
-        { type: 'text', text: PROMPT }
-      ]}]
-    })
+function setStatus(text, p) {
+  const el = document.getElementById('status');
+  el.style.display = 'block'; el.textContent = text;
+  el.classList.toggle('error', /失败|错误/.test(text));
+  document.getElementById('progress').style.width = (p || 0) + '%';
+}
+function sanitizeHtml(html) {
+  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
+  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
+  const clean = node => { [...node.children].forEach(child => {
+    if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
+    [...child.attributes].forEach(a => {
+      const n = a.name.toLowerCase();
+      const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
+      if (!ok) child.removeAttribute(a.name);
+    });
+    clean(child);
+  }); };
+  clean(doc.body); return doc.body.innerHTML;
+}
+function renderPassage(html, images = []) {
+  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => {
+    const img = images[Number(n) - 1];
+    return img ? '<img src="' + esc(img.dataUrl) + '" alt="Passage image ' + n + '">' : '';
   });
-  const raw = await res.text();
-  if (!res.ok) throw new Error(`千问接口 ${res.status}: ${raw.slice(0, 300)}`);
-  const j = JSON.parse(raw);
-  const txt = String(j.choices[0].message.content).replace(/```json|```/g, '');
-  const m = txt.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('模型未返回 JSON');
-  return JSON.parse(m[0]);
+  const doc = new DOMParser().parseFromString(s, 'text/html');
+  let n = 0;
+  doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
+    if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
+    n++; el.id = 'q' + n; el.dataset.qid = el.id; el.dataset.number = String(n); el.classList.add('q');
+  });
+  return doc.body.innerHTML;
 }
 
-/* ================= 截图：优先上传云存储，失败则内嵌 base64 ================= */
-async function cropImage(canvas, bbox) {
-  const [a, b, c, d] = bbox.map(v => Math.max(0, Math.min(1000, v)) / 1000);
-  const sx = Math.round(a * canvas.width), sy = Math.round(b * canvas.height);
-  const w = Math.round((c - a) * canvas.width), h = Math.round((d - b) * canvas.height);
-  if (w < 20 || h < 20) return null;
-  const out = document.createElement('canvas');
-  out.width = w; out.height = h;
-  out.getContext('2d').drawImage(canvas, sx, sy, w, h, 0, 0, w, h);
+/* ============ 大载荷分片 ============ */
+function splitBytes(str, maxBytes) {
+  const out = []; let cur = '', n = 0;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i), b = c < 0x80 ? 1 : (c < 0x800 ? 2 : 3);
+    if (n + b > maxBytes) { out.push(cur); cur = ''; n = 0; }
+    cur += str[i]; n += b;
+  }
+  if (cur) out.push(cur);
   return out;
 }
-
-async function storeImage(canvas, bbox, name) {
-  const out = await cropImage(canvas, bbox);
-  if (!out) return null;
-  if (loginOk) {
-    try {
-      const blob = await new Promise(res => out.toBlob(res, 'image/png'));
-      const file = new File([blob], name + '.png', { type: 'image/png' });
-      const up = await app.uploadFile({ cloudPath: `ielts/${name}.png`, filePath: file });
-      return up.fileID;
-    } catch (e) { log('  图片上传云存储失败，改为内嵌：' + errMsg(e)); }
+async function uploadAndRun(target, payload, from, to) {
+  const chunks = splitBytes(JSON.stringify(payload), 60000);
+  const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  for (let i = 0; i < chunks.length; i++) {
+    await api('ai.uploadChunk', { uploadId, index: i, total: chunks.length, chunk: chunks[i] });
+    setStatus('正在上传识别数据 ' + (i + 1) + '/' + chunks.length + ' 片…', Math.round(from + (i + 1) / chunks.length * (to - from)));
   }
-  return out.toDataURL('image/jpeg', 0.85);
+  return api('ai.runUploaded', { uploadId, target });
 }
 
-/* ================= 合并识别结果 ================= */
-const labelOf = (o, isMatch, i) => {
-  const re = isMatch ? /^\s*([ivxlcdm]+|[A-Za-z])[.)\s]/i : /^\s*([A-Za-z])[.)\s]/;
-  const m = String(o).match(re);
-  return m ? m[1] : (isMatch ? String(i) : String.fromCharCode(65 + i));
-};
-
-async function mergePage(map, r, canvas, tag) {
-  const bases = {};
-  for (const p of r.passages || []) {
-    const ps = map.passages[p.number] || (map.passages[p.number] = { number: p.number, title: '', paragraphs: [], images: [] });
-    if (!ps.title && p.title) ps.title = p.title;
-    bases[p.number] = ps.paragraphs.length;
-    ps.paragraphs.push(...(p.paragraphs || []));
-  }
-  let k = 0;
-  for (const f of r.figures || []) {
-    const pn = f.passage ?? (r.passages?.[0]?.number ?? 1);
-    const ps = map.passages[pn];
-    if (!ps || !f.bbox) continue;
-    const src = await storeImage(canvas, f.bbox, `${tag}_f${++k}`);
-    if (!src) continue;
-    const after = f.afterParagraph ?? 0;
-    const base = bases[pn] ?? ps.paragraphs.length;
-    ps.images.push({ fileID: src, afterParagraph: after < 0 ? -1 : base + after });
-  }
-  for (const g of r.groups || []) {
-    const pn = g.passage ?? (r.passages?.[0]?.number ?? 1);
-    for (const q of g.questions || []) {
-      if (q.no == null) continue;
-      const old = map.questions[q.no];
-      if (old && old.answer) continue;
-      map.questions[q.no] = {
-        no: Number(q.no), passage: Number(pn), type: g.type || 'mcq',
-        instruction: g.instruction || '', text: q.text || '',
-        options: (q.options?.length ? q.options : g.options) || [],
-        answer: q.answer ?? null
-      };
-    }
-  }
+/* ============ 读取 PDF ============ */
+function transformToRect(m, page, scale, cw, ch) {
+  const [a, b, c, d, e, f] = m;
+  const pts = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => [a * u + c * v + e, b * u + d * v + f]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x1 = Math.min(...xs), x2 = Math.max(...xs), y1 = Math.min(...ys), y2 = Math.max(...ys);
+  const vx = page.view?.[0] || 0, vy = page.view?.[3] || (ch / scale);
+  const left = (x1 - vx) * scale, right = (x2 - vx) * scale, top = (vy - y2) * scale, bottom = (vy - y1) * scale;
+  const x = Math.max(0, Math.min(cw - 1, Math.round(left))), y = Math.max(0, Math.min(ch - 1, Math.round(top)));
+  return { x, y, w: Math.min(cw - x, Math.round(right - left)), h: Math.min(ch - y, Math.round(bottom - top)) };
 }
-
-async function parseFiles(files, key, model, url) {
-  const tag = Date.now();
-  const map = { passages: {}, questions: {} };
-  let pageNo = 0, okPages = 0;
-  for (const file of files) {
-    log(`读取 ${file.name}`);
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    for (let i = 1; i <= pdf.numPages; i++) {
-      pageNo++;
-      const page = await pdf.getPage(i);
-      const vp = page.getViewport({ scale: 2 });
+async function readPdfs(files) {
+  setStatus('正在加载 PDF 解析组件…', 3);
+  const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+  const pages = [], images = [], fileMeta = [];
+  for (let fi = 0; fi < files.length; fi++) {
+    const file = files[fi];
+    setStatus('正在解析文件 ' + (fi + 1) + '/' + files.length + '：' + file.name, 5 + Math.round(fi / files.length * 40));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+    const firstPage = pages.length + 1;
+    fileMeta.push({ index: fi + 1, name: file.name, pageCount: pdf.numPages, firstPage, lastPage: firstPage + pdf.numPages - 1 });
+    for (let no = 1; no <= pdf.numPages; no++) {
+      const globalPage = pages.length + 1;
+      const page = await pdf.getPage(no);
+      const tc = await page.getTextContent();
+      const lines = new Map();
+      for (const item of tc.items) {
+        if (!item.str?.trim()) continue;
+        const y = Math.round(item.transform[5] / 4) * 4;
+        if (!lines.has(y)) lines.set(y, []);
+        lines.get(y).push({ x: item.transform[4], t: item.str });
+      }
+      const sorted = [...lines.entries()].sort((a, b) => b[0] - a[0]).map(([y, items]) => ({ y, text: items.sort((a, b) => a.x - b.x).map(i => i.t).join(' ') }));
+      const vp = page.getViewport({ scale: 1.6 });
       const canvas = document.createElement('canvas');
-      canvas.width = vp.width; canvas.height = vp.height;
-      await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-      log(`第 ${pageNo} 页：调用千问（${model}）识别…`);
-      let r;
-      try { r = await askQwen(canvas.toDataURL('image/jpeg', 0.9), key, model, url); }
-      catch (e) { log(`  失败：${errMsg(e)}`); continue; }
-      okPages++;
-      await mergePage(map, r, canvas, `${tag}_p${pageNo}`);
+      canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const ops = await page.getOperatorList();
+      for (let i = 0; i < ops.fnArray.length && images.length < 32; i++) {
+        const fn = ops.fnArray[i];
+        if (![pdfjs.OPS.paintImageXObject, pdfjs.OPS.paintJpegXObject, pdfjs.OPS.paintInlineImageXObject].includes(fn)) continue;
+        const args = ops.argsArray[i], m = Array.isArray(args?.[1]) ? args[1] : null;
+        if (!m || m.length < 6) continue;
+        const rect = transformToRect(m, page, 1.6, canvas.width, canvas.height);
+        if (rect.w < 18 || rect.h < 18) continue;
+        const crop = document.createElement('canvas');
+        crop.width = Math.min(800, Math.max(1, Math.round(rect.w)));
+        crop.height = Math.min(800, Math.max(1, Math.round(rect.h)));
+        crop.getContext('2d').drawImage(canvas, rect.x, rect.y, rect.w, rect.h, 0, 0, crop.width, crop.height);
+        const near = sorted.reduce((best, l) => {
+          const d = Math.abs(l.y - ((rect.y + rect.h / 2) / 1.6 + (page.view?.[1] || 0)));
+          return !best || d < best.d ? { d, text: l.text } : best;
+        }, null);
+        images.push({ index: images.length + 1, page: globalPage, pdfPage: no, file: file.name, fileIndex: fi + 1, dataUrl: crop.toDataURL('image/jpeg', 0.8), nearText: near?.text || '' });
+      }
+      pages.push({ page: globalPage, pdfPage: no, file: file.name, fileIndex: fi + 1, text: sorted.map(l => l.text).join('\n'), image: canvas.toDataURL('image/jpeg', 0.65), images: images.filter(x => x.page === globalPage) });
+      setStatus('已解析 ' + file.name + ' 第 ' + no + '/' + pdf.numPages + ' 页（文件 ' + (fi + 1) + '/' + files.length + '）', 5 + Math.round((fi + no / pdf.numPages) / files.length * 45));
     }
   }
-  log(`千问成功识别 ${okPages} / ${pageNo} 页`);
-  return map;
+  return { pages, images, fileMeta };
 }
 
-function finalize(map, title) {
-  const passages = Object.values(map.passages).sort((a, b) => a.number - b.number);
-  const questions = Object.values(map.questions).sort((a, b) => a.no - b.no);
-  return { title, passages, questions, createdAt: Date.now() };
+/* ============ 预览与导出 ============ */
+const state = { images: [], pages: [] };
+
+function buildPaperHtml(rendered) {
+  const doc = new DOMParser().parseFromString(rendered, 'text/html');
+  const sections = [...doc.body.querySelectorAll('section.passage, section')];
+  const tabs = sections.map((s, i) => {
+    const h = s.querySelector('h1,h2,h3');
+    return '<button class="paper-tab' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '">' + esc((h?.textContent || '').trim() || ('Passage ' + (i + 1))) + '</button>';
+  }).join('');
+  return '<div class="paper-toolbar"><span class="paper-toolbar-title">IELTS Academic Reading Test</span><span class="paper-toolbar-note">机考风格预览</span></div>'
+    + '<div class="paper-tabs">' + tabs + '</div>'
+    + '<div class="ielts-paper paper-scroll">' + doc.body.innerHTML + '</div>';
 }
-
-/* ================= 教师端 ================= */
-function switchTab(t) {
-  $('teacher').classList.toggle('hidden', t !== 'T');
-  $('student').classList.toggle('hidden', t !== 'S');
-  $('tabT').classList.toggle('active', t === 'T');
-  $('tabS').classList.toggle('active', t === 'S');
-  if (t === 'S') loadPapers();
-}
-$('tabT').onclick = () => switchTab('T');
-$('tabS').onclick = () => switchTab('S');
-
-let currentPaper = null;
-
-$('btnParse').onclick = async () => {
-  const files = [...$('pdfs').files], key = $('apiKey').value.trim();
-  const model = $('qModel').value.trim(), url = $('qUrl').value.trim();
-  if (!files.length || !key) return alert('请选择 PDF 并填写千问 API Key');
-  $('btnParse').disabled = true;
-  try {
-    await initCloud();
-    const map = await parseFiles(files, key, model, url);
-    const paper = finalize(map, $('paperTitle').value || '未命名试卷');
-    log(`识别完成：${paper.passages.length} 篇文章，${paper.questions.length} 道题（目标 3 篇 / 40 题）`);
-    paper._id = 'local-' + Date.now();
-    if (loginOk) {
-      try {
-        const res = await db.collection(CONFIG.PAPERS).add(paper);
-        paper._id = res.id;
-        log(`已保存到云数据库，id=${paper._id}`);
-      } catch (e) { log('保存到云数据库失败（可下载 JSON 备份）：' + errMsg(e)); }
-    } else {
-      log('云数据库未连接，试卷仅可通过下载 JSON 保存');
+function renderPreview() {
+  const raw = document.getElementById('htmlSource').value;
+  const rendered = renderPassage(raw, state.images);
+  const host = document.getElementById('preview');
+  host.innerHTML = buildPaperHtml(rendered);
+  const doc = new DOMParser().parseFromString(rendered, 'text/html');
+  document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + doc.body.querySelectorAll('.q').length + ' 道题';
+  const tabBar = host.querySelector('.paper-tabs');
+  tabBar.onclick = e => {
+    const b = e.target.closest('[data-idx]'); if (!b) return;
+    const secs = host.querySelectorAll('.ielts-paper section');
+    const target = secs[Number(b.dataset.idx)];
+    if (target) {
+      tabBar.querySelectorAll('.paper-tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      host.scrollTop = Math.max(0, target.offsetTop - host.querySelector('.paper-toolbar').offsetHeight - tabBar.offsetHeight);
     }
-    currentPaper = paper;
-    $('btnDownload').classList.remove('hidden');
-    renderReview(paper);
-  } catch (e) {
-    log('错误：' + errMsg(e));
-  } finally {
-    $('btnParse').disabled = false;
-  }
-};
-
-$('btnDownload').onclick = () => {
-  if (!currentPaper) return;
-  const blob = new Blob([JSON.stringify(currentPaper)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = (currentPaper.title || 'paper') + '.json';
-  a.click();
-};
-
-function renderReview(p) {
-  let h = `<h3>核对答案（可修改，留空表示未设置）</h3><table><tr><th>题号</th><th>题型</th><th>题干</th><th>答案</th></tr>`;
-  p.questions.forEach(q => {
-    h += `<tr><td>${q.no}</td><td>${q.type}</td><td>${esc(String(q.text).slice(0, 80))}</td>
-          <td><input data-ans="${q.no}" value="${esc(q.answer ?? '')}"></td></tr>`;
-  });
-  h += `</table><button class="primary" id="btnSaveAns">保存答案</button>`;
-  $('reviewBox').innerHTML = h;
-  $('btnSaveAns').onclick = async () => {
-    document.querySelectorAll('[data-ans]').forEach(inp => {
-      const q = p.questions.find(x => x.no == inp.dataset.ans);
-      if (q) q.answer = inp.value.trim() || null;
-    });
-    if (loginOk && !String(p._id).startsWith('local-')) {
-      try {
-        await db.collection(CONFIG.PAPERS).doc(p._id).update({ questions: p.questions });
-        log('答案已更新到云数据库');
-      } catch (e) { log('云端更新失败：' + errMsg(e)); }
-    }
-    log('答案已在本页更新，如需保存请重新下载 JSON');
   };
 }
-
-/* ================= 学生端 ================= */
-async function loadPapers() {
-  $('paperList').innerHTML = '加载中…';
-  const list = [];
-  if (await initCloud()) {
-    try {
-      const r = await db.collection(CONFIG.PAPERS).get();
-      list.push(...r.data);
-    } catch (e) { log('读取云端试卷失败：' + errMsg(e)); }
-  }
-  list.sort((a, b) => b.createdAt - a.createdAt);
-  $('paperList').innerHTML = '';
-  if (!list.length) $('paperList').innerHTML = '<p class="warn">暂无可用试卷。云数据库不可用时，请先在教师端下载 JSON，再在上方导入。</p>';
-  list.forEach(p => {
-    const b = document.createElement('button');
-    b.textContent = `${p.title}（${p.passages?.length || 0} 篇 / ${p.questions?.length || 0} 题）`;
-    b.onclick = () => openPaper(p);
-    $('paperList').appendChild(b);
-  });
+function renderImageStrip() {
+  document.getElementById('imageStrip').innerHTML = state.images.map((img, i) =>
+    '<figure><img data-marker="' + (i + 1) + '" src="' + esc(img.dataUrl) + '" alt="IMAGE:' + (i + 1) + '"><figcaption>IMAGE:' + (i + 1) + '</figcaption></figure>'
+  ).join('') || '<span class="small muted">未识别到图片</span>';
+}
+function fullHtmlForDownload() {
+  const rendered = renderPassage(document.getElementById('htmlSource').value, state.images);
+  const css = document.getElementById('paperStyle').textContent;
+  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;padding:18px;background:#f5f7fa}\n.wrap{max-width:1000px;margin:0 auto}\n' + css + '\n</style>\n</head>\n<body>\n<div class="wrap">\n' + buildPaperHtml(rendered) + '\n</div>\n</body>\n</html>';
+}
+async function copyHtml() {
+  const text = document.getElementById('htmlSource').value;
+  if (!text) return toast('还没有 HTML 内容', true);
+  try { await navigator.clipboard.writeText(text); toast('已复制 HTML 源码'); }
+  catch (_) { const ta = document.getElementById('htmlSource'); ta.select(); document.execCommand('copy'); toast('已复制 HTML 源码'); }
+}
+function downloadHtml() {
+  if (!document.getElementById('htmlSource').value) return toast('还没有 HTML 内容', true);
+  const blob = new Blob([fullHtmlForDownload()], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'IELTS-Reading-Test.html';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('已下载完整 HTML（图片已内嵌）');
 }
 
-$('importJson').onchange = async e => {
-  const f = e.target.files[0];
-  if (!f) return;
+/* ============ 主流程 ============ */
+function selectedPdfs() {
+  return [...(document.getElementById('pdfFiles').files || [])].filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
+}
+async function convert() {
+  const files = selectedPdfs();
+  if (!files.length) return toast('请先选择 PDF 文件', true);
   try {
-    const p = JSON.parse(await f.text());
-    if (!p.passages || !p.questions) throw new Error('不是有效的试卷 JSON');
-    p._id = p._id || 'local-' + Date.now();
-    openPaper(p);
-  } catch (err) { alert('导入失败：' + errMsg(err)); }
+    document.getElementById('result').style.display = 'none';
+    const { pages, images, fileMeta } = await readPdfs(files);
+    state.pages = pages; state.images = images;
+    setStatus('已解析 ' + files.length + ' 个 PDF，共 ' + pages.length + ' 页、' + images.length + ' 张图片；正在让 AI 转成 HTML…', 50);
+    const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta }, 52, 90);
+    const html = String(r.html || '').trim();
+    if (!html) throw new Error('AI 未返回 HTML 内容');
+    document.getElementById('htmlSource').value = html;
+    renderImageStrip(); renderPreview();
+    document.getElementById('result').style.display = 'grid';
+    setStatus('完成：已生成 HTML（' + html.length + ' 字符）。可直接编辑、复制或下载。', 100);
+    toast('AI 已生成 HTML');
+  } catch (e) {
+    setStatus('转换失败：' + e.message, 0);
+    toast(e.message, true);
+  }
+}
+function clearAll() {
+  document.getElementById('pdfFiles').value = '';
+  document.getElementById('fileList').textContent = '未选择文件。';
+  document.getElementById('htmlSource').value = '';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('status').style.display = 'none';
+  document.getElementById('progress').style.width = '0%';
+  state.images = []; state.pages = [];
+}
+
+/* ============ 事件绑定 ============ */
+document.getElementById('pdfFiles').onchange = e => {
+  const files = selectedPdfs();
+  document.getElementById('fileList').textContent = files.length
+    ? '已选择 ' + files.length + ' 个 PDF：' + files.map(f => f.name).join('、')
+    : '未选择文件。';
 };
-
-async function openPaper(p) {
-  S.paper = p; S.answers = {}; S.urls = {};
-  const ids = [...new Set(p.passages.flatMap(ps => ps.images.map(i => i.fileID)))]
-    .filter(id => !String(id).startsWith('data:'));
-  if (ids.length && await initCloud()) {
-    try {
-      const r = await app.getTempFileURL({ fileList: ids });
-      r.fileList.forEach(f => S.urls[f.fileID] = f.tempFileURL);
-    } catch (e) { console.warn('图片地址获取失败', e); }
-  }
-  $('home').classList.add('hidden');
-  $('exam').classList.remove('hidden');
-  $('examTitle').textContent = p.title;
-  renderExam(p);
-  clearInterval(S.timer);
-  S.left = CONFIG.SECONDS;
-  tick();
-  S.timer = setInterval(tick, 1000);
+document.getElementById('convertBtn').onclick = convert;
+document.getElementById('clearBtn').onclick = clearAll;
+document.getElementById('copyBtn').onclick = copyHtml;
+document.getElementById('downloadBtn').onclick = downloadHtml;
+document.getElementById('htmlSource').oninput = renderPreview;
+document.getElementById('imageStrip').onclick = e => {
+  const img = e.target.closest('[data-marker]'); if (!img) return;
+  const ta = document.getElementById('htmlSource');
+  const marker = '[[IMAGE:' + img.dataset.marker + ']]';
+  const s = ta.selectionStart ?? ta.value.length;
+  ta.value = ta.value.slice(0, s) + marker + ta.value.slice(s);
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ta.focus(); ta.selectionStart = ta.selectionEnd = s + marker.length;
+};
+async function ping() {
+  const el = document.getElementById('pingState');
+  try { const r = await api('ping'); el.textContent = '云端正常 · ' + (r.model || 'AI') + ' · Key ' + (r.keySet ? '已配置' : '未配置'); }
+  catch (e) { el.textContent = '云端检测失败：' + e.message; }
 }
-
-function tick() {
-  const m = String(Math.floor(S.left / 60)).padStart(2, '0'), s = String(S.left % 60).padStart(2, '0');
-  $('timer').textContent = `${m}:${s}`;
-  if (S.left <= 0) { clearInterval(S.timer); submit(true); return; }
-  S.left--;
-}
-
-function imgSrc(id) { return String(id).startsWith('data:') ? id : (S.urls[id] || ''); }
-function figHtml(im) { return `<img class="fig" src="${imgSrc(im.fileID)}" alt="figure">`; }
-
-function qInput(q) {
-  const n = q.no, stem = esc(q.text);
-  if (q.type === 'fill') {
-    const inp = `<input class="blank" type="text" data-no="${n}" autocomplete="off">`;
-    return /_{3,}/.test(q.text) ? stem.replace(/_{3,}/, inp) : `<span>${stem}</span> ${inp}`;
-  }
-  if (q.type === 'tfng') {
-    return `<span>${stem}</span>` + ['TRUE', 'FALSE', 'NOT GIVEN']
-      .map(o => `<label><input type="radio" name="q${n}" data-no="${n}" value="${o}"> ${o}</label>`).join('');
-  }
-  if (q.type === 'match') {
-    const opts = q.options || [];
-    return `<span>${stem}</span><select data-no="${n}"><option value="">Choose…</option>` +
-      opts.map((o, i) => `<option value="${esc(labelOf(o, true, i))}">${esc(o)}</option>`).join('') + `</select>`;
-  }
-  return `<span>${stem}</span>` + (q.options || []).map((o, i) =>
-    `<label><input type="radio" name="q${n}" data-no="${n}" value="${esc(labelOf(o, false, i))}"> ${esc(o)}</label>`).join('');
-}
-
-function renderExam(p) {
-  let pass = '';
-  p.passages.forEach(ps => {
-    pass += `<h2>Reading Passage ${ps.number}</h2>${ps.title ? `<h3>${esc(ps.title)}</h3>` : ''}`;
-    pass += ps.images.filter(i => i.afterParagraph < 0).map(figHtml).join('');
-    ps.paragraphs.forEach((t, i) => {
-      pass += `<p class="para"><span class="plet">${String.fromCharCode(65 + i)}</span>${esc(t)}</p>`;
-      pass += ps.images.filter(im => im.afterParagraph === i).map(figHtml).join('');
-    });
-    pass += ps.images.filter(im => im.afterParagraph >= ps.paragraphs.length).map(figHtml).join('');
-  });
-  $('passages').innerHTML = pass;
-
-  let qh = '', lastP = null, lastI = null;
-  p.questions.forEach(q => {
-    if (q.passage !== lastP) { qh += `<h2 style="margin-top:24px">Questions — Passage ${q.passage}</h2>`; lastP = q.passage; lastI = null; }
-    if (q.instruction !== lastI) { qh += `<div class="instr">${esc(q.instruction)}</div>`; lastI = q.instruction; }
-    qh += `<div class="qblock" id="q${q.no}"><span class="num">${q.no}</span>${qInput(q)}</div>`;
-  });
-  $('questions').innerHTML = qh;
-  $('questions').scrollTop = 0;
-
-  const pnums = [...new Set([...p.passages.map(x => x.number), ...p.questions.map(q => q.passage)])].sort((a, b) => a - b);
-  $('nav').innerHTML = pnums.map(pn => {
-    const btns = p.questions.filter(q => q.passage === pn)
-      .map(q => `<button class="qnav" data-go="${q.no}">${q.no}</button>`).join('');
-    return `<span class="part">Passage ${pn}</span>${btns}<span style="width:14px"></span>`;
-  }).join('');
-}
-
-function setAns(n, v) { S.answers[n] = String(v ?? '').trim(); updateNav(); }
-function updateNav() {
-  document.querySelectorAll('.qnav').forEach(b => b.classList.toggle('done', !!S.answers[b.dataset.go]));
-}
-$('questions').addEventListener('change', e => {
-  if (e.target.dataset && e.target.dataset.no) setAns(e.target.dataset.no, e.target.value);
-});
-$('questions').addEventListener('input', e => {
-  if (e.target.classList.contains('blank')) setAns(e.target.dataset.no, e.target.value);
-});
-$('nav').addEventListener('click', e => {
-  const n = e.target.dataset.go;
-  if (n) document.getElementById('q' + n)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
-$('btnSubmit').onclick = () => submit(false);
-
-/* ================= 评分 ================= */
-function isCorrect(q, u) {
-  if (!u || q.answer == null || q.answer === '') return false;
-  return String(q.answer).split('|').map(norm).includes(norm(u));
-}
-function bandOf(correct, total) {
-  const s = Math.round(correct / total * 40);
-  for (const [min, b] of BANDS) if (s >= min) return b;
-  return '2 以下';
-}
-
-function submit(auto) {
-  if (!S.paper) return;
-  if (!auto && !confirm('确定提交吗？')) return;
-  clearInterval(S.timer);
-  const p = S.paper;
-  let correct = 0;
-  const rows = p.questions.map(q => {
-    const u = S.answers[q.no] || '';
-    const ok = isCorrect(q, u);
-    if (ok) correct++;
-    return `<tr><td>${q.no}</td><td>${esc(u) || '—'}</td><td>${esc(q.answer ?? '未设置')}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</td></tr>`;
-  });
-  const total = p.questions.length || 1;
-  const band = bandOf(correct, total);
-  const used = CONFIG.SECONDS - Math.max(S.left, 0);
-  $('resultBody').innerHTML = `<h2>成绩：${correct} / ${total}</h2>
-    <p>估算雅思阅读分数（学术类，按 40 题折算，仅供参考）：<b>${band}</b></p>
-    <table><tr><th>题号</th><th>你的答案</th><th>正确答案</th><th></th></tr>${rows.join('')}</table>
-    <p><button class="primary" onclick="location.reload()">返回首页</button></p>`;
-  $('modal').classList.remove('hidden');
-  saveAttempt(p, correct, total, band, used);
-}
-
-async function saveAttempt(p, correct, total, band, used) {
-  if (!loginOk || String(p._id).startsWith('local-')) return;
-  try {
-    await db.collection(CONFIG.ATTEMPTS).add({
-      paperId: p._id, paperTitle: p.title, answers: S.answers,
-      correct, total, band, usedSeconds: used, submittedAt: Date.now()
-    });
-  } catch (e) { console.warn('保存成绩失败', e); }
-}
+ping();
 </script>
 </body>
 </html>
