@@ -114,7 +114,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
             <h2>上传 PDF 并识别</h2>
             <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
             <div id="pdfFileList" class="small muted" style="margin-top:6px">未选择文件；可一次选择多个 PDF（例如 3 个文件组成一套 Test）。</div>
-            <div class="row" style="margin-top:10px"><button class="btn primary" id="parseBtn">AI 识别 PDF</button><button class="btn" id="generateAnswersBtn">AI 生成答案</button><button class="btn green" id="saveBtn">保存题库</button></div>
+            <div class="row" style="margin-top:10px"><button class="btn primary" id="parseBtn">AI 转成整页 HTML</button><button class="btn" id="parseStructuredBtn">旧版结构化识别</button><button class="btn" id="generateAnswersBtn">AI 生成答案</button><button class="btn green" id="saveBtn">保存题库</button></div>
             <div class="small muted" id="parseStatus" style="margin-top:10px">图片会以 [[IMAGE:n]] 标记插入文章，可在编辑器中调整位置。</div>
             <div class="progress"><div id="parseProgress"></div></div>
           </div>
@@ -183,7 +183,7 @@ function sanitizeHtml(html) {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
-    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','colspan','rowspan'].includes(n); if (!ok) child.removeAttribute(a.name); });
+    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','id','colspan','rowspan','data-passage','data-number','data-qid','data-type'].includes(n); if (!ok) child.removeAttribute(a.name); });
     clean(child);
   }); };
   clean(doc.body); return doc.body.innerHTML;
@@ -292,7 +292,8 @@ function bindTeacher() {
     tab.classList.add('active'); document.getElementById('view-' + tab.dataset.tab.trim()).classList.add('active');
   });
   document.getElementById('pdfFiles').onchange = renderPdfFileList;
-  document.getElementById('parseBtn').onclick = parsePdf;
+  document.getElementById('parseBtn').onclick = parsePdfHtml;
+  document.getElementById('parseStructuredBtn').onclick = parsePdf;
   document.getElementById('generateAnswersBtn').onclick = generateAnswers;
   document.getElementById('saveBtn').onclick = saveTest;
   document.getElementById('addPassageBtn').onclick = () => { T.content.passages.push({ id:'p'+(T.content.passages.length+1), title:'Reading Passage '+(T.content.passages.length+1), html:'' }); renderPassageEditor(); renderQuestionEditor(); renderPreview(); };
@@ -343,6 +344,7 @@ function renderQuestionEditor() {
 }
 function renderPreview() {
   const c=T.content;
+  if (c.htmlMode && c.fullHtml) { document.getElementById('contentPreview').innerHTML=renderPassage(c.fullHtml,T.images); return; }
   const passages=c.passages.map(p=>`<section><h3>${esc(p.title)}</h3>${renderPassage(p.html,T.images)}</section>`).join('<hr>');
   const qs=c.questions.map(q=>`<div style="margin-bottom:12px"><strong>${q.number}. ${esc(q.prompt)}</strong><div class="small muted">${TYPE_LABELS[q.type]||q.type}</div>${q.context?`<div class="small">${esc(q.context)}</div>`:''}<div class="small">${(q.options||[]).map(o=>`<div>${esc(o)}</div>`).join('')}</div><div class="small" style="color:var(--green)">正确答案：${esc((q.answer||[]).join(' / ')||'未设置')}</div></div>`).join('');
   document.getElementById('contentPreview').innerHTML = (passages||'<p class="muted">暂无文章</p>')+'<hr><h3>Questions</h3>'+(qs||'<p class="muted">暂无题目</p>');
@@ -375,59 +377,116 @@ async function uploadAndRun(target, payload, from, to) {
   }
   return api('ai.runUploaded', { uploadId, target });
 }
-async function parsePdf() {
-  const files = Array.from(document.getElementById('pdfFiles').files || []).filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf');
-  if (!files.length) return toast('请先选择 PDF 文件（可多选）', true);
-  try {
-    setParseStatus('正在加载 PDF 解析组件…', 3);
-    const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
-    const pages = [], images = [], fileMeta = [], groups = [];
-    for (let fi = 0; fi < files.length; fi++) {
-      const file = files[fi];
-      setParseStatus(`正在解析文件 ${fi + 1}/${files.length}：${file.name}`, 5 + Math.round(fi / files.length * 48));
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const pdf = await pdfjs.getDocument({ data: bytes }).promise;
-      const firstPage = pages.length + 1;
-      const fileInfo = { index: fi + 1, name: file.name, pageCount: pdf.numPages, firstPage, lastPage: firstPage + pdf.numPages - 1 };
-      fileMeta.push(fileInfo);
-      const groupPages = [];
-      for (let no = 1; no <= pdf.numPages; no++) {
-        const globalPage = pages.length + 1;
-        const page = await pdf.getPage(no); const tc = await page.getTextContent(); const lines = new Map();
-        for (const item of tc.items) { if (!item.str?.trim()) continue; const y=Math.round(item.transform[5]/4)*4; if (!lines.has(y)) lines.set(y,[]); lines.get(y).push({x:item.transform[4],t:item.str}); }
-        const sorted = [...lines.entries()].sort((a,b)=>b[0]-a[0]).map(([y,items])=>({y,text:items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ')}));
-        const vp = page.getViewport({ scale: 1.6 }); const canvas=document.createElement('canvas'); canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
-        const ctx=canvas.getContext('2d',{willReadFrequently:true}); await page.render({canvasContext:ctx,viewport:vp}).promise;
-        const ops = await page.getOperatorList();
-        for (let i=0;i<ops.fnArray.length && images.length<32;i++) {
-          const fn=ops.fnArray[i]; if (![pdfjs.OPS.paintImageXObject,pdfjs.OPS.paintJpegXObject,pdfjs.OPS.paintInlineImageXObject].includes(fn)) continue;
-          const args=ops.argsArray[i]; const m=Array.isArray(args?.[1])?args[1]:null; if (!m||m.length<6) continue;
-          const rect=transformToRect(m,page,1.6,canvas.width,canvas.height); if (rect.w<18||rect.h<18) continue;
-          const crop=document.createElement('canvas'); crop.width=Math.min(800,Math.max(1,Math.round(rect.w))); crop.height=Math.min(800,Math.max(1,Math.round(rect.h)));
-          crop.getContext('2d').drawImage(canvas,rect.x,rect.y,rect.w,rect.h,0,0,crop.width,crop.height);
-          const near=sorted.reduce((best,l)=>{const d=Math.abs(l.y-((rect.y+rect.h/2)/1.6+(page.view?.[1]||0)));return !best||d<best.d?{d,text:l.text}:best;},null);
-          images.push({index:images.length+1,page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,dataUrl:crop.toDataURL('image/jpeg',0.8),nearText:near?.text||''});
-        }
-        const pageObj = {page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,text:sorted.map(l=>l.text).join('\n'),image:canvas.toDataURL('image/jpeg',0.65),images:images.filter(x=>x.page===globalPage)};
-        pages.push(pageObj); groupPages.push(pageObj);
-        setParseStatus(`已解析 ${file.name} 第 ${no}/${pdf.numPages} 页（文件 ${fi+1}/${files.length}）`, 5+Math.round((fi+no/pdf.numPages)/files.length*48));
+async function readPdfs(files) {
+  setParseStatus('正在加载 PDF 解析组件…', 3);
+  const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+  const pages = [], images = [], fileMeta = [], groups = [];
+  for (let fi = 0; fi < files.length; fi++) {
+    const file = files[fi];
+    setParseStatus(`正在解析文件 ${fi + 1}/${files.length}：${file.name}`, 5 + Math.round(fi / files.length * 40));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const pdf = await pdfjs.getDocument({ data: bytes }).promise;
+    const firstPage = pages.length + 1;
+    const fileInfo = { index: fi + 1, name: file.name, pageCount: pdf.numPages, firstPage, lastPage: firstPage + pdf.numPages - 1 };
+    fileMeta.push(fileInfo);
+    const groupPages = [];
+    for (let no = 1; no <= pdf.numPages; no++) {
+      const globalPage = pages.length + 1;
+      const page = await pdf.getPage(no); const tc = await page.getTextContent(); const lines = new Map();
+      for (const item of tc.items) { if (!item.str?.trim()) continue; const y=Math.round(item.transform[5]/4)*4; if (!lines.has(y)) lines.set(y,[]); lines.get(y).push({x:item.transform[4],t:item.str}); }
+      const sorted = [...lines.entries()].sort((a,b)=>b[0]-a[0]).map(([y,items])=>({y,text:items.sort((a,b)=>a.x-b.x).map(i=>i.t).join(' ')}));
+      const vp = page.getViewport({ scale: 1.6 }); const canvas=document.createElement('canvas'); canvas.width=Math.floor(vp.width); canvas.height=Math.floor(vp.height);
+      const ctx=canvas.getContext('2d',{willReadFrequently:true}); await page.render({canvasContext:ctx,viewport:vp}).promise;
+      const ops = await page.getOperatorList();
+      for (let i=0;i<ops.fnArray.length && images.length<32;i++) {
+        const fn=ops.fnArray[i]; if (![pdfjs.OPS.paintImageXObject,pdfjs.OPS.paintJpegXObject,pdfjs.OPS.paintInlineImageXObject].includes(fn)) continue;
+        const args=ops.argsArray[i]; const m=Array.isArray(args?.[1])?args[1]:null; if (!m||m.length<6) continue;
+        const rect=transformToRect(m,page,1.6,canvas.width,canvas.height); if (rect.w<18||rect.h<18) continue;
+        const crop=document.createElement('canvas'); crop.width=Math.min(800,Math.max(1,Math.round(rect.w))); crop.height=Math.min(800,Math.max(1,Math.round(rect.h)));
+        crop.getContext('2d').drawImage(canvas,rect.x,rect.y,rect.w,rect.h,0,0,crop.width,crop.height);
+        const near=sorted.reduce((best,l)=>{const d=Math.abs(l.y-((rect.y+rect.h/2)/1.6+(page.view?.[1]||0)));return !best||d<best.d?{d,text:l.text}:best;},null);
+        images.push({index:images.length+1,page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,dataUrl:crop.toDataURL('image/jpeg',0.8),nearText:near?.text||''});
       }
-      groups.push({ file: fileInfo, pages: groupPages });
+      const pageObj = {page:globalPage,pdfPage:no,file:file.name,fileIndex:fi+1,text:sorted.map(l=>l.text).join('\n'),image:canvas.toDataURL('image/jpeg',0.65),images:images.filter(x=>x.page===globalPage)};
+      pages.push(pageObj); groupPages.push(pageObj);
+      setParseStatus(`已解析 ${file.name} 第 ${no}/${pdf.numPages} 页（文件 ${fi+1}/${files.length}）`, 5+Math.round((fi+no/pdf.numPages)/files.length*45));
     }
+    groups.push({ file: fileInfo, pages: groupPages });
+  }
+  return { pages, images, fileMeta, groups };
+}
+function selectedPdfs() { return Array.from(document.getElementById('pdfFiles').files || []).filter(f => /\.pdf$/i.test(f.name || '') || f.type === 'application/pdf'); }
+function applyContent(content, images, status) {
+  T.content=normalizeContent(content); T.content.images=images; insertImageMarkers(T.content,images);
+  T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
+  document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
+  renderPassageEditor(); renderQuestionEditor(); renderPreview();
+  setParseStatus(status,100);
+}
+async function parsePdfHtml() {
+  const files = selectedPdfs(); if (!files.length) return toast('请先选择 PDF 文件（可多选）', true);
+  try {
+    const { pages, images, fileMeta } = await readPdfs(files);
     T.pages=pages; T.images=images;
-    setParseStatus(`已解析 ${files.length} 个 PDF，共 ${pages.length} 页；正在上传并逐份识别…`,58);
-    let content;
-    try { const r=await uploadAndRun('ai.parsePdfBatch',{groups},60,88); content=r.content; toast('AI 识别完成'); }
-    catch(e) {
-      try { const r=await uploadAndRun('ai.parsePdf',{pages,files:fileMeta},60,88); content=r.content; toast('AI 识别完成（合并模式）'); }
-      catch(e2) { content=fallbackParse(pages,images,fileMeta); toast('AI 识别失败，已使用简化解析：'+e2.message,true); }
-    }
-    T.content=normalizeContent(content); T.content.images=T.images; insertImageMarkers(T.content,T.images);
+    setParseStatus(`已解析 ${files.length} 个 PDF，共 ${pages.length} 页；正在让 AI 转成整页 HTML…`,50);
+    let html;
+    try { const r=await uploadAndRun('ai.parsePdfHtml',{pages,files:fileMeta},52,88); html=r.html; toast('AI 已生成 HTML'); }
+    catch(e) { setParseStatus('HTML 模式失败，回退到结构化识别：'+e.message,55); return parsePdf(); }
+    T.content=buildContentFromHtml(html,images,fileMeta);
     T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
     document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
     renderPassageEditor(); renderQuestionEditor(); renderPreview();
-    setParseStatus(`解析完成：来自 ${files.length} 个 PDF，${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片。请核实后保存。`,100);
+    setParseStatus(`完成：${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片；题目已内联在文章中。`,100);
+  } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
+}
+function guessQuestionType(text) {
+  const t=String(text||'').toLowerCase();
+  if (/true\s*\/\s*false\s*\/\s*not\s*given|true\/false\/not given/.test(t)) return 'tfng';
+  if (/yes\s*\/\s*no\s*\/\s*not\s*given|yes\/no\/not given/.test(t)) return 'ynng';
+  if (/choose (the )?correct letter|choose from|match /i.test(t)) return 'matching';
+  if (/^\s*[A-D][\.\)]\s/m.test(String(text||''))) return 'mcq';
+  if (/complete (the|each) (note|summary|table|flow|sentence)|no more than/i.test(t)) return 'completion';
+  return 'short-answer';
+}
+function buildContentFromHtml(html, images, files=[]) {
+  let source=String(html||'').replace(/\[\[IMAGE:(\d+)\]\]/g,(_,n)=>{const img=images[Number(n)-1];return img?`<img src="${img.dataUrl}" style="max-width:100%" alt="image ${n}">`:'';});
+  const doc=new DOMParser().parseFromString(source,'text/html');
+  let sections=[...doc.body.querySelectorAll('section.passage, section')];
+  if(!sections.length) sections=[doc.body];
+  if(sections.length>3) sections=sections.slice(0,3);
+  const passages=[], questions=[], blockById=new Map();
+  sections.forEach((sec,i)=>{
+    const pid='p'+(i+1);
+    const heading=sec.querySelector('h1,h2,h3,h4');
+    const title=(heading?.textContent||'').trim()||`Reading Passage ${i+1}`;
+    const blocks=[...sec.querySelectorAll('.q, [id^="q"]')].filter((el,idx,arr)=>arr.indexOf(el)===idx);
+    blocks.forEach(block=>{
+      block.classList.add('q'); block.dataset.number=String(questions.length+1); block.id='q'+(questions.length+1);
+      const text=(block.textContent||'').replace(/\s+/g,' ').trim();
+      const options=[...block.querySelectorAll('li,p,div')].map(x=>(x.textContent||'').trim()).filter(x=>/^[A-D][\.\)]\s/.test(x)).slice(0,4);
+      questions.push({id:block.id,number:questions.length+1,type:guessQuestionType(text),passageId:pid,prompt:text.slice(0,1200),context:'',options,answer:[],wordLimit:null});
+      blockById.set(block.id,block);
+    });
+    passages.push({id:pid,title,page:i+1,html:sec.innerHTML});
+  });
+  while(passages.length<3){const n=passages.length+1;passages.push({id:'p'+n,title:'Reading Passage '+n,page:n,html:''});}
+  const sectionsOut=passages.map((p,i)=>{const ids=questions.filter(q=>q.passageId===p.id).map(q=>q.id);if(!ids.length)return null;const nums=ids.map(id=>questions.find(q=>q.id===id).number);return{id:'s'+(i+1),passageId:p.id,instruction:`Questions ${Math.min(...nums)}-${Math.max(...nums)}`,questionIds:ids};}).filter(Boolean);
+  return {title:'IELTS Academic Reading Test',instructions:'You should spend about 20 minutes on each passage.',timeLimitMinutes:60,htmlMode:true,fullHtml:doc.body.innerHTML,passages,sections:sectionsOut,questions,images};
+}
+async function parsePdf() {
+  const files = selectedPdfs(); if (!files.length) return toast('请先选择 PDF 文件（可多选）', true);
+  try {
+    const { pages, images, fileMeta, groups } = await readPdfs(files);
+    T.pages=pages; T.images=images;
+    setParseStatus(`已解析 ${files.length} 个 PDF，共 ${pages.length} 页；正在上传并逐份识别…`,50);
+    let content;
+    try { const r=await uploadAndRun('ai.parsePdfBatch',{groups},52,88); content=r.content; toast('AI 识别完成'); }
+    catch(e) {
+      try { const r=await uploadAndRun('ai.parsePdf',{pages,files:fileMeta},52,88); content=r.content; toast('AI 识别完成（合并模式）'); }
+      catch(e2) { content=fallbackParse(pages,images,fileMeta); toast('AI 识别失败，已使用简化解析：'+e2.message,true); }
+    }
+    applyContent(content,images,`解析完成：来自 ${files.length} 个 PDF，${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片。请核实后保存。`);
   } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
 }
 function transformToRect(m,page,scale,cw,ch) { const [a,b,c,d,e,f]=m; const pts=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>[a*u+c*v+e,b*u+d*v+f]); const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]); const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys); const vx=page.view?.[0]||0, vy=page.view?.[3]||(ch/scale); const left=(x1-vx)*scale,right=(x2-vx)*scale,top=(vy-y2)*scale,bottom=(vy-y1)*scale; const x=Math.max(0,Math.min(cw-1,Math.round(left))),y=Math.max(0,Math.min(ch-1,Math.round(top))); return {x,y,w:Math.min(cw-x,Math.round(right-left)),h:Math.min(ch-y,Math.round(bottom-top))}; }
