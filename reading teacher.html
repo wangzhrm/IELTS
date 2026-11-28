@@ -45,6 +45,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .editor-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
 .image-strip img{height:70px;max-width:140px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
+.answer-grid{display:grid;gap:6px}.answer-row{display:grid;grid-template-columns:42px 1fr;gap:8px;align-items:center}.answer-num{font-weight:700;color:var(--blue);font-size:13px}
 .preview-box{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:14px;background:#fff}
 .progress{height:7px;background:#e8eef5;border-radius:4px;overflow:hidden;margin-top:8px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .2s}
 .attempt-list{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow:auto}
@@ -164,14 +165,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
             <label class="field"><span>试卷标题</span><input class="input" id="paperTitle"></label>
             <label class="field"><span>指导语</span><textarea class="textarea" id="paperInstructions"></textarea></label>
           </div>
-          <div class="panel"><h2>文章与图片</h2><button class="btn sm" id="addPassageBtn">+ 新增文章</button><div id="passageEditor" style="margin-top:10px"></div></div>
         </div>
         <div>
-          <div class="panel" id="questionPanel"><div class="panel-title"><h2>题目编辑</h2><button class="btn sm" id="addQuestionBtn">+ 新增题目</button></div><div id="questionEditor"></div></div>
-          <div class="panel" id="htmlPanel" style="display:none">
+          <div class="panel" id="htmlPanel">
             <div class="panel-title"><h2>整页 HTML 源码</h2><button class="btn sm" id="applyHtmlBtn">应用修改</button></div>
-            <textarea id="htmlSource" class="textarea" spellcheck="false" style="min-height:540px;font:12px/1.5 Consolas,Menlo,monospace"></textarea>
-            <div class="small muted" style="margin-top:8px">题目与文章都在同一段 HTML 中。这里可以直接微调 AI 生成的 HTML，修改后会自动刷新预览；保存时会一并写入题库。</div>
+            <textarea id="htmlSource" class="textarea" spellcheck="false" style="min-height:460px;font:12px/1.5 Consolas,Menlo,monospace"></textarea>
+            <div class="small muted" style="margin-top:8px">题目与文章都在同一段 HTML 中；修改后会自动刷新预览，点击「应用修改」会重新编号题目。</div>
+            <div class="small muted" style="margin-top:10px">点击图片插入 [[IMAGE:n]] 标记：</div>
+            <div class="image-strip" id="htmlImageStrip"></div>
+            <div class="panel-title" style="margin-top:18px"><h2>答案核对</h2><span class="small muted">题目内容请在上方 HTML 修改，这里只填正确答案</span></div>
+            <div id="answerEditor"></div>
           </div>
         </div>
       </div>
@@ -321,7 +324,7 @@ async function selectTest(id, stateRef = T) {
     const data = await api('test.get', { id: stateRef.testId });
     T.content = normalizeContent(data.content); T.answers = data.answers || {}; T.images = T.content.images || [];
     document.getElementById('paperTitle').value = T.content.title || ''; document.getElementById('paperInstructions').value = T.content.instructions || '';
-    renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
+    syncEditorPanels(); renderAnswerTable(); renderPreview();
   } else {
     document.getElementById('selMeta').textContent = test?.hasContent ? `Vol ${vol.number} · Test ${test.number} · ${test.questionCount} 题` : `Vol ${vol.number} · Test ${test.number} · 空题库`;
   }
@@ -339,14 +342,22 @@ function bindTeacher() {
   document.getElementById('parseStructuredBtn').onclick = parsePdf;
   document.getElementById('generateAnswersBtn').onclick = generateAnswers;
   document.getElementById('saveBtn').onclick = saveTest;
-  document.getElementById('htmlSource').oninput = e => { T.content.fullHtml = e.target.value; renderPreview(); };
+  document.getElementById('htmlSource').oninput = e => { T.content.fullHtml = e.target.value; T.content.htmlMode = true; renderPreview(); };
   document.getElementById('applyHtmlBtn').onclick = () => {
-    T.content = buildContentFromHtml(document.getElementById('htmlSource').value, T.images);
+    const old = T.answers || {}, raw = document.getElementById('htmlSource').value;
+    T.content = buildContentFromHtml(raw, T.images);
+    T.content.questions.forEach((q,i) => { q.answer = old[q.id] || old['q'+(i+1)] || []; });
+    T.answers = Object.fromEntries(T.content.questions.map(q => [q.id, q.answer]));
     T.content.title = document.getElementById('paperTitle').value || T.content.title;
-    syncEditorPanels(); renderPreview(); toast('HTML 已应用，题号已重新编号');
+    syncEditorPanels(); renderAnswerTable(); renderImageStrip(); renderPreview(); toast('HTML 已应用，题号已重新编号');
   };
-  document.getElementById('addPassageBtn').onclick = () => { T.content.passages.push({ id:'p'+(T.content.passages.length+1), title:'Reading Passage '+(T.content.passages.length+1), html:'' }); renderPassageEditor(); renderQuestionEditor(); renderPreview(); };
-  document.getElementById('addQuestionBtn').onclick = () => { const id='q'+Date.now().toString(36); T.content.questions.push({ id, number:T.content.questions.length+1, type:'completion', passageId:T.content.passages[0]?.id||'p1', prompt:'', options:[], answer:[] }); renderQuestionEditor(); renderPreview(); };
+  document.getElementById('htmlImageStrip').onclick = e => {
+    const img = e.target.closest('[data-marker]'); if (!img) return;
+    const ta = document.getElementById('htmlSource'), marker = `[[IMAGE:${img.dataset.marker}]]`;
+    const s = ta.selectionStart ?? ta.value.length;
+    ta.value = ta.value.slice(0, s) + marker + ta.value.slice(s);
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  };
   document.getElementById('paperTitle').oninput = e => { T.content.title = e.target.value; };
   document.getElementById('paperInstructions').oninput = e => { T.content.instructions = e.target.value; };
   document.getElementById('addStudentBtn').onclick = () => openStudentModal();
@@ -354,42 +365,16 @@ function bindTeacher() {
   document.getElementById('changeAdminPwdBtn').onclick = openAdminPwdModal;
   document.getElementById('logoutBtn').onclick = () => { localStorage.removeItem('ielts_admin'); location.reload(); };
 }
-function renderPassageEditor() {
-  const host = document.getElementById('passageEditor');
-  host.innerHTML = T.content.passages.map((p,i) => `<div class="editor-card"><div class="editor-head"><strong>Passage ${i+1}</strong><button class="btn sm danger" data-del-passage="${i}">删除</button></div>
-    <label class="field"><span>标题</span><input class="input" data-p="${i}" data-field="title" value="${esc(p.title)}"></label>
-    <label class="field"><span>文章 HTML（插图处写 [[IMAGE:1]]）</span><textarea class="textarea" data-p="${i}" data-field="html" style="min-height:190px">${esc(p.html)}</textarea></label>
-    <div class="small muted">点击图片，在光标处插入标记：</div><div class="image-strip">${T.images.map((img,n)=>`<figure><img data-marker="${n+1}" src="${esc(img.dataUrl)}"><figcaption>IMAGE:${n+1}</figcaption></figure>`).join('') || '<span class="muted small">暂无图片</span>'}</div></div>`).join('');
-  host.oninput = e => { const t=e.target; if (t.dataset.p === undefined) return; T.content.passages[Number(t.dataset.p)][t.dataset.field] = t.value; renderPreview(); };
-  host.onfocusin = e => { if (e.target.tagName === 'TEXTAREA') T.lastTextarea = e.target; };
-  host.onclick = e => {
-    const del = e.target.closest('[data-del-passage]'); if (del) { T.content.passages.splice(Number(del.dataset.delPassage),1); renderPassageEditor(); renderQuestionEditor(); renderPreview(); return; }
-    const img = e.target.closest('[data-marker]'); if (img) { const marker=`[[IMAGE:${img.dataset.marker}]]`; const ta=T.lastTextarea||host.querySelector('textarea'); if (ta) { const s=ta.selectionStart??ta.value.length; ta.value=ta.value.slice(0,s)+marker+ta.value.slice(s); ta.dispatchEvent(new Event('input',{bubbles:true})); } }
-  };
-}
 const lineToArray = v => String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const arrayToText = v => Array.isArray(v) ? v.join('\n') : (v ? String(v) : '');
-function renderQuestionEditor() {
-  const host = document.getElementById('questionEditor');
-  host.innerHTML = T.content.questions.map((q,i) => `<div class="editor-card"><div class="editor-head"><strong>Question ${q.number}</strong><button class="btn sm danger" data-del-q="${i}">删除</button></div>
-    <div class="grid cols-4">
-      <label class="field"><span>题号</span><input class="input" type="number" data-q="${i}" data-field="number" value="${q.number}"></label>
-      <label class="field"><span>题型</span><select class="select" data-q="${i}" data-field="type">${Object.entries(TYPE_LABELS).map(([v,l])=>`<option value="${v}" ${q.type===v?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label class="field"><span>所属文章</span><select class="select" data-q="${i}" data-field="passageId">${T.content.passages.map(p=>`<option value="${esc(p.id)}" ${q.passageId===p.id?'selected':''}>${esc(p.title)}</option>`).join('')}</select></label>
-      <label class="field"><span>词数限制</span><input class="input" type="number" data-q="${i}" data-field="wordLimit" value="${q.wordLimit||''}"></label>
-    </div>
-    <label class="field"><span>共享说明 / 表格说明</span><textarea class="textarea" data-q="${i}" data-field="context" style="min-height:55px">${esc(q.context||'')}</textarea></label>
-    <label class="field"><span>题干</span><textarea class="textarea" data-q="${i}" data-field="prompt" style="min-height:55px">${esc(q.prompt)}</textarea></label>
-    <div class="grid cols-2">
-      <label class="field"><span>选项（每行一个）</span><textarea class="textarea" data-q="${i}" data-field="options">${esc(arrayToText(q.options))}</textarea></label>
-      <label class="field"><span>正确答案（每行一个；可接受答案用 | 分隔）</span><textarea class="textarea" data-q="${i}" data-field="answer">${esc(arrayToText(q.answer))}</textarea></label>
-    </div>
-    <label class="field small"><span>多选允许数量</span><input class="input" type="number" data-q="${i}" data-field="maxAnswers" value="${q.maxAnswers||''}"></label></div>`).join('') || '<div class="notice">还没有题目。上传 PDF 识别，或点击「+ 新增题目」。</div>';
-  host.oninput = e => { const t=e.target; if (t.dataset.q === undefined) return; const q=T.content.questions[Number(t.dataset.q)], f=t.dataset.field;
-    if (f==='options'||f==='answer') { q[f]=lineToArray(t.value); if (f==='answer') T.answers[q.id]=q.answer; }
-    else if (['number','wordLimit','maxAnswers'].includes(f)) q[f]=t.value?Number(t.value):null;
-    else q[f]=t.value; renderPreview(); };
-  host.onclick = e => { const d=e.target.closest('[data-del-q]'); if (d) { T.content.questions.splice(Number(d.dataset.delQ),1); renderQuestionEditor(); renderPreview(); } };
+function renderImageStrip() {
+  document.getElementById('htmlImageStrip').innerHTML = T.images.map((img,n) => `<figure><img data-marker="${n+1}" src="${esc(img.dataUrl)}"><figcaption>IMAGE:${n+1}</figcaption></figure>`).join('') || '<span class="muted small">暂无图片</span>';
+}
+function renderAnswerTable() {
+  const host = document.getElementById('answerEditor');
+  const qs = T.content.questions || [];
+  host.innerHTML = qs.length ? `<div class="answer-grid">${qs.map((q,i) => `<div class="answer-row"><span class="answer-num">${q.number}</span><input class="input" data-answer-q="${i}" value="${esc(arrayToText(q.answer))}" placeholder="正确答案；多个答案用 | 分隔"></div>`).join('')}</div>` : '<div class="notice">还没有题目。上传 PDF 让 AI 生成整页 HTML，或直接在源码中写题目块。</div>';
+  host.oninput = e => { const t = e.target; if (t.dataset.answerQ === undefined) return; const q = T.content.questions[Number(t.dataset.answerQ)]; q.answer = lineToArray(t.value); T.answers[q.id] = q.answer; };
 }
 function previewControls(q) {
   const type=q?.type||'completion';
@@ -402,11 +387,25 @@ function previewControls(q) {
   if (type==='multiple' && opts.length) return `<div class="inline-controls">${opts.map(o=>`<label class="inline-choice"><input type="checkbox" disabled> ${esc(o.text)}</label>`).join('')}</div>`;
   return `<div class="inline-controls"><input class="inline-input" disabled placeholder="Type your answer"></div>`;
 }
+function contentToHtml(c) {
+  const byP = {};
+  (c.questions||[]).forEach(q => { (byP[q.passageId||'p1'] ||= []).push(q); });
+  return (c.passages||[]).map((p,i) => {
+    const qs = byP[p.id] || [];
+    const qHtml = qs.map(q => {
+      const opts = (q.options||[]).map(o => `<li>${esc(o)}</li>`).join('');
+      return `<div class="q" id="${esc(q.id||'q'+(q.number||1))}" data-number="${q.number||1}" data-type="${esc(q.type||'completion')}"><p>${esc(q.prompt||'')}</p>${opts?`<ul class="q-options">${opts}</ul>`:''}</div>`;
+    }).join('\n');
+    return `<section class="passage" data-passage="${esc(p.id||'p'+(i+1))}"><header class="passage-head"><h2 class="passage-title">${esc(p.title||'Reading Passage '+(i+1))}</h2></header><div class="passage-body">${p.html||''}</div><div class="questions">${qHtml}</div></section>`;
+  }).join('\n');
+}
 function syncEditorPanels() {
-  const htmlMode=!!(T.content.htmlMode&&T.content.fullHtml);
-  document.getElementById('questionPanel').style.display=htmlMode?'none':'';
-  document.getElementById('htmlPanel').style.display=htmlMode?'':'none';
-  if (htmlMode) document.getElementById('htmlSource').value=T.content.fullHtml||'';
+  if (!T.content.fullHtml || !T.content.htmlMode) {
+    T.content.fullHtml = contentToHtml(T.content);
+    T.content.htmlMode = true;
+  }
+  document.getElementById('htmlSource').value = T.content.fullHtml || '';
+  renderImageStrip();
 }
 function renderPreview() {
   const c=T.content;
@@ -495,7 +494,7 @@ function applyContent(content, images, status) {
   T.content=normalizeContent(content); T.content.images=images; insertImageMarkers(T.content,images);
   T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
   document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
-  renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
+  syncEditorPanels(); renderAnswerTable(); renderPreview();
   setParseStatus(status,100);
 }
 async function parsePdfHtml() {
@@ -510,7 +509,7 @@ async function parsePdfHtml() {
     T.content=buildContentFromHtml(html,images,fileMeta);
     T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
     document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
-    renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
+    syncEditorPanels(); renderAnswerTable(); renderPreview();
     setParseStatus(`完成：${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片；题目已内联在文章中。`,100);
   } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
 }
@@ -539,7 +538,7 @@ function buildContentFromHtml(html, images, files=[]) {
       block.classList.add('q'); block.dataset.number=String(questions.length+1); block.id='q'+(questions.length+1);
       const text=(block.textContent||'').replace(/\s+/g,' ').trim();
       const options=[...block.querySelectorAll('li,p,div')].map(x=>(x.textContent||'').trim()).filter(x=>/^[A-D][\.\)]\s/.test(x)).slice(0,4);
-      questions.push({id:block.id,number:questions.length+1,type:guessQuestionType(text),passageId:pid,prompt:text.slice(0,1200),context:'',options,answer:[],wordLimit:null});
+      questions.push({id:block.id,number:questions.length+1,type:block.dataset.type||guessQuestionType(text),passageId:pid,prompt:text.slice(0,1200),context:'',options,answer:[],wordLimit:null});
       blockById.set(block.id,block);
     });
     passages.push({id:pid,title,page:i+1,html:sec.innerHTML});
@@ -566,7 +565,7 @@ async function parsePdf() {
 function transformToRect(m,page,scale,cw,ch) { const [a,b,c,d,e,f]=m; const pts=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>[a*u+c*v+e,b*u+d*v+f]); const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]); const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys); const vx=page.view?.[0]||0, vy=page.view?.[3]||(ch/scale); const left=(x1-vx)*scale,right=(x2-vx)*scale,top=(vy-y2)*scale,bottom=(vy-y1)*scale; const x=Math.max(0,Math.min(cw-1,Math.round(left))),y=Math.max(0,Math.min(ch-1,Math.round(top))); return {x,y,w:Math.min(cw-x,Math.round(right-left)),h:Math.min(ch-y,Math.round(bottom-top))}; }
 function fallbackParse(pages, images, files = []) { const text=pages.map(p=>`[${p.file||'PDF'} P${p.pdfPage||p.page}]\n${p.text||''}`).join('\n'); const idx=text.search(/Questions\s+1\b/i); const article=idx>=0?text.slice(0,idx):text.slice(0,Math.floor(text.length*.65)); const qtext=idx>=0?text.slice(idx):text.slice(Math.floor(text.length*.65)); const passageCount=Math.min(3,Math.max(1,files.length||1)); const chunkSize=Math.max(200,Math.ceil(article.length/passageCount)); const passages=[]; for(let i=0;i<passageCount;i++){const part=article.slice(i*chunkSize,(i+1)*chunkSize); passages.push({id:'p'+(i+1),title:'Reading Passage '+(i+1),html:part.split(/\n{2,}|\n(?=[A-Z])/).map(x=>x.trim()).filter(Boolean).map(x=>`<p>${esc(x)}</p>`).join('\n')});} const qLines=qtext.split('\n').map(x=>x.trim()).filter(x=>/^\d+[\.\)]?\s+/.test(x)).slice(0,40); const questions=qLines.map((l,i)=>({id:'q'+(i+1),number:i+1,type:'completion',passageId:'p'+Math.min(3,Math.floor(i/(qLines.length/3))+1),prompt:l.replace(/^\d+[\.\)]?\s+/,''),options:[],answer:[]})); return { title:'IELTS Academic Reading Test',instructions:'Answer all questions.',passages,sections:[],questions,images }; }
 function insertImageMarkers(c,imgs) { imgs.forEach((img,i)=>{ const marker=`[[IMAGE:${i+1}]]`; const needle=String(img.nearText||'').trim().slice(0,80); let placed=false; for (const p of c.passages) { if (needle&&p.html.includes(needle)) { p.html=p.html.replace(needle,needle+' '+marker); placed=true; break; } } if (!placed&&c.passages[0]) c.passages[0].html+=`\n<p>${marker}</p>`; }); }
-async function generateAnswers() { try { setParseStatus('正在调用 AI 生成答案…',70); const r=await api('ai.generateAnswers',{id:T.testId}); T.answers=r.answers; T.content.questions.forEach(q=>{q.answer=r.answers[q.id]||q.answer||[];}); renderQuestionEditor(); renderPreview(); toast('答案已生成，请逐题核实后保存'); setParseStatus('AI 答案已生成，请核实并点击保存。',100); } catch(e){ toast(e.message,true); } }
+async function generateAnswers() { try { setParseStatus('正在调用 AI 生成答案…',70); const r=await api('ai.generateAnswers',{id:T.testId}); T.answers=r.answers; T.content.questions.forEach(q=>{q.answer=r.answers[q.id]||q.answer||[];}); renderAnswerTable(); renderPreview(); toast('答案已生成，请逐题核实后保存'); setParseStatus('AI 答案已生成，请核实并点击保存。',100); } catch(e){ toast(e.message,true); } }
 async function saveTest() { try { T.content.images=T.images; const answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]])); setParseStatus('正在保存题库…',5); await uploadAndRun('test.save',{id:T.testId,content:T.content,answers},5,95); const d=await api('bootstrap'); T.volumes=d.volumes; renderTestPicker('testPicker'); toast('已保存到当前 Test'); setParseStatus('题库已保存。',100); } catch(e){ toast(e.message,true); } }
 async function loadStudents() {
   try { const d=await api('students.list'); document.getElementById('studentTable').innerHTML=d.students.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.username)}</td><td class="small muted">${fmtDate(s.created_at)}</td><td><button class="btn sm" data-edit="${esc(s.id)}">修改</button> <button class="btn sm danger" data-del="${esc(s.id)}">删除</button></td></tr>`).join('')||'<tr><td colspan="4" class="muted">暂无学生</td></tr>';
