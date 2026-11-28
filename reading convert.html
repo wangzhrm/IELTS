@@ -64,7 +64,10 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .exam-topbar .exam-time{font-size:15px;font-weight:700}
 .exam-topbar .exam-saved{margin-left:auto;color:#555}
 .exam-topbar .exam-tool{color:#666;font-size:12px}
-/* 左右分栏 */
+/* 左右分栏：每篇文章独立成页，底部箭头切换 */
+.exam-page{display:none;flex:1;min-height:0;flex-direction:column}
+.exam-page.active{display:flex}
+.exam-page .exam-body{flex:1;min-height:0}
 .exam-body{display:grid;grid-template-columns:45% 55%;align-items:stretch}
 .exam-left{border-right:2px solid #8f9aa6;padding:16px 20px 28px;overflow:auto}
 .exam-right{padding:16px 20px 28px;overflow:auto}
@@ -121,11 +124,13 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid var(--line);padding:6px 9px;vertical-align:middle}
 .ielts-paper .paper-table th{background:#f2f5f8;font-weight:700}
 /* 底部题号导航 */
-.exam-qnav{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--line);background:#fafbfc;font:12px Arial,sans-serif}
+.exam-qnav{display:none;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--line);background:#fafbfc;font:12px Arial,sans-serif}
+.exam-qnav.active{display:flex}
 .exam-qnav .nav-label{font-weight:700;margin-right:4px;color:#333}
 .exam-qnav button{border:1px solid #c4ced8;background:#fff;color:#333;min-width:24px;height:24px;border-radius:3px;cursor:pointer;font:12px Arial,sans-serif;padding:0 5px}
 .exam-qnav button:hover{background:#eaf2fa;border-color:var(--blue)}
 .exam-qnav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.exam-qnav button:disabled{opacity:.4;cursor:not-allowed}
 .exam-qnav .nav-page{margin-left:auto;color:#444;white-space:nowrap}
 .exam-qnav .nav-arrows{display:flex;gap:4px;margin-left:8px}
 .paper-toolbar{display:none}
@@ -390,6 +395,21 @@ function markExamples(doc) {
 function isBankInstruction(text) {
   return /list of (headings|words)|choose the correct heading|match the (statement|heading|paragraph|name|sentence)|matching|move it into the gap|drag/i.test(text || '');
 }
+/* 表格形式的 List of Headings / Word Bank：提取「字母 + 说明」行 */
+function tableHeadingItems(tbl) {
+  const out = [];
+  [...tbl.querySelectorAll('tr')].forEach(tr => {
+    const cells = [...tr.querySelectorAll('th,td')].map(c => (c.textContent || '').trim());
+    if (cells.length >= 2 && /^([A-Z]|[ivxlcdmIVXLCDM]{1,6})$/.test(cells[0])) out.push(cells[0] + '. ' + cells[1]);
+  });
+  return out;
+}
+function itemKey(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function addUniqueItem(list, t) {
+  const text = String(t || '').trim(), key = itemKey(text);
+  if (!key || list.some(x => itemKey(x) === key)) return;
+  list.push(text);
+}
 /* Heading / 词库：按每条答题要求划分区段，选项只在本区段显示一次 */
 function prepareOptionBanks(doc) {
   doc.body.querySelectorAll('.questions').forEach(group => {
@@ -398,59 +418,56 @@ function prepareOptionBanks(doc) {
     let cur = null;
     children.forEach(ch => {
       if (ch.classList?.contains('q-instruction')) {
-        cur = { instr: ch, nodes: [] };
+        cur = { instr: ch, nodes: [], items: [], qs: [], banks: [] };
         segments.push(cur);
       } else if (cur) cur.nodes.push(ch);
     });
-    if (!segments.length) segments.push({ instr: group.querySelector('.questions-label'), nodes: children });
+    if (!segments.length) segments.push({ instr: group.querySelector('.questions-label'), nodes: children, items: [], qs: [], banks: [] });
+
+    // 第一遍：收集已有的 option-bank 和题目内重复列出的选项
     segments.forEach(seg => {
-      const instrText = seg.instr?.textContent || '';
-      if (!isBankInstruction(instrText)) return;
-      const qs = seg.nodes.filter(n => n.classList?.contains('q') && !n.classList.contains('q-example'));
-      if (!qs.length) return;
-      let bank = seg.nodes.find(n => n.classList?.contains('option-bank'));
-      let items = [];
-      if (bank) {
-        items = [...bank.querySelectorAll('li')].map(li => (li.textContent || '').trim()).filter(Boolean);
-      } else {
-        qs.forEach(q => {
-          const ul = q.querySelector('.q-options');
-          if (!ul) return;
-          [...ul.querySelectorAll('li')].forEach(li => {
-            const t = (li.textContent || '').trim();
-            if (t && items.indexOf(t) < 0) items.push(t);
-          });
-        });
-        // 原文常把 List of Headings 放在表格里：转成选项库，避免重复显示
-        seg.nodes.forEach(n => {
-          const tables = [];
-          if (n.matches?.('table')) tables.push(n);
-          if (n.querySelectorAll) tables.push(...[...n.querySelectorAll('table')]);
-          tables.forEach(tbl => {
-            if (!/heading/i.test(instrText + ' ' + (tbl.textContent || ''))) return;
-            [...tbl.querySelectorAll('tr')].forEach(tr => {
-              const cells = [...tr.querySelectorAll('th,td')].map(c => (c.textContent || '').trim());
-              if (cells.length >= 2 && /^([A-Z]|[ivxlcdmIVXLCDM]{1,6})$/.test(cells[0])) {
-                const t = cells[0] + '. ' + cells[1];
-                if (items.indexOf(t) < 0) items.push(t);
-              }
-            });
-            tbl.remove();
-          });
-        });
-      }
-      // 剔除误混进来的 TRUE/FALSE/YES/NO 选项
-      const badOption = /^(yes|no|not given|true|false)$/i;
-      items = items.filter(t => t && !badOption.test(parseOption(t).text.trim()));
+      if (!isBankInstruction(seg.instr?.textContent || '')) return;
+      seg.nodes.forEach(n => {
+        if (n.matches?.('.option-bank')) seg.banks.push(n);
+        if (n.querySelectorAll) seg.banks.push(...[...n.querySelectorAll('.option-bank')]);
+      });
+      seg.banks.forEach(b => [...b.querySelectorAll('li')].forEach(li => addUniqueItem(seg.items, li.textContent)));
+      seg.nodes.filter(n => n.classList?.contains('q') && !n.classList.contains('q-example')).forEach(q => {
+        seg.qs.push(q);
+        [...q.querySelectorAll('.q-options li')].forEach(li => addUniqueItem(seg.items, li.textContent));
+      });
+    });
+
+    // 第二遍：表格形式的选项库归入最匹配的区段；无论区段里是否已有 option-bank，表格都移除
+    [...group.querySelectorAll('table')].forEach(tbl => {
+      const items = tableHeadingItems(tbl);
       if (!items.length) return;
-      qs.forEach(q => {
+      let best = null, bestScore = 0;
+      segments.forEach(seg => {
+        if (!isBankInstruction(seg.instr?.textContent || '')) return;
+        const keys = seg.items.map(itemKey);
+        const score = items.filter(t => keys.indexOf(itemKey(t)) >= 0).length;
+        if (score > bestScore || (!best && score === 0)) { best = seg; bestScore = score; }
+      });
+      if (!best) return;
+      items.forEach(t => addUniqueItem(best.items, t));
+      tbl.remove();
+    });
+
+    // 第三遍：清理旧选项库与重复列表，插入唯一一个可拖拽选项库
+    segments.forEach(seg => {
+      if (!isBankInstruction(seg.instr?.textContent || '')) return;
+      seg.items = seg.items.filter(t => t && !/^(yes|no|not given|true|false)$/i.test(parseOption(t).text.trim()));
+      if (!seg.items.length) return;
+      seg.banks.forEach(b => b.remove());
+      seg.qs.forEach(q => {
         const ul = q.querySelector('.q-options');
         if (ul) ul.remove();
         q.dataset.bank = '1';
       });
-      bank = doc.createElement('div');
+      const bank = doc.createElement('div');
       bank.className = 'option-bank';
-      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + items.map(t => {
+      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + seg.items.map(t => {
         const o = parseOption(t);
         return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + esc(t) + '</li>';
       }).join('') + '</ul><p class="bank-hint">拖拽选项到答题框，或直接输入选项字母</p>';
@@ -474,7 +491,7 @@ function injectControls(renderedHtml) {
     let type = (b.dataset.type || '').toLowerCase();
     type = detectType(b, type);
     const ans = state.answers[id];
-    const hasBank = b.closest('.questions')?.dataset.hasBank === '1' || b.dataset.bank === '1';
+    const hasBank = b.dataset.bank === '1' || isBankInstruction(nearestInstruction(b)?.textContent || '');
     const liEls = [...b.querySelectorAll('.q-options li')];
     const opts = liEls.map(li => (li.textContent || '').trim()).filter(Boolean).map(parseOption);
     const choiceHtml = (list, inputType) => {
@@ -680,37 +697,47 @@ function undoEdit() {
 
 function buildPaperHtml(rendered) {
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
-  const sections = [...doc.body.querySelectorAll('section.passage, section')];
-  // 左侧：文章（含标题、正文、图片）；右侧：题目
-  const leftHtml = sections.map(s => {
+  let sections = [...doc.body.querySelectorAll('section.passage')];
+  if (!sections.length) sections = [...doc.body.querySelectorAll('section')];
+  if (!sections.length) {
+    const wrap = doc.createElement('section');
+    wrap.className = 'passage';
+    wrap.innerHTML = doc.body.innerHTML;
+    sections = [wrap];
+  }
+  const pageCount = sections.length;
+  // 一篇文章一页：左侧文章、右侧题目；底部箭头切换文章
+  const pagesHtml = sections.map((s, i) => {
     const head = s.querySelector('.passage-head')?.outerHTML || '';
     const body = s.querySelector('.passage-body')?.outerHTML || '';
-    return '<div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + head + body + '</div>';
-  }).join('');
-  const rightHtml = sections.map(s => {
     const qs = [...s.querySelectorAll('.questions')].map(q => q.outerHTML).join('');
-    return '<div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + qs + '</div>';
+    const left = body || s.innerHTML;
+    return '<div class="exam-page' + (i === 0 ? ' active' : '') + '" data-page="' + i + '">'
+      + '<div class="exam-body"><div class="exam-left"><div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + head + left + '</div></div>'
+      + '<div class="exam-right"><div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + qs + '</div></div></div></div>';
   }).join('');
-  // 底部题号导航：包含 .q 题与笔记填空空格（框内题号），按题号排序
-  const navItems = [];
-  doc.body.querySelectorAll('.q').forEach(q => {
-    if (q.classList.contains('q-example')) return;
-    navItems.push({ n: Number(q.dataset.number) || 0, qid: q.id || 'q' });
-  });
-  doc.body.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
-    navItems.push({ n: Number(inp.dataset.number) || 0, qid: inp.dataset.qid });
-  });
-  navItems.sort((a, b) => a.n - b.n);
-  const navBtns = navItems.map((it, i) =>
-    '<button type="button" data-qid="' + esc(it.qid) + '"' + (i === 0 ? ' class="active"' : '') + '>' + esc(it.n || '?') + '</button>'
-  ).join('');
-  const pageCount = sections.length || 1;
+  // 题号导航按当前文章分组；← → 翻到上一篇 / 下一篇
+  const navsHtml = sections.map((s, i) => {
+    const navItems = [];
+    s.querySelectorAll('.q').forEach(q => {
+      if (q.classList.contains('q-example')) return;
+      navItems.push({ n: Number(q.dataset.number) || 0, qid: q.id || 'q' });
+    });
+    s.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
+      navItems.push({ n: Number(inp.dataset.number) || 0, qid: inp.dataset.qid });
+    });
+    navItems.sort((a, b) => a.n - b.n);
+    const navBtns = navItems.map((it, j) =>
+      '<button type="button" data-qid="' + esc(it.qid) + '"' + (j === 0 ? ' class="active"' : '') + '>' + esc(it.n || '?') + '</button>'
+    ).join('');
+    return '<div class="exam-qnav' + (i === 0 ? ' active' : '') + '" data-page-nav="' + i + '">'
+      + '<span class="nav-label">P' + (i + 1) + '</span>' + navBtns
+      + '<span class="nav-page">Passage ' + (i + 1) + ' of ' + pageCount + '</span>'
+      + '<span class="nav-arrows"><button type="button" class="nav-prev" title="上一篇文章"' + (i === 0 ? ' disabled' : '') + '>←</button>'
+      + '<button type="button" class="nav-next" title="下一篇文章"' + (i === pageCount - 1 ? ' disabled' : '') + '>→</button></span></div>';
+  }).join('');
   const topbar = '<div class="exam-topbar"><span class="exam-id">考号：IELTS Reader</span><span class="exam-time">60 minutes</span><span class="exam-tool">☰</span><span class="exam-saved">Saved</span></div>';
-  const body = '<div class="exam-body"><div class="exam-left">' + leftHtml + '</div><div class="exam-right">' + rightHtml + '</div></div>';
-  const nav = '<div class="exam-qnav"><span class="nav-label">P1</span>' + navBtns
-    + '<span class="nav-page">Passage 1 of ' + pageCount + '</span>'
-    + '<span class="nav-arrows"><button type="button" class="nav-prev" title="上一题">←</button><button type="button" class="nav-next" title="下一题">→</button></span></div>';
-  return '<div class="ielts-paper">' + topbar + body + nav + '</div>';
+  return '<div class="ielts-paper" data-page="0">' + topbar + pagesHtml + navsHtml + '</div>';
 }
 function renderPreview() {
   const raw = document.getElementById('htmlSource').value;
@@ -719,15 +746,29 @@ function renderPreview() {
   host.innerHTML = buildPaperHtml(rendered);
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
   document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + [...doc.body.querySelectorAll('.q')].filter(q => !q.classList.contains('q-example')).length + ' 道题';
-  const nav = host.querySelector('.exam-qnav');
-  if (nav) nav.onclick = e => {
+  const paper = host.querySelector('.ielts-paper');
+  const pagesAll = [...host.querySelectorAll('.exam-page')];
+  const navsAll = [...host.querySelectorAll('.exam-qnav')];
+  const showPage = i => {
+    if (!paper) return;
+    const idx = Math.max(0, Math.min(i, pagesAll.length - 1));
+    paper.dataset.page = String(idx);
+    pagesAll.forEach((p, k) => p.classList.toggle('active', k === idx));
+    navsAll.forEach((n, k) => n.classList.toggle('active', k === idx));
+  };
+  showPage(0);
+  host.onclick = e => {
+    if (!paper) return;
+    const idx = Number(paper.dataset.page || 0);
     const qbtn = e.target.closest('button[data-qid]');
     if (qbtn) {
-      nav.querySelectorAll('button[data-qid]').forEach(x => x.classList.remove('active'));
+      const nav = navsAll[idx];
+      if (nav) nav.querySelectorAll('button[data-qid]').forEach(x => x.classList.remove('active'));
       qbtn.classList.add('active');
       const qid = qbtn.dataset.qid;
-      let target = host.querySelector('#' + CSS.escape(qid));
-      if (!target) target = host.querySelector('[data-qid="' + CSS.escape(qid) + '"]');
+      const page = pagesAll[idx];
+      let target = page && page.querySelector('#' + CSS.escape(qid));
+      if (!target && page) target = page.querySelector('[data-qid="' + CSS.escape(qid) + '"]');
       if (target) {
         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
         target.style.transition = 'background .4s'; target.style.background = '#fff6d8';
@@ -735,8 +776,8 @@ function renderPreview() {
       }
       return;
     }
-    if (e.target.closest('.nav-prev')) { const a = nav.querySelector('button[data-qid].active'); const p = a?.previousElementSibling; if (p && p.dataset.qid) p.click(); }
-    if (e.target.closest('.nav-next')) { const a = nav.querySelector('button[data-qid].active'); const n = a?.nextElementSibling; if (n && n.dataset.qid) n.click(); }
+    if (e.target.closest('.nav-prev')) showPage(idx - 1);
+    if (e.target.closest('.nav-next')) showPage(idx + 1);
   };
   host.onchange = handleAnswer;
   host.oninput = handleAnswer;
@@ -766,11 +807,27 @@ function renderImageStrip() {
     '<figure><img data-marker="' + (i + 1) + '" src="' + esc(img.dataUrl) + '" alt="IMAGE:' + (i + 1) + '"><figcaption>IMAGE:' + (i + 1) + '</figcaption></figure>'
   ).join('') || '<span class="small muted">未识别到图片</span>';
 }
+const PAPER_JS = `(function(){
+var paper=document.querySelector('.ielts-paper');if(!paper)return;
+var pages=[].slice.call(paper.querySelectorAll('.exam-page')),navs=[].slice.call(paper.querySelectorAll('.exam-qnav')),idx=0;
+function show(i){idx=Math.max(0,Math.min(i,pages.length-1));paper.dataset.page=idx;pages.forEach(function(p,k){p.classList.toggle('active',k===idx);});navs.forEach(function(n,k){n.classList.toggle('active',k===idx);});}
+show(0);
+paper.addEventListener('click',function(e){
+  var q=e.target.closest('button[data-qid]');
+  if(q){var nav=navs[idx];if(nav)[].forEach.call(nav.querySelectorAll('button[data-qid]'),function(b){b.classList.remove('active');});q.classList.add('active');
+    var page=pages[idx],t=page&&page.querySelector('#'+q.dataset.qid);if(!t&&page)t=page.querySelector('[data-qid="'+q.dataset.qid+'"]');
+    if(t){t.scrollIntoView({block:'center',behavior:'smooth'});t.style.background='#fff6d8';setTimeout(function(){t.style.background='';},900);}return;}
+  if(e.target.closest('.nav-prev'))show(idx-1);
+  if(e.target.closest('.nav-next'))show(idx+1);
+});
+paper.addEventListener('dragstart',function(e){var it=e.target.closest('.bank-item');if(!it)return;e.dataTransfer.setData('text/plain',it.dataset.bankValue||it.textContent.trim());e.dataTransfer.effectAllowed='copy';});
+paper.addEventListener('dragover',function(e){if(e.target.closest('.bank-input')){e.preventDefault();e.dataTransfer.dropEffect='copy';}});
+paper.addEventListener('drop',function(e){var inp=e.target.closest('.bank-input');if(!inp)return;e.preventDefault();var v=e.dataTransfer.getData('text/plain');if(v)inp.value=v;});
+})();`;
 function fullHtmlForDownload() {
   const rendered = injectControls(renderPassage(document.getElementById('htmlSource').value, state.images));
   const css = document.getElementById('paperStyle').textContent;
-  const dragScript = '<script>document.addEventListener("dragstart",function(e){var it=e.target.closest(".bank-item");if(!it)return;e.dataTransfer.setData("text/plain",it.dataset.bankValue||it.textContent.trim());e.dataTransfer.effectAllowed="copy";});document.addEventListener("dragover",function(e){if(e.target.closest(".bank-input")){e.preventDefault();e.dataTransfer.dropEffect="copy";}});document.addEventListener("drop",function(e){var inp=e.target.closest(".bank-input");if(!inp)return;e.preventDefault();var v=e.dataTransfer.getData("text/plain");if(v)inp.value=v;});<\/script>';
-  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;background:#fff;font-family:Arial,sans-serif}\n.exam-body{min-height:calc(100vh - 90px)}\n.exam-left,.exam-right{height:calc(100vh - 90px);overflow:auto}\n@media(max-width:980px){.exam-left,.exam-right{height:auto;overflow:visible}}\n' + css + '\n</style>\n</head>\n<body>\n' + buildPaperHtml(rendered) + '\n' + dragScript + '\n</body>\n</html>';
+  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nhtml,body{margin:0;background:#fff;font-family:Arial,sans-serif;height:100%}\n.ielts-paper{height:100vh}\n.exam-body{min-height:calc(100vh - 90px)}\n.exam-left,.exam-right{height:calc(100vh - 90px);overflow:auto}\n@media(max-width:980px){.exam-left,.exam-right{height:auto;overflow:visible}}\n' + css + '\n</style>\n</head>\n<body>\n' + buildPaperHtml(rendered) + '\n<script>' + PAPER_JS.replace(/<\/script>/g, '<\\/script>') + '<\/script>\n</body>\n</html>';
 }
 async function copyHtml() {
   const text = document.getElementById('htmlSource').value;
