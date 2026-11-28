@@ -280,6 +280,9 @@ function renderPassage(html, images = []) {
   doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
     if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
     if (el.classList.contains('q-example')) return;
+    if (/^\s*example\b/i.test((el.textContent || '').trim())) {
+      el.classList.add('q-example'); delete el.dataset.number; el.removeAttribute('data-number'); return;
+    }
     n++;
     // 保留 AI 按题型标注的题号（如判断题从 9 开始、填空题用空格的 data-number）；缺失时才用序号兜底
     const keep = (el.dataset.number && /^\d+$/.test(String(el.dataset.number))) ? String(el.dataset.number) : '';
@@ -301,15 +304,33 @@ function answerText(qid, k = 0) {
   if (Array.isArray(v)) return String(v[k] ?? '');
   return typeof v === 'string' ? v : '';
 }
-/* 从题干文字推断题型，避免 AI 把 Yes/No/Not Given 误标成 tfng */
+/* 找离题目最近的答题要求，而不是整个题组的第一条（不同题型常混在一个 .questions 里） */
+function nearestInstruction(b) {
+  const own = b.querySelector?.('.q-instruction');
+  if (own) return own;
+  const group = b.closest?.('.questions');
+  if (!group) return null;
+  let el = b.previousElementSibling;
+  while (el) {
+    if (el.classList?.contains('q-instruction')) return el;
+    if (el.classList?.contains('questions-label')) break;
+    el = el.previousElementSibling;
+  }
+  return null;
+}
+function classifyChoiceText(text) {
+  const t = String(text || '').toUpperCase().replace(/\s+/g, ' ');
+  if (/\bYES\b/.test(t) && /\bNO\b/.test(t) && /\bNOT GIVEN\b/.test(t) && !/\bTRUE\b|\bFALSE\b/.test(t)) return 'ynng';
+  if (/\bTRUE\b/.test(t) && /\bFALSE\b/.test(t) && /\bNOT GIVEN\b/.test(t)) return 'tfng';
+  return '';
+}
+/* 从最近的答题要求推断题型，避免 AI 把 Yes/No/Not Given 误标成 tfng */
 function detectType(b, fallback) {
-  const instruction = b.querySelector('.q-instruction')?.textContent
-    || b.closest('.questions')?.querySelector('.q-instruction')?.textContent || '';
-  const text = ((b.textContent || '') + ' ' + instruction).toUpperCase().replace(/\s+/g, ' ');
-  const has = re => re.test(text);
-  if (has(/\bYES\b/) && has(/\bNO\b/) && has(/\bNOT GIVEN\b/) && !has(/\bTRUE\b|\bFALSE\b/)) return 'ynng';
-  if (has(/\bTRUE\b/) && has(/\bFALSE\b/) && has(/\bNOT GIVEN\b/)) return 'tfng';
-  return fallback || 'completion';
+  const own = b.querySelector('.q-instruction')?.textContent || '';
+  const near = nearestInstruction(b)?.textContent || '';
+  const c = classifyChoiceText(own) || classifyChoiceText(near)
+    || classifyChoiceText((b.textContent || '') + ' ' + near);
+  return c || fallback || 'completion';
 }
 
 /* 题型对应的标准答题要求（用于旧 HTML 缺少指令时兜底） */
@@ -339,55 +360,100 @@ function ensureInstructions(doc) {
   });
 }
 
-/* Heading / 词库：列表只显示一次，题目用可拖拽输入的答题框 */
+/* 识别 HTML 里已存在的 Example 段落，避免被当作正式题目编号/生成控件 */
+function markExamples(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    [...group.querySelectorAll('div, p, li')].forEach(el => {
+      if (el.classList?.contains('q-example') || el.closest('.q-example')) return;
+      if (el.classList?.contains('q-instruction')) return;
+      const ownText = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
+      if (!/^example\b/i.test(ownText)) return;
+      el.classList.add('q-example');
+      if (el.classList.contains('q')) {
+        delete el.dataset.number;
+        el.removeAttribute('data-number');
+      }
+    });
+  });
+}
+function isBankInstruction(text) {
+  return /list of (headings|words)|choose the correct heading|match the (statement|heading|paragraph|name|sentence)|matching|move it into the gap|drag/i.test(text || '');
+}
+/* Heading / 词库：按每条答题要求划分区段，选项只在本区段显示一次 */
 function prepareOptionBanks(doc) {
   doc.body.querySelectorAll('.questions').forEach(group => {
-    const groupText = (group.textContent || '').toLowerCase();
-    const bankGroup = /list of (headings|words)|match the|matching|move it into the gap|drag/i.test(groupText);
-    if (!bankGroup) return;
-    let bank = group.querySelector('.option-bank');
-    let collected = [];
-    if (!bank) {
-      group.querySelectorAll('.q').forEach(b => {
-        if (b.classList.contains('q-example')) return;
-        const ul = b.querySelector('.q-options');
-        if (!ul) return;
-        [...ul.querySelectorAll('li')].forEach(li => {
-          const t = (li.textContent || '').trim();
-          if (t && collected.indexOf(t) < 0) collected.push(t);
+    const children = [...group.children];
+    const segments = [];
+    let cur = null;
+    children.forEach(ch => {
+      if (ch.classList?.contains('q-instruction')) {
+        cur = { instr: ch, nodes: [] };
+        segments.push(cur);
+      } else if (cur) cur.nodes.push(ch);
+    });
+    if (!segments.length) segments.push({ instr: group.querySelector('.questions-label'), nodes: children });
+    segments.forEach(seg => {
+      const instrText = seg.instr?.textContent || '';
+      if (!isBankInstruction(instrText)) return;
+      const qs = seg.nodes.filter(n => n.classList?.contains('q') && !n.classList.contains('q-example'));
+      if (!qs.length) return;
+      let bank = seg.nodes.find(n => n.classList?.contains('option-bank'));
+      let items = [];
+      if (bank) {
+        items = [...bank.querySelectorAll('li')].map(li => (li.textContent || '').trim()).filter(Boolean);
+      } else {
+        qs.forEach(q => {
+          const ul = q.querySelector('.q-options');
+          if (!ul) return;
+          [...ul.querySelectorAll('li')].forEach(li => {
+            const t = (li.textContent || '').trim();
+            if (t && items.indexOf(t) < 0) items.push(t);
+          });
         });
-        ul.remove();
-        b.dataset.bank = '1';
+        // 原文常把 List of Headings 放在表格里：转成选项库，避免重复显示
+        seg.nodes.forEach(n => {
+          const tables = [];
+          if (n.matches?.('table')) tables.push(n);
+          if (n.querySelectorAll) tables.push(...[...n.querySelectorAll('table')]);
+          tables.forEach(tbl => {
+            if (!/heading/i.test(instrText + ' ' + (tbl.textContent || ''))) return;
+            [...tbl.querySelectorAll('tr')].forEach(tr => {
+              const cells = [...tr.querySelectorAll('th,td')].map(c => (c.textContent || '').trim());
+              if (cells.length >= 2 && /^([A-Z]|[ivxlcdmIVXLCDM]{1,6})$/.test(cells[0])) {
+                const t = cells[0] + '. ' + cells[1];
+                if (items.indexOf(t) < 0) items.push(t);
+              }
+            });
+            tbl.remove();
+          });
+        });
+      }
+      // 剔除误混进来的 TRUE/FALSE/YES/NO 选项
+      const badOption = /^(yes|no|not given|true|false)$/i;
+      items = items.filter(t => t && !badOption.test(parseOption(t).text.trim()));
+      if (!items.length) return;
+      qs.forEach(q => {
+        const ul = q.querySelector('.q-options');
+        if (ul) ul.remove();
+        q.dataset.bank = '1';
       });
-      if (!collected.length) return;
       bank = doc.createElement('div');
       bank.className = 'option-bank';
-      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + collected.map(t => {
+      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + items.map(t => {
         const o = parseOption(t);
         return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + esc(t) + '</li>';
       }).join('') + '</ul><p class="bank-hint">拖拽选项到答题框，或直接输入选项字母</p>';
-    } else {
-      bank.querySelectorAll('.bank-list li').forEach(li => {
-        const t = (li.textContent || '').trim(); const o = parseOption(t);
-        li.classList.add('bank-item'); li.setAttribute('draggable', 'true');
-        if (!li.dataset.bankValue) li.dataset.bankValue = o.letter || o.text;
-      });
-      bank.querySelectorAll('.q-options li').forEach(li => {
-        const t = (li.textContent || '').trim(); const o = parseOption(t);
-        li.classList.add('bank-item'); li.setAttribute('draggable', 'true');
-        if (!li.dataset.bankValue) li.dataset.bankValue = o.letter || o.text;
-      });
-    }
-    group.dataset.hasBank = '1';
-    const anchor = group.querySelector('.q-instruction') || group.querySelector('.questions-label');
-    if (anchor && anchor.nextSibling) group.insertBefore(bank, anchor.nextSibling);
-    else group.insertBefore(bank, group.firstChild);
+      if (seg.instr?.parentNode) seg.instr.parentNode.insertBefore(bank, seg.instr.nextSibling);
+      else group.insertBefore(bank, group.firstChild);
+      group.dataset.hasBank = '1';
+    });
   });
 }
 /* 给语义化 HTML 注入可作答控件：预览与下载共用 */
 function injectControls(renderedHtml) {
   const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
   ensureInstructions(doc);
+  markExamples(doc);
   prepareOptionBanks(doc);
   const blocks = [...doc.body.querySelectorAll('.q')];
   blocks.forEach((b, i) => {
