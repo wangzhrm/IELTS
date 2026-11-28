@@ -263,7 +263,14 @@ function renderPassage(html, images = []) {
   let n = 0;
   doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
     if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
-    n++; el.id = 'q' + n; el.dataset.qid = el.id; el.dataset.number = String(n); el.classList.add('q');
+    n++;
+    // 保留 AI 按题型标注的题号（如判断题从 9 开始、填空题用空格的 data-number）；缺失时才用序号兜底
+    const keep = (el.dataset.number && /^\d+$/.test(String(el.dataset.number))) ? String(el.dataset.number) : '';
+    el.dataset.number = keep || String(n);
+    if (!el.id || !/^q\d+$/.test(el.id) || doc.body.querySelector('#' + CSS.escape(el.id)) !== el) el.id = 'q' + n;
+    el.dataset.qid = el.id; el.classList.add('q');
+    const qn = el.querySelector('.q-num');
+    if (qn) qn.textContent = el.dataset.number + '.';
   });
   return doc.body.innerHTML;
 }
@@ -490,7 +497,7 @@ function buildPaperHtml(rendered) {
     return '<div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + head + body + '</div>';
   }).join('');
   const rightHtml = sections.map(s => {
-    const qs = s.querySelector('.questions')?.outerHTML || '';
+    const qs = [...s.querySelectorAll('.questions')].map(q => q.outerHTML).join('');
     return '<div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + qs + '</div>';
   }).join('');
   // 底部题号导航
