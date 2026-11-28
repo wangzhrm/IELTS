@@ -1,4 +1,4 @@
-/* IELTS Reading 公共导航 + 老师登录会话（同域名页面共享） */
+/* IELTS Reading/Writing 公共导航 + 老师登录会话（同域名页面共享） */
 (function () {
   'use strict';
 
