@@ -30,21 +30,21 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .notice.error{background:#fdf0ee;border-color:#f3cfc9;color:var(--red)}
 .progress{height:8px;background:#e8eef5;border-radius:4px;overflow:hidden;margin-top:10px}.progress>div{height:100%;background:var(--blue);width:0;transition:width .25s}
 .filelist{margin-top:10px;font-size:13px;color:var(--muted)}
-.result-grid{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.15fr);gap:16px;align-items:start}
+.result-stack{display:grid;gap:16px}
 .panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .panel-title .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#htmlSource{min-height:620px;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre;tab-size:2}
+#htmlSource{min-height:520px;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre;tab-size:2}
 .holder .hint{margin-top:8px}
 .image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:150px;overflow:auto}
 .image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
 .image-strip img{height:58px;max-width:130px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
-#preview{position:relative;height:820px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+#preview{position:relative;height:840px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 #preview .ielts-paper{display:flex;flex-direction:column;height:100%}
 #preview .exam-body{flex:1;min-height:0}
 #preview .exam-left,#preview .exam-right{max-height:100%}
 .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#17324d;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:90vw}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--red)}
-@media(max-width:960px){.result-grid{grid-template-columns:1fr}#htmlSource{min-height:360px}#preview{max-height:520px}}
+@media(max-width:960px){#htmlSource{min-height:360px}#preview{height:560px}}
 </style>
 <!-- 机考试卷样式：预览与「下载 HTML」共用，自包含，正文统一 Arial -->
 <style id="paperStyle">
@@ -85,6 +85,16 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .q-input,.ielts-paper input.q-blank{display:inline-block;min-width:96px;border:1px solid #8a97a4;border-radius:2px;padding:2px 6px;font:13px Arial,sans-serif;background:#fff;color:#000;max-width:100%}
 .ielts-paper .q-input::placeholder{color:#9aa5b1;opacity:1}
 .ielts-paper .q-input:focus{outline:1px solid var(--blue);border-color:var(--blue)}
+/* 选项库：heading / word bank 只显示一次，可拖拽到答题框 */
+.ielts-paper .option-bank{border:1px solid var(--line);background:#f7f9fb;padding:8px 10px;margin:0 0 14px;max-width:330px}
+.ielts-paper .option-bank .bank-title{font-size:13px;font-weight:700;margin:0 0 6px}
+.ielts-paper .bank-list{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.ielts-paper .bank-list li{display:block;border:1px solid #cfd8e1;background:#fff;padding:4px 8px;font-size:13px;line-height:1.4;cursor:grab}
+.ielts-paper .bank-list li:active{cursor:grabbing}
+.ielts-paper .bank-input{min-width:72px;max-width:130px}
+.ielts-paper .q-example{background:#f7f9fb;border-left:3px solid #b9c8d8;padding:6px 9px;margin:0 0 12px;font-size:13px}
+.ielts-paper .q-example .q-given{font-weight:700;color:var(--blue)}
+.ielts-paper .bank-hint{font-size:11.5px;color:#666;margin:5px 0 0}
 /* 选项：TRUE/FALSE/NOT GIVEN 垂直 radio，无边框卡片 */
 .ielts-paper .q-options{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}
 .ielts-paper .q-options li{font-size:13px;line-height:1.5;color:#000;padding:0}
@@ -127,7 +137,6 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 <div class="wrap">
   <section class="card">
     <h1>把雅思阅读 PDF 转成 HTML</h1>
-    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并生成可直接作答的控件。生成后可用修改意见让千问直接调整 HTML（无需重新识别），并保存到下方目录的 Category › Volume › Test 中。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
     <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
     <div class="filelist" id="fileList">未选择文件。</div>
     <div class="row" style="margin-top:14px">
@@ -166,38 +175,45 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
     <div class="small muted" id="catalogHint" style="margin-top:10px">正在加载目录…</div>
   </section>
 
-  <section class="card result-grid" id="result" style="display:none">
-    <div class="holder">
-      <div class="panel-title">
-        <h2>HTML 源码</h2>
-        <div class="actions">
-          <button class="btn" id="copyBtn">复制</button>
-          <button class="btn green" id="downloadBtn">下载 HTML</button>
-        </div>
-      </div>
-      <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，右侧实时预览"></textarea>
-      <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。作答控件按题型自动生成，不会写进源码。</div>
-      <div class="panel" style="margin-top:12px;background:#fbfdff">
-        <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
-        <textarea id="editInstruction" class="textarea" style="min-height:76px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
-        <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
-        <div class="hint small muted" style="margin-top:6px">修改意见只针对结构与要求（题型、答题要求、题号等）；文章正文与题目原文会原样保留。每次修改前会自动保存快照，可一键回滚。</div>
-      </div>
-      <div class="panel" style="margin-top:12px">
-        <div class="panel-title"><h2>保存到题库</h2></div>
-        <div class="row" style="margin-bottom:8px"><span class="small muted">目标：</span><span class="small" id="saveTarget">未选择</span></div>
-        <div class="row"><button class="btn green" id="saveHtmlBtn">保存 HTML 到当前 Test</button><button class="btn" id="loadHtmlBtn">读取当前 Test 的 HTML</button><button class="btn danger" id="clearHtmlBtn">清空该 Test 的 HTML</button></div>
-      </div>
-      <div class="image-strip" id="imageStrip"></div>
-    </div>
-    <div class="holder">
+  <div id="result" class="result-stack" style="display:none">
+    <section class="card">
       <div class="panel-title">
         <h2>预览 · 可直接作答</h2>
         <div class="actions"><span class="small muted" id="previewMeta"></span><button class="btn" id="resetAnswersBtn">重置作答</button></div>
       </div>
       <div id="preview"></div>
-    </div>
-  </section>
+    </section>
+    <section class="card">
+      <div class="grid cols-2">
+        <div class="holder">
+          <div class="panel-title">
+            <h2>HTML 源码</h2>
+            <div class="actions">
+              <button class="btn" id="copyBtn">复制</button>
+              <button class="btn green" id="downloadBtn">下载 HTML</button>
+            </div>
+          </div>
+          <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，下方实时预览"></textarea>
+          <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击缩略图可插入到光标处；下载时会自动替换为真实图片。作答控件按题型自动生成，不会写进源码。</div>
+          <div class="image-strip" id="imageStrip"></div>
+        </div>
+        <div class="holder">
+          <div class="panel" style="background:#fbfdff">
+            <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
+            <textarea id="editInstruction" class="textarea" style="min-height:110px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
+            <div class="hint small muted" style="margin-top:6px">修改意见只针对结构与要求（题型、答题要求、题号等）；文章正文与题目原文会原样保留。每次修改前会自动保存快照，可一键回滚。</div>
+          </div>
+          <div class="panel" style="margin-top:12px">
+            <div class="panel-title"><h2>保存到题库</h2></div>
+            <div class="row" style="margin-bottom:8px"><span class="small muted">目标：</span><span class="small" id="saveTarget">未选择</span></div>
+            <div class="row"><button class="btn green" id="saveHtmlBtn">保存 HTML 到当前 Test</button><button class="btn" id="loadHtmlBtn">读取当前 Test 的 HTML</button><button class="btn danger" id="clearHtmlBtn">清空该 Test 的 HTML</button></div>
+          </div>
+          <div class="hint small muted" style="margin-top:10px">Heading / 词库配对题：选项只在题组顶部显示一次，可将字母拖入答题框，或直接输入字母；Example 段落由 AI 保留为已给示例，不参与编号。</div>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -263,6 +279,7 @@ function renderPassage(html, images = []) {
   let n = 0;
   doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
     if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
+    if (el.classList.contains('q-example')) return;
     n++;
     // 保留 AI 按题型标注的题号（如判断题从 9 开始、填空题用空格的 data-number）；缺失时才用序号兜底
     const keep = (el.dataset.number && /^\d+$/.test(String(el.dataset.number))) ? String(el.dataset.number) : '';
@@ -274,7 +291,26 @@ function renderPassage(html, images = []) {
   });
   return doc.body.innerHTML;
 }
-function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
+function parseOption(o) {
+  // 支持 A. / A) / i. / iv. / x. 等题头（heading list 常用罗马数字）
+  const m = String(o).match(/^([A-Z]|[ivxlcdmIVXLCDM]{1,6})[\.\)、\s:：\-–]+(.+)$/);
+  return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) };
+}
+function answerText(qid, k = 0) {
+  const v = state.answers[qid];
+  if (Array.isArray(v)) return String(v[k] ?? '');
+  return typeof v === 'string' ? v : '';
+}
+/* 从题干文字推断题型，避免 AI 把 Yes/No/Not Given 误标成 tfng */
+function detectType(b, fallback) {
+  const instruction = b.querySelector('.q-instruction')?.textContent
+    || b.closest('.questions')?.querySelector('.q-instruction')?.textContent || '';
+  const text = ((b.textContent || '') + ' ' + instruction).toUpperCase().replace(/\s+/g, ' ');
+  const has = re => re.test(text);
+  if (has(/\bYES\b/) && has(/\bNO\b/) && has(/\bNOT GIVEN\b/) && !has(/\bTRUE\b|\bFALSE\b/)) return 'ynng';
+  if (has(/\bTRUE\b/) && has(/\bFALSE\b/) && has(/\bNOT GIVEN\b/)) return 'tfng';
+  return fallback || 'completion';
+}
 
 /* 题型对应的标准答题要求（用于旧 HTML 缺少指令时兜底） */
 const TYPE_INSTRUCTION = {
@@ -303,16 +339,65 @@ function ensureInstructions(doc) {
   });
 }
 
+/* Heading / 词库：列表只显示一次，题目用可拖拽输入的答题框 */
+function prepareOptionBanks(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    const groupText = (group.textContent || '').toLowerCase();
+    const bankGroup = /list of (headings|words)|match the|matching|move it into the gap|drag/i.test(groupText);
+    if (!bankGroup) return;
+    let bank = group.querySelector('.option-bank');
+    let collected = [];
+    if (!bank) {
+      group.querySelectorAll('.q').forEach(b => {
+        if (b.classList.contains('q-example')) return;
+        const ul = b.querySelector('.q-options');
+        if (!ul) return;
+        [...ul.querySelectorAll('li')].forEach(li => {
+          const t = (li.textContent || '').trim();
+          if (t && collected.indexOf(t) < 0) collected.push(t);
+        });
+        ul.remove();
+        b.dataset.bank = '1';
+      });
+      if (!collected.length) return;
+      bank = doc.createElement('div');
+      bank.className = 'option-bank';
+      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + collected.map(t => {
+        const o = parseOption(t);
+        return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + esc(t) + '</li>';
+      }).join('') + '</ul><p class="bank-hint">拖拽选项到答题框，或直接输入选项字母</p>';
+    } else {
+      bank.querySelectorAll('.bank-list li').forEach(li => {
+        const t = (li.textContent || '').trim(); const o = parseOption(t);
+        li.classList.add('bank-item'); li.setAttribute('draggable', 'true');
+        if (!li.dataset.bankValue) li.dataset.bankValue = o.letter || o.text;
+      });
+      bank.querySelectorAll('.q-options li').forEach(li => {
+        const t = (li.textContent || '').trim(); const o = parseOption(t);
+        li.classList.add('bank-item'); li.setAttribute('draggable', 'true');
+        if (!li.dataset.bankValue) li.dataset.bankValue = o.letter || o.text;
+      });
+    }
+    group.dataset.hasBank = '1';
+    const anchor = group.querySelector('.q-instruction') || group.querySelector('.questions-label');
+    if (anchor && anchor.nextSibling) group.insertBefore(bank, anchor.nextSibling);
+    else group.insertBefore(bank, group.firstChild);
+  });
+}
 /* 给语义化 HTML 注入可作答控件：预览与下载共用 */
 function injectControls(renderedHtml) {
   const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
   ensureInstructions(doc);
+  prepareOptionBanks(doc);
   const blocks = [...doc.body.querySelectorAll('.q')];
   blocks.forEach((b, i) => {
+    if (b.classList.contains('q-example')) return;
     const id = b.id || ('q' + (i + 1));
     b.id = id; b.dataset.qid = id;
-    const type = (b.dataset.type || '').toLowerCase();
+    let type = (b.dataset.type || '').toLowerCase();
+    type = detectType(b, type);
     const ans = state.answers[id];
+    const hasBank = b.closest('.questions')?.dataset.hasBank === '1' || b.dataset.bank === '1';
     const liEls = [...b.querySelectorAll('.q-options li')];
     const opts = liEls.map(li => (li.textContent || '').trim()).filter(Boolean).map(parseOption);
     const choiceHtml = (list, inputType) => {
@@ -324,31 +409,47 @@ function injectControls(renderedHtml) {
       }).join('') + '</div>';
     };
     const clearOptions = () => { const ul = b.querySelector('.q-options'); if (ul) ul.remove(); };
+    const makeBankInput = (sp, k, num) => {
+      const inp = doc.createElement('input');
+      inp.type = 'text';
+      inp.className = 'q-input bank-input';
+      inp.dataset.qid = id; inp.dataset.blank = String(k); inp.dataset.number = num; inp.dataset.bank = '1';
+      inp.setAttribute('value', answerText(id, k)); inp.placeholder = String(num);
+      if (sp) sp.replaceWith(inp); else b.insertAdjacentHTML('beforeend', inp.outerHTML);
+      return inp;
+    };
     if (type === 'tfng' || type === 'ynng') {
       clearOptions();
       const list = type === 'tfng' ? ['TRUE','FALSE','NOT GIVEN'] : ['YES','NO','NOT GIVEN'];
       b.insertAdjacentHTML('beforeend', choiceHtml(list.map(t => ({ letter: '', text: t })), 'radio'));
-    } else if ((type === 'mcq' || type === 'multiple') && opts.length) {
+    } else if ((type === 'mcq' || type === 'multiple') && opts.length && !hasBank) {
       clearOptions();
       b.insertAdjacentHTML('beforeend', choiceHtml(opts, type === 'multiple' ? 'checkbox' : 'radio'));
+    } else if (type === 'matching' && hasBank) {
+      clearOptions();
+      const sp = b.querySelector('.q-blank');
+      const num = sp?.dataset.number || sp?.textContent.trim() || b.dataset.number || String(i + 1);
+      if (sp) makeBankInput(sp, 0, num);
+      else b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input bank-input" type="text" value="' + esc(answerText(id)) + '" placeholder="' + esc(num) + '" data-qid="' + esc(id) + '" data-blank="0" data-number="' + esc(num) + '" data-bank="1"></div>');
     } else if (type === 'matching' && opts.length) {
       const sel = opts.map(o => { const v = o.letter || o.text; return '<option value="' + esc(v) + '"' + (ans === v ? ' selected' : '') + '>' + esc(o.letter ? o.letter + '. ' + o.text : o.text) + '</option>'; }).join('');
       b.insertAdjacentHTML('beforeend', '<div class="q-controls"><select class="q-select" data-qid="' + esc(id) + '"><option value="">Select…</option>' + sel + '</select></div>');
     } else {
       const blanks = [...b.querySelectorAll('.q-blank')];
       if (blanks.length) {
-        const arr = Array.isArray(ans) ? ans : [];
         blanks.forEach((sp, k) => {
-          const inp = doc.createElement('input');
           const num = sp.dataset.number || sp.textContent.trim() || b.dataset.number || String(i + 1);
-          inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = id; inp.dataset.blank = String(k); inp.dataset.number = num;
-          const val = arr[k] || (typeof ans === 'string' && blanks.length === 1 ? ans : '');
-          inp.setAttribute('value', val); inp.placeholder = String(num);
-          sp.replaceWith(inp);
+          if (hasBank) makeBankInput(sp, k, num);
+          else {
+            const inp = doc.createElement('input');
+            inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = id; inp.dataset.blank = String(k); inp.dataset.number = num;
+            inp.setAttribute('value', answerText(id, k)); inp.placeholder = String(num);
+            sp.replaceWith(inp);
+          }
         });
       } else {
         const num = b.dataset.number || String(i + 1);
-        b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input" type="text" value="' + esc(typeof ans === 'string' ? ans : '') + '" placeholder="' + esc(num) + '" data-qid="' + esc(id) + '"></div>');
+        b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input" type="text" value="' + esc(answerText(id)) + '" placeholder="' + esc(num) + '" data-qid="' + esc(id) + '" data-blank="0"></div>');
       }
     }
     // 确保有独立题干的题保留「N.」前缀：若 AI 未输出 q-num，则用 data-number 补一个
@@ -362,9 +463,12 @@ function injectControls(renderedHtml) {
     const num = sp.dataset.number || sp.textContent.trim() || String(k + 1);
     const qid = 'blank' + num;
     const inp = doc.createElement('input');
-    inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = qid; inp.dataset.blank = '0'; inp.dataset.number = num;
-    inp.setAttribute('value', typeof state.answers[qid] === 'string' ? state.answers[qid] : '');
-    inp.placeholder = String(num);
+    inp.type = 'text';
+    const hasBank = sp.closest('.questions')?.dataset.hasBank === '1';
+    inp.className = hasBank ? 'q-input bank-input' : 'q-input';
+    inp.dataset.qid = qid; inp.dataset.blank = '0'; inp.dataset.number = num;
+    if (hasBank) inp.dataset.bank = '1';
+    inp.setAttribute('value', answerText(qid)); inp.placeholder = String(num);
     sp.replaceWith(inp);
   });
   return doc.body.innerHTML;
@@ -513,6 +617,7 @@ function buildPaperHtml(rendered) {
   // 底部题号导航：包含 .q 题与笔记填空空格（框内题号），按题号排序
   const navItems = [];
   doc.body.querySelectorAll('.q').forEach(q => {
+    if (q.classList.contains('q-example')) return;
     navItems.push({ n: Number(q.dataset.number) || 0, qid: q.id || 'q' });
   });
   doc.body.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
@@ -536,7 +641,7 @@ function renderPreview() {
   const host = document.getElementById('preview');
   host.innerHTML = buildPaperHtml(rendered);
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
-  document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + doc.body.querySelectorAll('.q').length + ' 道题';
+  document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + [...doc.body.querySelectorAll('.q')].filter(q => !q.classList.contains('q-example')).length + ' 道题';
   const nav = host.querySelector('.exam-qnav');
   if (nav) nav.onclick = e => {
     const qbtn = e.target.closest('button[data-qid]');
@@ -558,6 +663,26 @@ function renderPreview() {
   };
   host.onchange = handleAnswer;
   host.oninput = handleAnswer;
+  // 选项库拖拽：把字母拖进任意答题框，也可直接输入
+  host.ondragstart = e => {
+    const item = e.target.closest('.bank-item');
+    if (!item) return;
+    e.dataTransfer.setData('text/plain', item.dataset.bankValue || (item.textContent || '').trim());
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+  host.ondragover = e => {
+    if (!e.target.closest('.bank-input')) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  };
+  host.ondrop = e => {
+    const inp = e.target.closest('.bank-input');
+    if (!inp) return;
+    e.preventDefault();
+    const v = e.dataTransfer.getData('text/plain');
+    if (!v) return;
+    inp.value = v; inp.focus();
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+  };
 }
 function renderImageStrip() {
   document.getElementById('imageStrip').innerHTML = state.images.map((img, i) =>
@@ -567,7 +692,8 @@ function renderImageStrip() {
 function fullHtmlForDownload() {
   const rendered = injectControls(renderPassage(document.getElementById('htmlSource').value, state.images));
   const css = document.getElementById('paperStyle').textContent;
-  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;background:#fff;font-family:Arial,sans-serif}\n.exam-body{min-height:calc(100vh - 90px)}\n.exam-left,.exam-right{height:calc(100vh - 90px);overflow:auto}\n@media(max-width:980px){.exam-left,.exam-right{height:auto;overflow:visible}}\n' + css + '\n</style>\n</head>\n<body>\n' + buildPaperHtml(rendered) + '\n</body>\n</html>';
+  const dragScript = '<script>document.addEventListener("dragstart",function(e){var it=e.target.closest(".bank-item");if(!it)return;e.dataTransfer.setData("text/plain",it.dataset.bankValue||it.textContent.trim());e.dataTransfer.effectAllowed="copy";});document.addEventListener("dragover",function(e){if(e.target.closest(".bank-input")){e.preventDefault();e.dataTransfer.dropEffect="copy";}});document.addEventListener("drop",function(e){var inp=e.target.closest(".bank-input");if(!inp)return;e.preventDefault();var v=e.dataTransfer.getData("text/plain");if(v)inp.value=v;});<\/script>';
+  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;background:#fff;font-family:Arial,sans-serif}\n.exam-body{min-height:calc(100vh - 90px)}\n.exam-left,.exam-right{height:calc(100vh - 90px);overflow:auto}\n@media(max-width:980px){.exam-left,.exam-right{height:auto;overflow:visible}}\n' + css + '\n</style>\n</head>\n<body>\n' + buildPaperHtml(rendered) + '\n' + dragScript + '\n</body>\n</html>';
 }
 async function copyHtml() {
   const text = document.getElementById('htmlSource').value;
@@ -604,7 +730,7 @@ async function convert() {
     pushHistory(document.getElementById('htmlSource').value, '识别前');
     document.getElementById('htmlSource').value = html;
     renderImageStrip(); renderPreview();
-    document.getElementById('result').style.display = 'grid';
+    document.getElementById('result').style.display = 'block';
     setStatus('完成：已生成 HTML（' + html.length + ' 字符），可直接作答、编辑、复制或下载。', 100);
     toast('AI 已生成 HTML');
   } catch (e) {
@@ -692,7 +818,7 @@ async function loadHtml() {
     pushHistory(document.getElementById('htmlSource').value, '加载前');
     document.getElementById('htmlSource').value = r.html;
     state.images = []; renderImageStrip(); renderPreview();
-    document.getElementById('result').style.display = 'grid';
+    document.getElementById('result').style.display = 'block';
     toast(`已加载 ${t.title} 的 HTML`);
   } catch (e) { toast('读取失败：' + e.message, true); }
 }
