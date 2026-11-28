@@ -57,7 +57,9 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid #b9c7d4;padding:7px 10px;vertical-align:top}
 .ielts-paper .paper-table th{background:#eef4f9;color:#274c6b;font-weight:700}
 .ielts-paper .questions{margin-top:22px;padding-top:14px;border-top:1px solid var(--paper-line)}
-.ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 10px}
+.ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 6px}
+.ielts-paper .q-instruction{font-size:13px;line-height:1.6;color:#3d5064;background:#f2f7fb;border-left:3px solid var(--paper-blue);padding:8px 11px;margin:0 0 12px;border-radius:0 5px 5px 0}
+.ielts-paper .q .q-instruction{background:#fafcfe;font-size:12px;margin:0 0 8px}
 .ielts-paper .q{position:relative;margin:10px 0;padding:11px 13px 11px 50px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
 .ielts-paper .q::before{content:attr(data-number);position:absolute;left:11px;top:11px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
 .ielts-paper .q:hover{border-color:#b9d3e8;background:#fafcfe}
@@ -195,9 +197,37 @@ function renderPassage(html, images = []) {
 }
 function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
 
+/* 题型对应的标准答题要求（用于旧 HTML 缺少指令时兜底） */
+const TYPE_INSTRUCTION = {
+  tfng: 'Choose TRUE, FALSE or NOT GIVEN.',
+  ynng: 'Choose YES, NO or NOT GIVEN.',
+  mcq: 'Choose the correct letter, A, B, C or D.',
+  multiple: 'Choose TWO letters, A–E.',
+  matching: 'Match the statements with the paragraphs or options.',
+  completion: 'Complete the notes below. Write ONE WORD ONLY from the passage.',
+  'short-answer': 'Answer the questions below. Write NO MORE THAN THREE WORDS from the passage.',
+  diagram: 'Complete the diagram below. Write ONE WORD ONLY from the passage.'
+};
+/* 若整段 HTML 没有任何题目要求，按每个 .questions 组内首题题型补一条 */
+function ensureInstructions(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    if (group.querySelector('.q-instruction')) return;
+    const first = group.querySelector('.q');
+    const type = ((first?.dataset?.type) || '').toLowerCase();
+    const text = TYPE_INSTRUCTION[type] || 'Answer the questions below according to the passage.';
+    const p = doc.createElement('p');
+    p.className = 'q-instruction';
+    p.textContent = text;
+    const label = group.querySelector('.questions-label');
+    if (label && label.nextSibling) group.insertBefore(p, label.nextSibling);
+    else group.insertBefore(p, group.firstChild);
+  });
+}
+
 /* 给语义化 HTML 注入可作答控件：预览与下载共用 */
 function injectControls(renderedHtml) {
   const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
+  ensureInstructions(doc);
   const blocks = [...doc.body.querySelectorAll('.q')];
   blocks.forEach((b, i) => {
     const id = b.id || ('q' + (i + 1));
