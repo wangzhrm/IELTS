@@ -118,10 +118,14 @@
   .ai-loading { color: var(--muted); font-size: 13.5px; padding: 6px 0; }
   @media (max-width: 700px) { .edit-row { grid-template-columns: 1fr; } }
 
-  /* Print only the selected submission (no header, no submissions list, no AI panel/reports) */
+  /* Print only the selected submission: start at the paper title.
+     @page margin 0 removes the browser's automatic date/title header/footer;
+     body padding restores readable margins inside the printed content. */
+  @page { size: auto; margin: 0; }
   @media print {
-    body { background: #fff; }
-    header, .list, .no-print, #gate, #aiPanel, .ai-report { display: none !important; }
+    body { background: #fff; padding: 12mm; }
+    header, .list, .no-print, #gate, #aiPanel, .ai-report,
+    #ieltsNav, .ielts-nav, .auth-state { display: none !important; }
     .layout { display: block; padding: 0; }
     .card { border: 0; padding: 0; margin-bottom: 18px; }
     .detail { width: 100%; }
