@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>学生端</title>
+<style>
+:root{--bg:#f5f7fa;--panel:#fff;--ink:#16212e;--muted:#6b7a8d;--line:#dfe6ee;--blue:#1769aa;--green:#1b8a5a;--red:#c0392b;--navy:#12283f;--darkgreen:#006400}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--navy);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12);flex-wrap:wrap}
+.topbar .brand{font-size:17px;font-weight:700}.topbar .sub{font-size:12px;color:#bcd3e8}
+.topbar nav{margin-left:auto;display:flex;gap:14px;font-size:12px}.topbar nav a{color:#d9e9f7}
+.wrap{max-width:1600px;margin:0 auto;padding:20px 20px 60px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(20,40,70,.05)}
+.card h1{font-size:21px}.card h2{font-size:16px}
+.panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.panel-title .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 13px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
+.btn:hover{border-color:#b9c8d8;background:#f8fafc}.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn.danger{color:var(--red);border-color:#f0c9c4}.btn.sm{padding:5px 9px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.input,.textarea,.select{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;background:#fff;color:var(--ink)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.grid{display:grid;gap:12px}.cols-3{grid-template-columns:repeat(3,1fr)}.cols-2{grid-template-columns:repeat(2,1fr)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.small{font-size:12px}.muted{color:var(--muted)}
+table.data{width:100%;border-collapse:collapse;font-size:12.5px}
+table.data th,table.data td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:middle}
+table.data th{background:#f3f7fa;font-weight:700}
+table.data tr.current{background:#eef6ff}
+.checkbox{width:auto;margin:0}
+#preview,#previewStudent,#previewGrading{height:820px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+#preview .ielts-paper,#previewStudent .ielts-paper,#previewGrading .ielts-paper{display:flex;flex-direction:column;height:100%}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#17324d;color:#fff;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:.25s;z-index:200;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--red)}
+.notice{padding:10px 12px;border-radius:7px;background:#eef5fb;border:1px solid #d5e7f7;margin:10px 0;font-size:13px}
+.notice.error{background:#fdf0ee;border-color:#f3cfc9;color:var(--red)}
+.notice.ok{background:#eef8f1;border-color:#cde9d8;color:#126b43}
+.split{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}
+.exam-list{display:flex;flex-direction:column;gap:8px;max-height:760px;overflow:auto}
+.exam-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff}
+.exam-item:hover{border-color:var(--blue);background:#f8fbff}.exam-item.active{border-color:var(--blue);background:#eef6ff}
+.exam-item .title{font-weight:700;font-size:13px}.exam-item .meta{font-size:11px;color:var(--muted);margin-top:3px}
+.score-box{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f8fafc;margin-bottom:12px}
+.score-box .big{font-size:22px;font-weight:700;color:var(--blue)}
+.score-box .band{font-size:22px;font-weight:700;color:var(--darkgreen)}
+.ans-note{margin-top:4px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.student-answer{color:#1769aa!important;font-weight:700}
+.correct-answer{color:#006400!important;font-weight:700}
+.q-correct{border-left:3px solid var(--green);padding-left:8px}
+.q-wrong{border-left:3px solid var(--red);padding-left:8px}
+.student-filled{color:#1769aa!important}
+.timer{font-size:20px;font-weight:700;color:var(--blue)}
+.timer.danger{color:var(--red)}
+@media(max-width:1100px){.split{grid-template-columns:1fr}.cols-3,.cols-2{grid-template-columns:1fr}#preview,#previewStudent,#previewGrading{height:620px}}
+</style>
+<style id="paperStyle">
+/* 雅思官方机考风格：左文章 / 右题目 分栏，题号按题型标注 */
+.ielts-paper{--ink:#000;--blue:#1a5a9e;--line:#c9d3dd;color:var(--ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff}
+/* 顶部工具栏 */
+.exam-topbar{display:flex;align-items:center;gap:16px;padding:9px 16px;border-bottom:1px solid var(--line);background:#fff;font:13px Arial,sans-serif;color:#333}
+.exam-topbar .exam-id{color:var(--blue);font-weight:700}
+.exam-topbar .exam-time{font-size:15px;font-weight:700}
+.exam-topbar .exam-saved{margin-left:auto;color:#555}
+.exam-topbar .exam-tool{color:#666;font-size:12px}
+/* 左右分栏：每篇文章独立成页，底部箭头切换 */
+.exam-page{display:none;flex:1;min-height:0;flex-direction:column}
+.exam-page.active{display:flex}
+.exam-page .exam-body{flex:1;min-height:0}
+.exam-body{display:grid;grid-template-columns:45% 55%;align-items:stretch}
+.exam-left{border-right:2px solid #8f9aa6;padding:16px 20px 28px;overflow:auto}
+.exam-right{padding:16px 20px 28px;overflow:auto}
+.exam-divider{width:0}
+/* 文章栏 */
+.ielts-paper .passage{padding:0 0 8px}
+.ielts-paper .passage+.passage{border-top:1px solid #e3e8ed;margin-top:20px;padding-top:20px}
+.ielts-paper .passage-head{margin-bottom:14px;text-align:center}
+.ielts-paper .passage-title{font-size:15px;line-height:1.35;color:#000;margin:0;font-weight:700;font-family:Arial,sans-serif}
+.ielts-paper .passage-kicker{margin:6px 0 0;font-size:13px;color:#555;font-style:italic}
+.ielts-paper .passage-body{font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13.5px;line-height:1.72;color:#000}
+.ielts-paper .passage-body p{margin:0 0 15px;text-align:justify}
+.ielts-paper .passage-body h3{font-size:14px;font-weight:700}
+.ielts-paper .figure{margin:14px 0;text-align:center}
+.ielts-paper .figure img,.ielts-paper img{max-width:100%;height:auto;border:1px solid var(--line);margin:8px 0}
+/* 题目栏 */
+.ielts-paper .questions{margin:0 0 22px}
+.ielts-paper .questions-label{font-size:14px;font-weight:700;color:#000;margin:0 0 3px;font-family:Arial,sans-serif}
+.ielts-paper .q-instruction{font-size:12.5px;line-height:1.5;color:#222;font-style:italic;margin:0 0 14px}
+.ielts-paper .q{margin:0 0 16px;padding:0}
+.ielts-paper .q p{margin:0 0 8px;font-size:13.5px;line-height:1.5}
+/* 题号：有题干的题用「N.」前缀，加粗；不再用蓝色圆圈 */
+.ielts-paper .q-num{font-weight:700;color:#000;margin-right:2px}
+/* 填空输入框内显示淡灰题号 */
+.ielts-paper .q-blank{display:inline-block;min-width:96px;border:1px solid #8a97a4;background:#fff;border-radius:2px;margin:0 3px;vertical-align:baseline}
+.ielts-paper .q-input,.ielts-paper input.q-blank{display:inline-block;min-width:96px;border:1px solid #8a97a4;border-radius:2px;padding:2px 6px;font:13px Arial,sans-serif;background:#fff;color:#000;max-width:100%}
+.ielts-paper .q-input::placeholder{color:#9aa5b1;opacity:1}
+.ielts-paper .q-input:focus{outline:1px solid var(--blue);border-color:var(--blue)}
+/* 选项库：heading / word bank 只显示一次，可拖拽到答题框 */
+.ielts-paper .option-bank{border:1px solid var(--line);background:#f7f9fb;padding:8px 10px;margin:0 0 14px;max-width:330px}
+.ielts-paper .option-bank .bank-title{font-size:13px;font-weight:700;margin:0 0 6px}
+.ielts-paper .bank-list{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.ielts-paper .bank-list li{display:block;border:1px solid #cfd8e1;background:#fff;padding:4px 8px;font-size:13px;line-height:1.4;cursor:grab}
+.ielts-paper .bank-list li:active{cursor:grabbing}
+.ielts-paper .bank-input{min-width:72px;max-width:130px}
+.ielts-paper .q-example{background:#f7f9fb;border-left:3px solid #b9c8d8;padding:6px 9px;margin:0 0 12px;font-size:13px}
+.ielts-paper .q-example .q-given{font-weight:700;color:var(--blue)}
+.ielts-paper .bank-hint{font-size:11.5px;color:#666;margin:5px 0 0}
+/* 选项：TRUE/FALSE/NOT GIVEN 垂直 radio，无边框卡片 */
+.ielts-paper .q-options{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:2px}
+.ielts-paper .q-options li{font-size:13px;line-height:1.5;color:#000;padding:0}
+.ielts-paper .q-controls{display:grid;gap:1px;margin:2px 0 0}
+.ielts-paper .q-choice{display:inline-flex;align-items:center;gap:8px;padding:1px 0;cursor:pointer;font-size:13px;color:#000;background:transparent;border:0;font-weight:400}
+.ielts-paper .q-choice input{margin:0;accent-color:var(--blue);cursor:pointer;width:14px;height:14px}
+.ielts-paper .q-choice:hover{color:var(--blue)}
+.ielts-paper .q-choice:has(input:checked){color:var(--blue);font-weight:400}
+/* 笔记 / 摘要排版 */
+.ielts-paper .notes-title{font-size:15px;font-weight:700;text-align:center;margin:6px 0 14px;font-family:Arial,sans-serif}
+.ielts-paper .notes-sub{font-size:13.5px;font-weight:700;margin:12px 0 6px}
+.ielts-paper .notes-list{list-style:disc;margin:0 0 10px;padding-left:20px}
+.ielts-paper .notes-list li{font-size:13.5px;line-height:1.9;margin:0 0 2px}
+/* 表格 */
+.ielts-paper .paper-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
+.ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid var(--line);padding:6px 9px;vertical-align:middle}
+.ielts-paper .paper-table th{background:#f2f5f8;font-weight:700}
+/* 底部题号导航 */
+.exam-qnav{display:none;align-items:center;gap:4px;flex-wrap:wrap;padding:8px 14px;border-top:1px solid var(--line);background:#fafbfc;font:12px Arial,sans-serif}
+.exam-qnav.active{display:flex}
+.exam-qnav .nav-label{font-weight:700;margin-right:4px;color:#333}
+.exam-qnav button{border:1px solid #c4ced8;background:#fff;color:#333;min-width:24px;height:24px;border-radius:3px;cursor:pointer;font:12px Arial,sans-serif;padding:0 5px}
+.exam-qnav button:hover{background:#eaf2fa;border-color:var(--blue)}
+.exam-qnav button.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.exam-qnav button:disabled{opacity:.4;cursor:not-allowed}
+.exam-qnav .nav-page{margin-left:auto;color:#444;white-space:nowrap}
+.exam-qnav .nav-arrows{display:flex;gap:4px;margin-left:8px}
+.paper-toolbar{display:none}
+.paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border-bottom:1px solid var(--line)}
+.paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
+.paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
+.paper-scroll{background:#fff}
+@media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">IELTS Reading · 学生端</div>
+  <div class="sub">60 分钟机考 · 自动提交</div>
+  <nav><a href="reading convert.html">转换</a><a href="reading manage.html">管理</a><a href="reading exam.html">学生端</a><a href="reading grading.html">批改</a></nav>
+</div>
+<div class="wrap">
+
+<section class="card" id="loginCard">
+  <h1>雅思阅读在线考试</h1>
+  <div class="notice" id="examInfo"></div>
+  <div class="grid cols-2">
+    <div class="field"><span>用户名</span><input class="input" id="username" autocomplete="username"></div>
+    <div class="field"><span>密码</span><input class="input" id="password" type="password" autocomplete="current-password"></div>
+  </div>
+  <div class="row" style="margin-top:12px"><button class="btn primary" id="loginBtn">登录</button><button class="btn" id="reloginBtn">重新登录</button></div>
+  <div class="notice error" id="msg" style="display:none"></div>
+  <div class="small muted" style="margin-top:8px">你好，<span id="hello">同学</span></div>
+</section>
+<section class="card" id="introCard" style="display:none">
+  <h2>考试说明</h2>
+  <div class="notice">你需要 <strong>60 分钟</strong> 完成这套试卷。时间结束后系统会自动提交，请合理安排时间。试卷共 3 篇文章，约 40 道题。</div>
+  <button class="btn primary" id="beginBtn">开始考试</button>
+</section>
+<section class="card" id="examCard" style="display:none">
+  <div class="panel-title">
+    <h2>试卷</h2>
+    <div class="actions" id="timerBox" style="display:none"><span class="timer" id="timer">60:00</span><button class="btn primary" id="submitBtn">提交试卷</button></div>
+  </div>
+  <div id="resultBox" class="score-box" style="display:none"><span>得分：<strong class="big" id="resultScore">—</strong></span><span>雅思阅读分数：<strong class="band" id="resultBand">—</strong></span></div>
+  <div id="examBody"><div id="previewStudent"></div></div>
+</section>
+
+</div>
+<div class="toast" id="toast"></div>
+<script>
+
+'use strict';
+const DEFAULT_API_URL = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ielts-api';
+const params = new URLSearchParams(location.search);
+const storedApi = localStorage.getItem('ielts_api');
+let API_URL = params.get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
+if (params.get('api')) localStorage.setItem('ielts_api', API_URL);
+async function api(action, payload = {}) {
+  const body = Object.assign({ action }, payload);
+  let res;
+  try {
+    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+  } catch (e) { throw new Error('无法连接云函数：' + e.message); }
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
+  if (!res.ok || json.ok === false) throw new Error(json.error || '请求失败 (' + res.status + ')');
+  return json.data;
+}
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const state = { answers: {}, images: [], catalog: null };
+function toast(msg, error = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.toggle('error', error); el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+function notice(id, msg, kind = '') {
+  const el = document.getElementById(id); if (!el) return;
+  el.style.display = msg ? 'block' : 'none'; el.textContent = msg || '';
+  el.className = 'notice' + (kind ? ' ' + kind : '');
+}
+function attachPaperNav(host) {
+  const paper = host.querySelector('.ielts-paper');
+  const pagesAll = [...host.querySelectorAll('.exam-page')];
+  const navsAll = [...host.querySelectorAll('.exam-qnav')];
+  const showPage = i => {
+    if (!paper) return;
+    const idx = Math.max(0, Math.min(i, pagesAll.length - 1));
+    paper.dataset.page = String(idx);
+    pagesAll.forEach((p, k) => p.classList.toggle('active', k === idx));
+    navsAll.forEach((n, k) => n.classList.toggle('active', k === idx));
+  };
+  showPage(0);
+  host.onclick = e => {
+    if (!paper) return;
+    const idx = Number(paper.dataset.page || 0);
+    const qbtn = e.target.closest('button[data-qid]');
+    if (qbtn) {
+      const nav = navsAll[idx];
+      if (nav) nav.querySelectorAll('button[data-qid]').forEach(x => x.classList.remove('active'));
+      qbtn.classList.add('active');
+      const qid = qbtn.dataset.qid, page = pagesAll[idx];
+      let target = page && page.querySelector('#' + CSS.escape(qid));
+      if (!target && page) target = page.querySelector('[data-qid="' + CSS.escape(qid) + '"]');
+      if (target) {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.style.transition = 'background .4s'; target.style.background = '#fff6d8';
+        setTimeout(() => { target.style.background = ''; }, 900);
+      }
+      return;
+    }
+    if (e.target.closest('.nav-prev')) showPage(idx - 1);
+    if (e.target.closest('.nav-next')) showPage(idx + 1);
+  };
+  host.onchange = handleAnswer;
+  host.oninput = handleAnswer;
+  host.ondragstart = e => {
+    const item = e.target.closest('.bank-item'); if (!item) return;
+    e.dataTransfer.setData('text/plain', item.dataset.bankValue || (item.textContent || '').trim());
+    e.dataTransfer.effectAllowed = 'copy';
+  };
+  host.ondragover = e => { if (!e.target.closest('.bank-input')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+  host.ondrop = e => {
+    const inp = e.target.closest('.bank-input'); if (!inp) return;
+    e.preventDefault(); const v = e.dataTransfer.getData('text/plain'); if (!v) return;
+    inp.value = v; inp.focus(); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+}
+function renderPaper(html, hostId) {
+  const rendered = injectControls(renderPassage(html, state.images || []));
+  const host = document.getElementById(hostId);
+  host.innerHTML = buildPaperHtml(rendered);
+  attachPaperNav(host);
+  return rendered;
+}
+function extractQuestions(rendered) {
+  const doc = new DOMParser().parseFromString(rendered, 'text/html');
+  const out = [];
+  doc.body.querySelectorAll('.q').forEach(q => {
+    if (q.classList.contains('q-example')) return;
+    const type = detectType(q, (q.dataset.type || '').toLowerCase());
+    const prompt = (q.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+    const blanks = [...q.querySelectorAll('input.q-input[data-number]')];
+    if (blanks.length > 1) {
+      blanks.forEach(inp => out.push({ qid: inp.dataset.qid, number: String(inp.dataset.number || ''), type, prompt }));
+      return;
+    }
+    const inp = q.querySelector('input.q-input[data-number], select.q-select[data-number]');
+    const num = q.dataset.number || inp?.dataset.number || (q.querySelector('.q-num')?.textContent || '').replace(/\D/g, '') || String(out.length + 1);
+    out.push({ qid: q.id || ('q' + num), number: String(num), type, prompt });
+  });
+  doc.body.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
+    const num = inp.dataset.number || String(inp.dataset.qid).replace(/\D/g, '');
+    out.push({ qid: inp.dataset.qid, number: String(num), type: 'completion', prompt: '填空 ' + num });
+  });
+  return out.filter(q => q.number && q.qid).sort((a, b) => Number(a.number) - Number(b.number));
+}
+function answersByNumber(questions) {
+  const out = {};
+  questions.forEach(q => {
+    const v = state.answers[q.qid];
+    if (v === undefined || v === null || v === '') return;
+    out[q.number] = v;
+  });
+  return out;
+}
+function setAnswersFromByNumber(questions, byNum) {
+  state.answers = {};
+  questions.forEach(q => { if (byNum && byNum[q.number] !== undefined) state.answers[q.qid] = byNum[q.number]; });
+}
+function answerDisplay(v) { return Array.isArray(v) ? v.join(', ') : (v == null ? '' : String(v)); }
+function normAnswer(v) { return String(v ?? '').trim().toLowerCase().replace(/[.,;:!?"'“”‘’]/g, '').replace(/\s+/g, ' '); }
+function ansEqual(student, correct) {
+  if (correct === undefined || correct === null || correct === '') return false;
+  if (Array.isArray(correct)) {
+    const a = correct.map(normAnswer);
+    const b = (Array.isArray(student) ? student : [student]).map(normAnswer);
+    return a.length === b.length && a.every((x, i) => x === b[i]);
+  }
+  const accept = String(correct).split('|').map(normAnswer);
+  return accept.includes(normAnswer(student));
+}
+function buildReport(questions, answerKey, answers) {
+  return questions.map(q => ({
+    number: q.number, studentAnswer: answers[q.number] ?? '',
+    correctAnswer: answerKey[q.number] ?? '', correct: ansEqual(answers[q.number], answerKey[q.number]), decidedBy: 'auto'
+  }));
+}
+function applyCorrections(report) {
+  const host = document.getElementById('previewStudent') || document.getElementById('previewGrading');
+  if (!host) return;
+  const map = {}; (report || []).forEach(r => { map[String(r.number)] = r; });
+  host.querySelectorAll('.q').forEach(q => {
+    if (q.classList.contains('q-example')) return;
+    const inp = q.querySelector('[data-number]');
+    const num = q.dataset.number || inp?.dataset.number || '';
+    const r = map[String(num)];
+    q.classList.add(r && r.correct ? 'q-correct' : 'q-wrong');
+    if (r) {
+      const note = document.createElement('div');
+      note.className = 'ans-note';
+      note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer)) + '</span>'
+        + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
+      q.appendChild(note);
+    }
+  });
+  host.querySelectorAll('.q-input, select.q-select').forEach(el => el.classList.add('student-filled'));
+}
+
+function sanitizeHtml(html) {
+  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
+  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
+  const clean = node => { [...node.children].forEach(child => {
+    if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
+    [...child.attributes].forEach(a => {
+      const n = a.name.toLowerCase();
+      const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
+      if (!ok) child.removeAttribute(a.name);
+    });
+    clean(child);
+  }); };
+  clean(doc.body); return doc.body.innerHTML;
+}
+function renderPassage(html, images = []) {
+  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => {
+    const img = images[Number(n) - 1];
+    return img ? '<img src="' + esc(img.dataUrl) + '" alt="Passage image ' + n + '">' : '';
+  });
+  const doc = new DOMParser().parseFromString(s, 'text/html');
+  let n = 0;
+  doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
+    if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
+    if (el.classList.contains('q-example')) return;
+    if (/^\s*example\b/i.test((el.textContent || '').trim())) {
+      el.classList.add('q-example'); delete el.dataset.number; el.removeAttribute('data-number'); return;
+    }
+    n++;
+    // 保留 AI 按题型标注的题号（如判断题从 9 开始、填空题用空格的 data-number）；缺失时才用序号兜底
+    const keep = (el.dataset.number && /^\d+$/.test(String(el.dataset.number))) ? String(el.dataset.number) : '';
+    el.dataset.number = keep || String(n);
+    if (!el.id || !/^q\d+$/.test(el.id) || doc.body.querySelector('#' + CSS.escape(el.id)) !== el) el.id = 'q' + n;
+    el.dataset.qid = el.id; el.classList.add('q');
+    const qn = el.querySelector('.q-num');
+    if (qn) qn.textContent = el.dataset.number + '.';
+  });
+  return doc.body.innerHTML;
+}
+function parseOption(o) {
+  // 支持 A. / A) / i. / iv. / x. 等题头（heading list 常用罗马数字）
+  const m = String(o).match(/^([A-Z]|[ivxlcdmIVXLCDM]{1,6})[\.\)、\s:：\-–]+(.+)$/);
+  return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) };
+}
+function answerText(qid, k = 0) {
+  const v = state.answers[qid];
+  if (Array.isArray(v)) return String(v[k] ?? '');
+  return typeof v === 'string' ? v : '';
+}
+/* 找离题目最近的答题要求，而不是整个题组的第一条（不同题型常混在一个 .questions 里） */
+function nearestInstruction(b) {
+  const own = b.querySelector?.('.q-instruction');
+  if (own) return own;
+  const group = b.closest?.('.questions');
+  if (!group) return null;
+  let el = b.previousElementSibling;
+  while (el) {
+    if (el.classList?.contains('q-instruction')) return el;
+    if (el.classList?.contains('questions-label')) break;
+    el = el.previousElementSibling;
+  }
+  return null;
+}
+function classifyChoiceText(text) {
+  const t = String(text || '').toUpperCase().replace(/\s+/g, ' ');
+  if (/\bYES\b/.test(t) && /\bNO\b/.test(t) && /\bNOT GIVEN\b/.test(t) && !/\bTRUE\b|\bFALSE\b/.test(t)) return 'ynng';
+  if (/\bTRUE\b/.test(t) && /\bFALSE\b/.test(t) && /\bNOT GIVEN\b/.test(t)) return 'tfng';
+  return '';
+}
+/* 从最近的答题要求推断题型，避免 AI 把 Yes/No/Not Given 误标成 tfng */
+function detectType(b, fallback) {
+  const own = b.querySelector('.q-instruction')?.textContent || '';
+  const near = nearestInstruction(b)?.textContent || '';
+  const c = classifyChoiceText(own) || classifyChoiceText(near)
+    || classifyChoiceText((b.textContent || '') + ' ' + near);
+  return c || fallback || 'completion';
+}
+
+/* 题型对应的标准答题要求（用于旧 HTML 缺少指令时兜底） */
+const TYPE_INSTRUCTION = {
+  tfng: 'Choose TRUE, FALSE or NOT GIVEN.',
+  ynng: 'Choose YES, NO or NOT GIVEN.',
+  mcq: 'Choose the correct letter, A, B, C or D.',
+  multiple: 'Choose TWO letters, A–E.',
+  matching: 'Match the statements with the paragraphs or options.',
+  completion: 'Complete the notes below. Write ONE WORD ONLY from the passage.',
+  'short-answer': 'Answer the questions below. Write NO MORE THAN THREE WORDS from the passage.',
+  diagram: 'Complete the diagram below. Write ONE WORD ONLY from the passage.'
+};
+/* 若整段 HTML 没有任何题目要求，按每个 .questions 组内首题题型补一条 */
+function ensureInstructions(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    if (group.querySelector('.q-instruction')) return;
+    const first = group.querySelector('.q');
+    const type = ((first?.dataset?.type) || '').toLowerCase();
+    const text = TYPE_INSTRUCTION[type] || 'Answer the questions below according to the passage.';
+    const p = doc.createElement('p');
+    p.className = 'q-instruction';
+    p.textContent = text;
+    const label = group.querySelector('.questions-label');
+    if (label && label.nextSibling) group.insertBefore(p, label.nextSibling);
+    else group.insertBefore(p, group.firstChild);
+  });
+}
+
+/* 识别 HTML 里已存在的 Example 段落，避免被当作正式题目编号/生成控件 */
+function markExamples(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    [...group.querySelectorAll('div, p, li')].forEach(el => {
+      if (el.classList?.contains('q-example') || el.closest('.q-example')) return;
+      if (el.classList?.contains('q-instruction')) return;
+      const ownText = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').trim();
+      if (!/^example\b/i.test(ownText)) return;
+      el.classList.add('q-example');
+      if (el.classList.contains('q')) {
+        delete el.dataset.number;
+        el.removeAttribute('data-number');
+      }
+    });
+  });
+}
+function isBankInstruction(text) {
+  return /list of (headings|words)|choose the correct heading|match the (statement|heading|paragraph|name|sentence)|matching|move it into the gap|drag/i.test(text || '');
+}
+/* 表格形式的 List of Headings / Word Bank：提取「字母 + 说明」行 */
+function tableHeadingItems(tbl) {
+  const out = [];
+  [...tbl.querySelectorAll('tr')].forEach(tr => {
+    const cells = [...tr.querySelectorAll('th,td')].map(c => (c.textContent || '').trim());
+    if (cells.length >= 2 && /^([A-Z]|[ivxlcdmIVXLCDM]{1,6})$/.test(cells[0])) out.push(cells[0] + '. ' + cells[1]);
+  });
+  return out;
+}
+function itemKey(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function addUniqueItem(list, t) {
+  const text = String(t || '').trim(), key = itemKey(text);
+  if (!key || list.some(x => itemKey(x) === key)) return;
+  list.push(text);
+}
+/* Heading / 词库：按每条答题要求划分区段，选项只在本区段显示一次 */
+function prepareOptionBanks(doc) {
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    const children = [...group.children];
+    const segments = [];
+    let cur = null;
+    children.forEach(ch => {
+      if (ch.classList?.contains('q-instruction')) {
+        cur = { instr: ch, nodes: [], items: [], qs: [], banks: [] };
+        segments.push(cur);
+      } else if (cur) cur.nodes.push(ch);
+    });
+    if (!segments.length) segments.push({ instr: group.querySelector('.questions-label'), nodes: children, items: [], qs: [], banks: [] });
+
+    // 第一遍：收集已有的 option-bank 和题目内重复列出的选项
+    segments.forEach(seg => {
+      if (!isBankInstruction(seg.instr?.textContent || '')) return;
+      seg.nodes.forEach(n => {
+        if (n.matches?.('.option-bank')) seg.banks.push(n);
+        if (n.querySelectorAll) seg.banks.push(...[...n.querySelectorAll('.option-bank')]);
+      });
+      seg.banks.forEach(b => [...b.querySelectorAll('li')].forEach(li => addUniqueItem(seg.items, li.textContent)));
+      seg.nodes.filter(n => n.classList?.contains('q') && !n.classList.contains('q-example')).forEach(q => {
+        seg.qs.push(q);
+        [...q.querySelectorAll('.q-options li')].forEach(li => addUniqueItem(seg.items, li.textContent));
+      });
+    });
+
+    // 第二遍：表格形式的选项库归入最匹配的区段；无论区段里是否已有 option-bank，表格都移除
+    [...group.querySelectorAll('table')].forEach(tbl => {
+      const items = tableHeadingItems(tbl);
+      if (!items.length) return;
+      let best = null, bestScore = 0;
+      segments.forEach(seg => {
+        if (!isBankInstruction(seg.instr?.textContent || '')) return;
+        const keys = seg.items.map(itemKey);
+        const score = items.filter(t => keys.indexOf(itemKey(t)) >= 0).length;
+        if (score > bestScore || (!best && score === 0)) { best = seg; bestScore = score; }
+      });
+      if (!best) return;
+      items.forEach(t => addUniqueItem(best.items, t));
+      tbl.remove();
+    });
+
+    // 第三遍：清理旧选项库与重复列表，插入唯一一个可拖拽选项库
+    segments.forEach(seg => {
+      if (!isBankInstruction(seg.instr?.textContent || '')) return;
+      seg.items = seg.items.filter(t => t && !/^(yes|no|not given|true|false)$/i.test(parseOption(t).text.trim()));
+      if (!seg.items.length) return;
+      seg.banks.forEach(b => b.remove());
+      seg.qs.forEach(q => {
+        const ul = q.querySelector('.q-options');
+        if (ul) ul.remove();
+        q.dataset.bank = '1';
+      });
+      const bank = doc.createElement('div');
+      bank.className = 'option-bank';
+      bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + seg.items.map(t => {
+        const o = parseOption(t);
+        return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + esc(t) + '</li>';
+      }).join('') + '</ul><p class="bank-hint">拖拽选项到答题框，或直接输入选项字母</p>';
+      if (seg.instr?.parentNode) seg.instr.parentNode.insertBefore(bank, seg.instr.nextSibling);
+      else group.insertBefore(bank, group.firstChild);
+      group.dataset.hasBank = '1';
+    });
+  });
+}
+/* 给语义化 HTML 注入可作答控件：预览与下载共用 */
+function injectControls(renderedHtml) {
+  const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
+  ensureInstructions(doc);
+  markExamples(doc);
+  prepareOptionBanks(doc);
+  const blocks = [...doc.body.querySelectorAll('.q')];
+  blocks.forEach((b, i) => {
+    if (b.classList.contains('q-example')) return;
+    const id = b.id || ('q' + (i + 1));
+    b.id = id; b.dataset.qid = id;
+    let type = (b.dataset.type || '').toLowerCase();
+    type = detectType(b, type);
+    const ans = state.answers[id];
+    const hasBank = b.dataset.bank === '1' || isBankInstruction(nearestInstruction(b)?.textContent || '');
+    const liEls = [...b.querySelectorAll('.q-options li')];
+    const opts = liEls.map(li => (li.textContent || '').trim()).filter(Boolean).map(parseOption);
+    const choiceHtml = (list, inputType) => {
+      const checked = v => inputType === 'checkbox' ? (Array.isArray(ans) && ans.includes(v)) : (ans === v);
+      return '<div class="q-controls">' + list.map(o => {
+        const v = String(o.letter || o.text || o).trim();
+        const label = (o.letter && o.text) ? (o.letter + '. ' + o.text) : String(o.text || o);
+        return '<label class="q-choice"><input type="' + inputType + '" name="' + esc(id) + '" value="' + esc(v) + '"' + (checked(v) ? ' checked' : '') + ' data-qid="' + esc(id) + '"><span>' + esc(label) + '</span></label>';
+      }).join('') + '</div>';
+    };
+    const clearOptions = () => { const ul = b.querySelector('.q-options'); if (ul) ul.remove(); };
+    const makeBankInput = (sp, k, num) => {
+      const inp = doc.createElement('input');
+      inp.type = 'text';
+      inp.className = 'q-input bank-input';
+      inp.dataset.qid = id; inp.dataset.blank = String(k); inp.dataset.number = num; inp.dataset.bank = '1';
+      inp.setAttribute('value', answerText(id, k)); inp.placeholder = String(num);
+      if (sp) sp.replaceWith(inp); else b.insertAdjacentHTML('beforeend', inp.outerHTML);
+      return inp;
+    };
+    if (type === 'tfng' || type === 'ynng') {
+      clearOptions();
+      const list = type === 'tfng' ? ['TRUE','FALSE','NOT GIVEN'] : ['YES','NO','NOT GIVEN'];
+      b.insertAdjacentHTML('beforeend', choiceHtml(list.map(t => ({ letter: '', text: t })), 'radio'));
+    } else if ((type === 'mcq' || type === 'multiple') && opts.length && !hasBank) {
+      clearOptions();
+      b.insertAdjacentHTML('beforeend', choiceHtml(opts, type === 'multiple' ? 'checkbox' : 'radio'));
+    } else if (type === 'matching' && hasBank) {
+      clearOptions();
+      const sp = b.querySelector('.q-blank');
+      const num = sp?.dataset.number || sp?.textContent.trim() || b.dataset.number || String(i + 1);
+      if (sp) makeBankInput(sp, 0, num);
+      else b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input bank-input" type="text" value="' + esc(answerText(id)) + '" placeholder="' + esc(num) + '" data-qid="' + esc(id) + '" data-blank="0" data-number="' + esc(num) + '" data-bank="1"></div>');
+    } else if (type === 'matching' && opts.length) {
+      const sel = opts.map(o => { const v = o.letter || o.text; return '<option value="' + esc(v) + '"' + (ans === v ? ' selected' : '') + '>' + esc(o.letter ? o.letter + '. ' + o.text : o.text) + '</option>'; }).join('');
+      b.insertAdjacentHTML('beforeend', '<div class="q-controls"><select class="q-select" data-qid="' + esc(id) + '"><option value="">Select…</option>' + sel + '</select></div>');
+    } else {
+      const blanks = [...b.querySelectorAll('.q-blank')];
+      if (blanks.length) {
+        blanks.forEach((sp, k) => {
+          const num = sp.dataset.number || sp.textContent.trim() || b.dataset.number || String(i + 1);
+          if (hasBank) makeBankInput(sp, k, num);
+          else {
+            const inp = doc.createElement('input');
+            inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = id; inp.dataset.blank = String(k); inp.dataset.number = num;
+            inp.setAttribute('value', answerText(id, k)); inp.placeholder = String(num);
+            sp.replaceWith(inp);
+          }
+        });
+      } else {
+        const num = b.dataset.number || String(i + 1);
+        b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input" type="text" value="' + esc(answerText(id)) + '" placeholder="' + esc(num) + '" data-qid="' + esc(id) + '" data-blank="0"></div>');
+      }
+    }
+    // 确保有独立题干的题保留「N.」前缀：若 AI 未输出 q-num，则用 data-number 补一个
+    if (!b.querySelector('.q-num') && ['tfng','ynng','mcq','multiple','matching','short-answer'].includes(type)) {
+      const firstP = b.querySelector('p');
+      if (firstP) firstP.insertAdjacentHTML('afterbegin', '<span class="q-num">' + esc(b.dataset.number || String(i + 1)) + '.</span> ');
+    }
+  });
+  // 笔记 / 摘要 / 表格里的空格：不在任何 .q 内，需单独转成输入框，框内显示题号
+  doc.body.querySelectorAll('.q-blank').forEach((sp, k) => {
+    const num = sp.dataset.number || sp.textContent.trim() || String(k + 1);
+    const qid = 'blank' + num;
+    const inp = doc.createElement('input');
+    inp.type = 'text';
+    const hasBank = sp.closest('.questions')?.dataset.hasBank === '1';
+    inp.className = hasBank ? 'q-input bank-input' : 'q-input';
+    inp.dataset.qid = qid; inp.dataset.blank = '0'; inp.dataset.number = num;
+    if (hasBank) inp.dataset.bank = '1';
+    inp.setAttribute('value', answerText(qid)); inp.placeholder = String(num);
+    sp.replaceWith(inp);
+  });
+  return doc.body.innerHTML;
+}
+function handleAnswer(e) {
+  const el = e.target.closest('[data-qid]');
+  if (!el) return;
+  const qid = el.dataset.qid;
+  if (el.classList.contains('q-input')) {
+    const inputs = [...document.querySelectorAll('#preview .q-input[data-qid="' + qid + '"]')];
+    state.answers[qid] = inputs.map(x => x.value);
+  } else if (el.type === 'checkbox') {
+    state.answers[qid] = [...document.querySelectorAll('#preview input[type="checkbox"][data-qid="' + qid + '"]:checked')].map(x => x.value);
+  } else {
+    state.answers[qid] = el.value;
+  }
+}
+
+
+function buildPaperHtml(rendered) {
+  const doc = new DOMParser().parseFromString(rendered, 'text/html');
+  let sections = [...doc.body.querySelectorAll('section.passage')];
+  if (!sections.length) sections = [...doc.body.querySelectorAll('section')];
+  if (!sections.length) {
+    const wrap = doc.createElement('section');
+    wrap.className = 'passage';
+    wrap.innerHTML = doc.body.innerHTML;
+    sections = [wrap];
+  }
+  const pageCount = sections.length;
+  // 一篇文章一页：左侧文章、右侧题目；底部箭头切换文章
+  const pagesHtml = sections.map((s, i) => {
+    const head = s.querySelector('.passage-head')?.outerHTML || '';
+    const body = s.querySelector('.passage-body')?.outerHTML || '';
+    const qs = [...s.querySelectorAll('.questions')].map(q => q.outerHTML).join('');
+    const left = body || s.innerHTML;
+    return '<div class="exam-page' + (i === 0 ? ' active' : '') + '" data-page="' + i + '">'
+      + '<div class="exam-body"><div class="exam-left"><div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + head + left + '</div></div>'
+      + '<div class="exam-right"><div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + qs + '</div></div></div></div>';
+  }).join('');
+  // 题号导航按当前文章分组；← → 翻到上一篇 / 下一篇
+  const navsHtml = sections.map((s, i) => {
+    const navItems = [];
+    s.querySelectorAll('.q').forEach(q => {
+      if (q.classList.contains('q-example')) return;
+      navItems.push({ n: Number(q.dataset.number) || 0, qid: q.id || 'q' });
+    });
+    s.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
+      navItems.push({ n: Number(inp.dataset.number) || 0, qid: inp.dataset.qid });
+    });
+    navItems.sort((a, b) => a.n - b.n);
+    const navBtns = navItems.map((it, j) =>
+      '<button type="button" data-qid="' + esc(it.qid) + '"' + (j === 0 ? ' class="active"' : '') + '>' + esc(it.n || '?') + '</button>'
+    ).join('');
+    return '<div class="exam-qnav' + (i === 0 ? ' active' : '') + '" data-page-nav="' + i + '">'
+      + '<span class="nav-label">P' + (i + 1) + '</span>' + navBtns
+      + '<span class="nav-page">Passage ' + (i + 1) + ' of ' + pageCount + '</span>'
+      + '<span class="nav-arrows"><button type="button" class="nav-prev" title="上一篇文章"' + (i === 0 ? ' disabled' : '') + '>←</button>'
+      + '<button type="button" class="nav-next" title="下一篇文章"' + (i === pageCount - 1 ? ' disabled' : '') + '>→</button></span></div>';
+  }).join('');
+  const topbar = '<div class="exam-topbar"><span class="exam-id">考号：IELTS Reader</span><span class="exam-time">60 minutes</span><span class="exam-tool">☰</span><span class="exam-saved">Saved</span></div>';
+  return '<div class="ielts-paper" data-page="0">' + topbar + pagesHtml + navsHtml + '</div>';
+}
+
+
+
+/* ============ 学生考试页 ============ */
+const token = params.get('exam') || '';
+let sessionToken = localStorage.getItem('exam_session_' + token) || '';
+let examInfo = null, attempt = null, questions = [], html = '', timer = null, autosave = null, deadline = 0;
+
+async function loadInfo() {
+  try {
+    if (!token) throw new Error('缺少试卷链接参数');
+    const d = await api('exam.info', { token });
+    examInfo = d.exam;
+    document.getElementById('examInfo').innerHTML = '<strong>' + esc(examInfo.categoryName + ' › ' + examInfo.volumeTitle + ' › ' + examInfo.testTitle) + '</strong>'
+      + '<div class="small muted">' + esc(examInfo.questionCount) + ' 题 · 60 分钟 · 生成于 ' + esc(new Date(examInfo.createdAt).toLocaleString()) + '</div>';
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function login() {
+  try {
+    notice('msg', '正在登录…');
+    const d = await api('exam.loginToken', { token, username: document.getElementById('username').value, password: document.getElementById('password').value });
+    sessionToken = d.sessionToken;
+    localStorage.setItem('exam_session_' + token, sessionToken);
+    document.getElementById('loginCard').style.display = 'none';
+    examInfo = d.exam;
+    await loadState();
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function loadState() {
+  try {
+    notice('msg', '');
+    const d = await api('exam.meToken', { token, sessionToken });
+    attempt = d.attempt;
+    document.getElementById('hello').textContent = d.name || '同学';
+    if (!attempt) {
+      document.getElementById('introCard').style.display = 'block';
+      document.getElementById('examCard').style.display = 'none';
+      return;
+    }
+    document.getElementById('introCard').style.display = 'none';
+    document.getElementById('examCard').style.display = 'block';
+    if (attempt.status === 'submitted') {
+      if (attempt.published) await showResult(attempt);
+      else {
+        document.getElementById('timerBox').style.display = 'none';
+        document.getElementById('examBody').innerHTML = '<div class="notice ok">试卷已提交（' + esc(new Date(attempt.submittedAt).toLocaleString()) + '），请等待老师确认成绩。</div>';
+      }
+      return;
+    }
+    await startExam(attempt);
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function startExam(ex) {
+  try {
+    const hd = await api('exam.html', { token, sessionToken });
+    html = hd.html;
+    const probe = injectControls(renderPassage(html, []));
+    questions = extractQuestions(probe);
+    setAnswersFromByNumber(questions, ex.answers || {});
+    renderPaper(html, 'previewStudent');
+    document.getElementById('timerBox').style.display = 'flex';
+    deadline = new Date(ex.deadlineAt).getTime();
+    clearInterval(timer); clearInterval(autosave);
+    timer = setInterval(() => {
+      const ms = deadline - Date.now();
+      if (ms <= 0) { clearInterval(timer); clearInterval(autosave); submitExam(true); return; }
+      const m = Math.floor(ms / 60000), s = Math.floor((ms % 60000) / 1000);
+      const el = document.getElementById('timer');
+      el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      el.classList.toggle('danger', ms < 5 * 60000);
+    }, 1000);
+    autosave = setInterval(() => { api('exam.saveToken', { token, sessionToken, attemptId: ex.id, answers: answersByNumber(questions) }).catch(() => {}); }, 15000);
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function beginExam() {
+  try {
+    const d = await api('exam.startToken', { token, sessionToken });
+    await startExam({ id: d.attempt.id, deadlineAt: d.attempt.deadlineAt, answers: d.attempt.answers });
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function submitExam(auto = false) {
+  try {
+    clearInterval(timer); clearInterval(autosave);
+    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions) });
+    document.getElementById('examBody').innerHTML = '<div class="notice ok">' + (auto ? '考试时间结束，已自动提交。' : '试卷已提交。') + ' 提交时间：' + esc(new Date(d.submittedAt).toLocaleString()) + '</div>';
+    document.getElementById('timerBox').style.display = 'none';
+    toast('已提交');
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function showResult(ex) {
+  try {
+    const hd = await api('exam.html', { token, sessionToken });
+    html = hd.html;
+    const probe = injectControls(renderPassage(html, []));
+    questions = extractQuestions(probe);
+    setAnswersFromByNumber(questions, ex.answers || {});
+    renderPaper(html, 'previewStudent');
+    const report = ex.report && ex.report.length ? ex.report : buildReport(questions, ex.answerKey || {}, ex.answers || {});
+    applyCorrections(report);
+    document.getElementById('timerBox').style.display = 'none';
+    document.getElementById('resultBox').style.display = 'flex';
+    document.getElementById('resultScore').textContent = ex.score + ' / ' + (examInfo?.questionCount || questions.length);
+    document.getElementById('resultBand').textContent = ex.band;
+  } catch (e) { notice('msg', e.message, 'error'); }
+}
+document.getElementById('loginBtn').onclick = login;
+document.getElementById('beginBtn').onclick = beginExam;
+document.getElementById('submitBtn').onclick = () => submitExam(false);
+document.getElementById('reloginBtn').onclick = () => {
+  localStorage.removeItem('exam_session_' + token); location.reload();
+};
+loadInfo();
+if (sessionToken) loadState();
+
+</script>
+</body>
+</html>
