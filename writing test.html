@@ -701,6 +701,14 @@
   const wStuBody = document.getElementById('wStuBody');
   const wStuStatus = document.getElementById('wStuStatus');
   const WRITING_SESSION_KEY = 'ielts_writing_session';
+  const WRITING_SESSION_VERSION = '20261129c';
+  // One-time cleanup: drop any pre-shared-account writing session left in the browser.
+  try {
+    if (localStorage.getItem('ielts_writing_session_version') !== WRITING_SESSION_VERSION) {
+      localStorage.removeItem(WRITING_SESSION_KEY);
+      localStorage.setItem('ielts_writing_session_version', WRITING_SESSION_VERSION);
+    }
+  } catch (_) {}
   let editingStudentId = null;
 
   async function dbRequest(path, method = 'GET', body = null) {
