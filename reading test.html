@@ -68,6 +68,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .passage-content img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:10px 0}
 .question-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .question-scroll{flex:1;overflow:auto;padding:18px 20px}.question-card{max-width:640px}
+.inline-q{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:6px;background:#fff}
+.inline-q.current{border-left-color:#f59e0b;background:#fffbeb}
+.inline-q .inline-control{display:inline-flex;gap:8px;align-items:center;margin-left:10px}
+.inline-q input.inline-input{border:1px solid var(--line);border-radius:5px;padding:4px 8px;min-width:120px;font:inherit}
+.inline-q select.inline-select{border:1px solid var(--line);border-radius:5px;padding:4px 8px;font:inherit;max-width:260px}
 .option-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
 .option{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;background:#fff}
 .option:hover{background:#f6f9fc}.option input{margin-top:3px}.option .letter{font-weight:700;color:var(--blue);min-width:16px}
@@ -169,12 +174,44 @@ function sanitizeHtml(html) {
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
-    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','colspan','rowspan'].includes(n); if (!ok) child.removeAttribute(a.name); });
+    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','id','colspan','rowspan','data-passage','data-number','data-qid','data-type'].includes(n); if (!ok) child.removeAttribute(a.name); });
     clean(child);
   }); };
   clean(doc.body); return doc.body.innerHTML;
 }
 function renderPassage(html, images = []) { return sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; }); }
+function inlineControl(q) {
+  const id=q.id||'q1', ans=E.answers[id], type=q.type||'short-answer';
+  if (type==='tfng'||type==='ynng') {
+    const opts=type==='tfng'?['True','False','Not Given']:['Yes','No','Not Given'];
+    return `<span class="inline-control"><select class="inline-select" data-answer-input data-qid="${esc(id)}"><option value="">选择…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(ans||'')===o?'selected':''}>${esc(o)}</option>`).join('')}</select></span>`;
+  }
+  if (type==='mcq'||type==='matching') {
+    const opts=(q.options||[]).map(o=>parseOption(o)).filter(x=>x.letter||x.text);
+    if (opts.length) return `<span class="inline-control"><select class="inline-select" data-answer-input data-qid="${esc(id)}"><option value="">选择…</option>${opts.map(o=>{const val=o.letter||o.text;return `<option value="${esc(val)}" ${answerText(ans)===val?'selected':''}>${esc(o.letter?o.letter+'. '+o.text:o.text)}</option>`;}).join('')}</select></span>`;
+  }
+  if (type==='multiple') {
+    const sel=Array.isArray(ans)?ans:[];
+    return `<span class="inline-control">${(q.options||[]).map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label><input type="checkbox" name="q_${esc(id)}" value="${esc(val)}" ${sel.includes(val)?'checked':''} data-answer-input data-qid="${esc(id)}"> ${esc(val)}</label>`;}).join('')}</span>`;
+  }
+  return `<span class="inline-control"><input class="inline-input" type="text" value="${esc(answerText(ans))}" placeholder="输入答案" data-answer-input data-qid="${esc(id)}"></span>`;
+}
+function renderInlineExam(html, images=[]) {
+  const doc=new DOMParser().parseFromString(renderPassage(html,images),'text/html');
+  const blocks=[...doc.body.querySelectorAll('.q, [id^="q"]')].filter((el,i,a)=>a.indexOf(el)===i);
+  blocks.forEach((b,i)=>{
+    const id='q'+(i+1);
+    b.id=id; b.dataset.qid=id; b.dataset.number=String(i+1); b.classList.add('inline-q');
+    const q=(E.content.questions||[]).find(x=>x.id===id)||{id,number:i+1,type:'short-answer',options:[]};
+    b.insertAdjacentHTML('beforeend',inlineControl(q));
+  });
+  return doc.body.innerHTML;
+}
+function bindInlineAnswers() {
+  const h=document.getElementById('passageContent');
+  h.onchange=e=>{const i=e.target.closest('[data-answer-input]');if(i)updateAnswer(i);};
+  h.oninput=e=>{const i=e.target.closest('[data-answer-input]');if(i&&!['radio','checkbox'].includes(i.type)&&i.tagName!=='SELECT')updateAnswer(i);};
+}
 function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
 function asArray(v) { if (Array.isArray(v)) return v.map(String); if (v === undefined || v === null || v === '') return []; return [String(v)]; }
 
@@ -421,8 +458,30 @@ function bindExam() {
 }
 async function startExam() { try { const l=await api('exam.login',{testId:E.testId,username:document.getElementById('username').value.trim(),password:document.getElementById('password').value}); E.token=l.token; localStorage.setItem('ielts_student_token',l.token); localStorage.setItem('ielts_student_testid',String(E.testId)); const st=await api('exam.start'); E.attemptId=st.attemptId; E.deadlineAt=st.deadlineAt; const me=await api('exam.me'); E.answers=me.attempt?.answers||{}; enterExam(); } catch(e){ const err=document.getElementById('loginError'); err.textContent=e.message; err.style.display='block'; } }
 function enterExam() { document.getElementById('examLoginWrap').style.display='none'; document.getElementById('examShell').classList.add('active'); renderPassages(); renderQuestion(); clearInterval(E.timer); E.timer=setInterval(tick,500); tick(); }
-function renderPassages() { const ps=E.content.passages||[]; document.getElementById('passageTabs').innerHTML=ps.map(p=>`<button class="passage-tab ${p.id===E.currentPassage?'active':''}" data-passage="${esc(p.id)}">${esc(p.title||'Passage')}</button>`).join(''); const p=ps.find(x=>x.id===E.currentPassage)||ps[0]; document.getElementById('passageContent').innerHTML=p?`<h3>${esc(p.title||'Reading Passage')}</h3>${renderPassage(p.html,E.content.images||[])}`:'<p class="muted">暂无文章</p>'; document.getElementById('passageTabs').onclick=e=>{ const b=e.target.closest('[data-passage]'); if(b){E.currentPassage=b.dataset.passage;renderPassages();} }; }
-function renderQuestion() { const qs=E.content.questions||[]; if(!qs.length) return; E.current=Math.max(0,Math.min(E.current,qs.length-1)); const q=qs[E.current]; if(q.passageId) E.currentPassage=q.passageId; renderPassages(); const sec=(E.content.sections||[]).find(s=>(s.questionIds||[]).includes(q.id)); document.getElementById('questionPosition').textContent=`Question ${q.number} of ${qs.length}`; document.getElementById('questionScroll').innerHTML=`<div class="question-card">${sec?.instruction?`<p class="muted small">${esc(sec.instruction)}</p>`:''}<h3>${q.number}. ${esc(q.prompt)}</h3>${questionBody(q)}</div>`; renderNav(); bindAnswers(); }
+function renderPassages() {
+  if (E.content.htmlMode && E.content.fullHtml) {
+    document.getElementById('passageTabs').style.display='none';
+    document.getElementById('questionScroll').style.display='none';
+    document.getElementById('passageContent').innerHTML=renderInlineExam(E.content.fullHtml,E.content.images||[]);
+    bindInlineAnswers();
+    return;
+  }
+  document.getElementById('passageTabs').style.display='';
+  document.getElementById('questionScroll').style.display='';
+  const ps=E.content.passages||[]; document.getElementById('passageTabs').innerHTML=ps.map(p=>`<button class="passage-tab ${p.id===E.currentPassage?'active':''}" data-passage="${esc(p.id)}">${esc(p.title||'Passage')}</button>`).join(''); const p=ps.find(x=>x.id===E.currentPassage)||ps[0]; document.getElementById('passageContent').innerHTML=p?`<h3>${esc(p.title||'Reading Passage')}</h3>${renderPassage(p.html,E.content.images||[])}`:'<p class="muted">暂无文章</p>'; document.getElementById('passageTabs').onclick=e=>{ const b=e.target.closest('[data-passage]'); if(b){E.currentPassage=b.dataset.passage;renderPassages();} };
+}
+function renderQuestion() {
+  const qs=E.content.questions||[]; if(!qs.length) return;
+  E.current=Math.max(0,Math.min(E.current,qs.length-1)); const q=qs[E.current]; if(q.passageId) E.currentPassage=q.passageId;
+  document.getElementById('questionPosition').textContent=`Question ${q.number} of ${qs.length}`;
+  if (E.content.htmlMode && E.content.fullHtml) {
+    document.querySelectorAll('#passageContent .inline-q').forEach(el=>el.classList.remove('current'));
+    const el=document.getElementById(q.id);
+    if(el){el.classList.add('current');el.scrollIntoView({block:'center',behavior:'smooth'});}
+    renderNav(); return;
+  }
+  renderPassages(); const sec=(E.content.sections||[]).find(s=>(s.questionIds||[]).includes(q.id)); document.getElementById('questionScroll').innerHTML=`<div class="question-card">${sec?.instruction?`<p class="muted small">${esc(sec.instruction)}</p>`:''}<h3>${q.number}. ${esc(q.prompt)}</h3>${questionBody(q)}</div>`; renderNav(); bindAnswers();
+}
 function questionBody(q) { const v=E.answers[q.id], opts=q.options||[];
   if(q.type==='mcq') return `<div class="option-list">${opts.map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label class="option"><input type="radio" name="q_${esc(q.id)}" value="${esc(val)}" ${answerText(v)===val?'checked':''} data-answer-input data-qid="${esc(q.id)}">${op.letter?`<span class="letter">${esc(op.letter)}</span>`:''}<span>${esc(op.text)}</span></label>`;}).join('')}</div>`;
   if(q.type==='multiple') { const sel=Array.isArray(v)?v:[]; const hint=q.maxAnswers?`<div class="word-limit">Choose ${q.maxAnswers} answers.</div>`:''; return hint+`<div class="option-list">${opts.map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label class="option"><input type="checkbox" name="q_${esc(q.id)}" value="${esc(val)}" ${sel.includes(val)?'checked':''} data-answer-input data-qid="${esc(q.id)}">${op.letter?`<span class="letter">${esc(op.letter)}</span>`:''}<span>${esc(op.text)}</span></label>`;}).join('')}</div>`; }
