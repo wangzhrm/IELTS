@@ -28,7 +28,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .filelist{margin-top:10px;font-size:13px;color:var(--muted)}
 .result-grid{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.15fr);gap:16px;align-items:start}
 .panel-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.panel-title .actions{display:flex;gap:8px;flex-wrap:wrap}
+.panel-title .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #htmlSource{min-height:620px;font:12px/1.55 Consolas,Menlo,monospace;white-space:pre;tab-size:2}
 .holder .hint{margin-top:8px}
 .image-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;max-height:150px;overflow:auto}
@@ -39,7 +39,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--red)}
 @media(max-width:960px){.result-grid{grid-template-columns:1fr}#htmlSource{min-height:360px}#preview{max-height:520px}}
 </style>
-<!-- 机考试卷样式：预览与「下载 HTML」共用，自包含 -->
+<!-- 机考试卷样式：预览与「下载 HTML」共用，自包含，正文统一 Arial -->
 <style id="paperStyle">
 .ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff;padding:2px 0 20px}
 .ielts-paper .passage{padding:2px 0 20px}
@@ -47,9 +47,9 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .passage-head{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--paper-blue)}
 .ielts-paper .passage-title{font-size:21px;line-height:1.3;color:var(--paper-blue);margin:0;font-weight:700}
 .ielts-paper .passage-kicker{margin:4px 0 0;font-size:12px;letter-spacing:.4px;color:#6b7a8d;text-transform:uppercase}
-.ielts-paper .passage-body{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:15px;line-height:1.8}
+.ielts-paper .passage-body{font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;font-size:15px;line-height:1.8}
 .ielts-paper .passage-body p{margin:0 0 13px}
-.ielts-paper .passage-body h3{font-family:Arial,"PingFang SC",sans-serif;font-size:16px;color:var(--paper-blue)}
+.ielts-paper .passage-body h3{font-size:16px;color:var(--paper-blue)}
 .ielts-paper .figure{margin:14px 0;text-align:center}
 .ielts-paper .figure img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px}
 .ielts-paper img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px;margin:8px 0}
@@ -67,6 +67,14 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .q-options li{border:1px solid #d9e3ec;border-radius:5px;padding:5px 10px;background:#fbfdff;font-size:14px}
 .ielts-paper .q-options.q-options-inline{display:flex;flex-wrap:wrap;gap:6px}
 .ielts-paper .q-options.q-options-inline li{min-width:118px;text-align:center;font-weight:700;letter-spacing:.3px}
+.ielts-paper .q-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.ielts-paper .q-choice{display:inline-flex;align-items:center;gap:7px;border:1px solid #d9e3ec;border-radius:6px;padding:6px 11px;background:#fff;cursor:pointer;font-size:14px;transition:.15s}
+.ielts-paper .q-choice:hover{background:#f4f9fd;border-color:#9cc4e4}
+.ielts-paper .q-choice input{margin:0;accent-color:#174f83;cursor:pointer}
+.ielts-paper .q-choice:has(input:checked){background:#e8f2fb;border-color:#174f83;color:#174f83;font-weight:700}
+.ielts-paper .q-select,.ielts-paper .q-input{border:1px solid #9fb3c6;border-radius:5px;padding:5px 9px;font:14px Arial,sans-serif;background:#fff;color:#1b2733;max-width:100%}
+.ielts-paper .q-input{min-width:90px;border-bottom:2px solid #174f83;border-top:0;border-left:0;border-right:0;border-radius:0;background:#f7fbff;padding:3px 6px}
+.ielts-paper .q-input:focus{outline:2px solid #bcd8f2;background:#fff}
 .paper-toolbar{display:flex;align-items:center;gap:12px;padding:11px 15px;background:#17324d;color:#fff;border-radius:8px 8px 0 0}
 .paper-toolbar-title{font-weight:700}.paper-toolbar-note{margin-left:auto;font-size:12px;color:#cfe0f0}
 .paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border:1px solid #d9e3ec;border-top:0}
@@ -78,13 +86,13 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 <body>
 <div class="topbar">
   <div class="brand">IELTS Reading · PDF 转 HTML</div>
-  <div class="sub">上传阅读 PDF → 千问识别 → 生成机考风格 HTML</div>
+  <div class="sub">上传阅读 PDF → 千问识别 → 生成可作答的机考风格 HTML</div>
   <div class="ping" id="pingState">正在检测云端…</div>
 </div>
 <div class="wrap">
   <section class="card">
     <h1>把雅思阅读 PDF 转成 HTML</h1>
-    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并在右侧实时预览。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
+    <p class="lead">一次可选择 1–3 个 PDF（通常每个 PDF 是一篇文章及题目）。AI 会把文章、题目、图片整合成一段机考风格的 HTML，并生成可直接作答的控件。千问 API Key 保存在云端，页面不会接触或显示 Key。</p>
     <input type="file" id="pdfFiles" accept="application/pdf,.pdf" multiple class="input">
     <div class="filelist" id="fileList">未选择文件。</div>
     <div class="row" style="margin-top:14px">
@@ -105,13 +113,13 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
         </div>
       </div>
       <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，右侧实时预览"></textarea>
-      <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。</div>
+      <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击下面缩略图可插入到光标处；下载时会自动替换为真实图片。作答控件按题型自动生成，不会写进源码。</div>
       <div class="image-strip" id="imageStrip"></div>
     </div>
     <div class="holder">
       <div class="panel-title">
-        <h2>预览</h2>
-        <span class="small muted" id="previewMeta"></span>
+        <h2>预览 · 可直接作答</h2>
+        <div class="actions"><span class="small muted" id="previewMeta"></span><button class="btn" id="resetAnswersBtn">重置作答</button></div>
       </div>
       <div id="preview"></div>
     </div>
@@ -184,6 +192,69 @@ function renderPassage(html, images = []) {
     n++; el.id = 'q' + n; el.dataset.qid = el.id; el.dataset.number = String(n); el.classList.add('q');
   });
   return doc.body.innerHTML;
+}
+function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
+
+/* 给语义化 HTML 注入可作答控件：预览与下载共用 */
+function injectControls(renderedHtml) {
+  const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
+  const blocks = [...doc.body.querySelectorAll('.q')];
+  blocks.forEach((b, i) => {
+    const id = b.id || ('q' + (i + 1));
+    b.id = id; b.dataset.qid = id; b.dataset.number = String(i + 1);
+    const type = (b.dataset.type || '').toLowerCase();
+    const ans = state.answers[id];
+    const liEls = [...b.querySelectorAll('.q-options li')];
+    const opts = liEls.map(li => (li.textContent || '').trim()).filter(Boolean).map(parseOption);
+    const choiceHtml = (list, inputType) => {
+      const checked = v => inputType === 'checkbox' ? (Array.isArray(ans) && ans.includes(v)) : (ans === v);
+      return '<div class="q-controls">' + list.map(o => {
+        const v = String(o.letter || o.text || o).trim();
+        const label = (o.letter && o.text) ? (o.letter + '. ' + o.text) : String(o.text || o);
+        return '<label class="q-choice"><input type="' + inputType + '" name="' + esc(id) + '" value="' + esc(v) + '"' + (checked(v) ? ' checked' : '') + ' data-qid="' + esc(id) + '"><span>' + esc(label) + '</span></label>';
+      }).join('') + '</div>';
+    };
+    const clearOptions = () => { const ul = b.querySelector('.q-options'); if (ul) ul.remove(); };
+    if (type === 'tfng' || type === 'ynng') {
+      clearOptions();
+      const list = type === 'tfng' ? ['TRUE','FALSE','NOT GIVEN'] : ['YES','NO','NOT GIVEN'];
+      b.insertAdjacentHTML('beforeend', choiceHtml(list.map(t => ({ letter: '', text: t })), 'radio'));
+    } else if ((type === 'mcq' || type === 'multiple') && opts.length) {
+      clearOptions();
+      b.insertAdjacentHTML('beforeend', choiceHtml(opts, type === 'multiple' ? 'checkbox' : 'radio'));
+    } else if (type === 'matching' && opts.length) {
+      clearOptions();
+      const sel = opts.map(o => { const v = o.letter || o.text; return '<option value="' + esc(v) + '"' + (ans === v ? ' selected' : '') + '>' + esc(o.letter ? o.letter + '. ' + o.text : o.text) + '</option>'; }).join('');
+      b.insertAdjacentHTML('beforeend', '<div class="q-controls"><select class="q-select" data-qid="' + esc(id) + '"><option value="">Select…</option>' + sel + '</select></div>');
+    } else {
+      const blanks = [...b.querySelectorAll('.q-blank')];
+      if (blanks.length) {
+        const arr = Array.isArray(ans) ? ans : [];
+        blanks.forEach((sp, k) => {
+          const inp = doc.createElement('input');
+          inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = id; inp.dataset.blank = String(k);
+          inp.setAttribute('value', arr[k] || ''); inp.placeholder = ' ';
+          sp.replaceWith(inp);
+        });
+      } else {
+        b.insertAdjacentHTML('beforeend', '<div class="q-controls"><input class="q-input" type="text" value="' + esc(typeof ans === 'string' ? ans : '') + '" placeholder="Type your answer" data-qid="' + esc(id) + '"></div>');
+      }
+    }
+  });
+  return doc.body.innerHTML;
+}
+function handleAnswer(e) {
+  const el = e.target.closest('[data-qid]');
+  if (!el) return;
+  const qid = el.dataset.qid;
+  if (el.classList.contains('q-input')) {
+    const inputs = [...document.querySelectorAll('#preview .q-input[data-qid="' + qid + '"]')];
+    state.answers[qid] = inputs.map(x => x.value);
+  } else if (el.type === 'checkbox') {
+    state.answers[qid] = [...document.querySelectorAll('#preview input[type="checkbox"][data-qid="' + qid + '"]:checked')].map(x => x.value);
+  } else {
+    state.answers[qid] = el.value;
+  }
 }
 
 /* ============ 大载荷分片 ============ */
@@ -273,7 +344,7 @@ async function readPdfs(files) {
 }
 
 /* ============ 预览与导出 ============ */
-const state = { images: [], pages: [] };
+const state = { images: [], pages: [], answers: {} };
 
 function buildPaperHtml(rendered) {
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -282,13 +353,13 @@ function buildPaperHtml(rendered) {
     const h = s.querySelector('h1,h2,h3');
     return '<button class="paper-tab' + (i === 0 ? ' active' : '') + '" data-idx="' + i + '">' + esc((h?.textContent || '').trim() || ('Passage ' + (i + 1))) + '</button>';
   }).join('');
-  return '<div class="paper-toolbar"><span class="paper-toolbar-title">IELTS Academic Reading Test</span><span class="paper-toolbar-note">机考风格预览</span></div>'
+  return '<div class="paper-toolbar"><span class="paper-toolbar-title">IELTS Academic Reading Test</span><span class="paper-toolbar-note">机考风格预览 · 可作答</span></div>'
     + '<div class="paper-tabs">' + tabs + '</div>'
     + '<div class="ielts-paper paper-scroll">' + doc.body.innerHTML + '</div>';
 }
 function renderPreview() {
   const raw = document.getElementById('htmlSource').value;
-  const rendered = renderPassage(raw, state.images);
+  const rendered = injectControls(renderPassage(raw, state.images));
   const host = document.getElementById('preview');
   host.innerHTML = buildPaperHtml(rendered);
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -304,6 +375,8 @@ function renderPreview() {
       host.scrollTop = Math.max(0, target.offsetTop - host.querySelector('.paper-toolbar').offsetHeight - tabBar.offsetHeight);
     }
   };
+  host.onchange = handleAnswer;
+  host.oninput = handleAnswer;
 }
 function renderImageStrip() {
   document.getElementById('imageStrip').innerHTML = state.images.map((img, i) =>
@@ -311,9 +384,9 @@ function renderImageStrip() {
   ).join('') || '<span class="small muted">未识别到图片</span>';
 }
 function fullHtmlForDownload() {
-  const rendered = renderPassage(document.getElementById('htmlSource').value, state.images);
+  const rendered = injectControls(renderPassage(document.getElementById('htmlSource').value, state.images));
   const css = document.getElementById('paperStyle').textContent;
-  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;padding:18px;background:#f5f7fa}\n.wrap{max-width:1000px;margin:0 auto}\n' + css + '\n</style>\n</head>\n<body>\n<div class="wrap">\n' + buildPaperHtml(rendered) + '\n</div>\n</body>\n</html>';
+  return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>IELTS Academic Reading Test</title>\n<style>\nbody{margin:0;padding:18px;background:#f5f7fa;font-family:Arial,sans-serif}\n.wrap{max-width:1000px;margin:0 auto}\n' + css + '\n</style>\n</head>\n<body>\n<div class="wrap">\n' + buildPaperHtml(rendered) + '\n</div>\n</body>\n</html>';
 }
 async function copyHtml() {
   const text = document.getElementById('htmlSource').value;
@@ -329,7 +402,7 @@ function downloadHtml() {
   a.download = 'IELTS-Reading-Test.html';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  toast('已下载完整 HTML（图片已内嵌）');
+  toast('已下载可作答的完整 HTML（图片已内嵌，保留当前作答）');
 }
 
 /* ============ 主流程 ============ */
@@ -342,7 +415,7 @@ async function convert() {
   try {
     document.getElementById('result').style.display = 'none';
     const { pages, images, fileMeta } = await readPdfs(files);
-    state.pages = pages; state.images = images;
+    state.pages = pages; state.images = images; state.answers = {};
     setStatus('已解析 ' + files.length + ' 个 PDF，共 ' + pages.length + ' 页、' + images.length + ' 张图片；正在让 AI 转成 HTML…', 50);
     const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta }, 52, 90);
     const html = String(r.html || '').trim();
@@ -350,7 +423,7 @@ async function convert() {
     document.getElementById('htmlSource').value = html;
     renderImageStrip(); renderPreview();
     document.getElementById('result').style.display = 'grid';
-    setStatus('完成：已生成 HTML（' + html.length + ' 字符）。可直接编辑、复制或下载。', 100);
+    setStatus('完成：已生成 HTML（' + html.length + ' 字符），可直接作答、编辑、复制或下载。', 100);
     toast('AI 已生成 HTML');
   } catch (e) {
     setStatus('转换失败：' + e.message, 0);
@@ -364,7 +437,7 @@ function clearAll() {
   document.getElementById('result').style.display = 'none';
   document.getElementById('status').style.display = 'none';
   document.getElementById('progress').style.width = '0%';
-  state.images = []; state.pages = [];
+  state.images = []; state.pages = []; state.answers = {};
 }
 
 /* ============ 事件绑定 ============ */
@@ -378,6 +451,7 @@ document.getElementById('convertBtn').onclick = convert;
 document.getElementById('clearBtn').onclick = clearAll;
 document.getElementById('copyBtn').onclick = copyHtml;
 document.getElementById('downloadBtn').onclick = downloadHtml;
+document.getElementById('resetAnswersBtn').onclick = () => { state.answers = {}; renderPreview(); toast('已清空所有作答'); };
 document.getElementById('htmlSource').oninput = renderPreview;
 document.getElementById('imageStrip').onclick = e => {
   const img = e.target.closest('[data-marker]'); if (!img) return;
