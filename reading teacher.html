@@ -84,6 +84,48 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .review-item{border:1px solid var(--line);border-radius:7px;padding:8px;cursor:pointer;text-align:left;background:#fff}
 .review-item.answered{background:#e7f1fb}.review-item.flagged{outline:2px solid var(--amber)}
 @media(max-width:900px){.exam-shell{grid-template-columns:1fr;height:auto}.exam-main,.exam-side{min-height:420px}.cols-4{grid-template-columns:1fr 1fr}.cols-3{grid-template-columns:1fr 1fr}}
+/* ===== IELTS 机考阅读试卷样式 ===== */
+.ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff}
+.ielts-paper .passage{padding:2px 0 20px}
+.ielts-paper .passage+.passage{border-top:1px dashed var(--paper-line);margin-top:18px;padding-top:18px}
+.ielts-paper .passage-head{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .passage-title{font-size:21px;line-height:1.3;color:var(--paper-blue);margin:0;font-weight:700}
+.ielts-paper .passage-kicker{margin:4px 0 0;font-size:12px;letter-spacing:.4px;color:#6b7a8d;text-transform:uppercase}
+.ielts-paper .passage-body{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:15px;line-height:1.8}
+.ielts-paper .passage-body p{margin:0 0 13px}
+.ielts-paper .passage-body h3{font-family:Arial,"PingFang SC",sans-serif;font-size:16px;color:var(--paper-blue)}
+.ielts-paper .figure{margin:14px 0;text-align:center}
+.ielts-paper .figure img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px}
+.ielts-paper .paper-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid #b9c7d4;padding:7px 10px;vertical-align:top}
+.ielts-paper .paper-table th{background:#eef4f9;color:#274c6b;font-weight:700}
+.ielts-paper .questions{margin-top:22px;padding-top:14px;border-top:1px solid var(--paper-line)}
+.ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 10px}
+.ielts-paper .q{position:relative;margin:8px 0;padding:10px 12px 10px 48px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
+.ielts-paper .q::before{content:attr(data-number);position:absolute;left:10px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
+.ielts-paper .q:hover{border-color:#b9d3e8;background:#fafcfe}
+.ielts-paper .q.current{border-color:#e6b455;background:#fff9e9;box-shadow:0 0 0 2px rgba(230,180,85,.18)}
+.ielts-paper .q p{margin:0 0 6px}
+.ielts-paper .q-blank{display:inline-block;min-width:76px;border-bottom:1px solid #44566a;margin:0 4px;vertical-align:baseline}
+.ielts-paper .q-options{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.ielts-paper .q-options li{border:1px solid #d9e3ec;border-radius:5px;padding:5px 10px;background:#fbfdff;font-size:14px}
+.ielts-paper .q-options.q-options-inline{display:flex;flex-wrap:wrap;gap:6px}
+.ielts-paper .q-options.q-options-inline li{min-width:118px;text-align:center;font-weight:700;letter-spacing:.3px}
+.ielts-paper .inline-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.ielts-paper .inline-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9e3ec;border-radius:18px;padding:5px 11px;background:#fff;cursor:pointer;font-size:13px}
+.ielts-paper .inline-choice:hover{border-color:var(--paper-blue);background:#f2f8fd}
+.ielts-paper .inline-choice input{margin:0;accent-color:var(--paper-blue)}
+.ielts-paper .inline-input{border:0;border-bottom:1px solid #44566a;border-radius:0;background:transparent;padding:4px 2px;min-width:140px;font:inherit;color:var(--paper-ink)}
+.ielts-paper .inline-input:focus{outline:none;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .inline-select{border:1px solid #b9c7d4;border-radius:5px;padding:5px 8px;background:#fff;font:inherit;max-width:280px}
+.ielts-paper .inline-q .q-blank{display:none}
+.paper-toolbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:#17324d;color:#fff;border-radius:8px 8px 0 0}
+.paper-toolbar-title{font-weight:700}.paper-toolbar-time{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border:1px solid #d9e3ec;border-top:0}
+.paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
+.paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
+.paper-scroll{border:1px solid #d9e3ec;border-top:0;border-radius:0 0 8px 8px;padding:18px 22px;background:#fff}
+@media(max-width:700px){.paper-scroll{padding:12px}.ielts-paper .q{padding-left:42px}}
 
 </style>
 </head>
@@ -125,7 +167,12 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
           <div class="panel"><h2>文章与图片</h2><button class="btn sm" id="addPassageBtn">+ 新增文章</button><div id="passageEditor" style="margin-top:10px"></div></div>
         </div>
         <div>
-          <div class="panel"><div class="panel-title"><h2>题目编辑</h2><button class="btn sm" id="addQuestionBtn">+ 新增题目</button></div><div id="questionEditor"></div></div>
+          <div class="panel" id="questionPanel"><div class="panel-title"><h2>题目编辑</h2><button class="btn sm" id="addQuestionBtn">+ 新增题目</button></div><div id="questionEditor"></div></div>
+          <div class="panel" id="htmlPanel" style="display:none">
+            <div class="panel-title"><h2>整页 HTML 源码</h2><button class="btn sm" id="applyHtmlBtn">应用修改</button></div>
+            <textarea id="htmlSource" class="textarea" spellcheck="false" style="min-height:540px;font:12px/1.5 Consolas,Menlo,monospace"></textarea>
+            <div class="small muted" style="margin-top:8px">题目与文章都在同一段 HTML 中。这里可以直接微调 AI 生成的 HTML，修改后会自动刷新预览；保存时会一并写入题库。</div>
+          </div>
         </div>
       </div>
       <div class="panel" style="margin-top:12px"><h2>预览</h2><div class="preview-box" id="contentPreview"></div></div>
@@ -179,35 +226,31 @@ function showModal(html) { const m = document.getElementById('modal'); m.innerHT
 function hideModal() { document.getElementById('modal').classList.remove('show'); }
 function band(score, total) { if (!total) return 0; const scaled = Math.round(score / total * 40); return [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5],[2,2],[1,1],[0,0]].find(([min]) => scaled >= min)[1]; }
 function sanitizeHtml(html) {
-  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TR','TH','TD','BR','HR','DIV','SPAN','IMG','SUP','SUB']);
+  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
+  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
-    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','id','colspan','rowspan','data-passage','data-number','data-qid','data-type'].includes(n); if (!ok) child.removeAttribute(a.name); });
+    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-'); if (!ok) child.removeAttribute(a.name); });
     clean(child);
   }); };
   clean(doc.body); return doc.body.innerHTML;
 }
-function renderPassage(html, images = []) { return sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; }); }
+function renderPassage(html, images = []) {
+  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; });
+  const doc = new DOMParser().parseFromString(s, 'text/html');
+  let n = 0;
+  doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
+    if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
+    n++; el.id = 'q' + n; el.dataset.qid = el.id; el.dataset.number = String(n); el.classList.add('q');
+  });
+  return doc.body.innerHTML;
+}
 function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+)$/); return m ? { letter: m[1], text: m[2] } : { letter: '', text: String(o) }; }
 function asArray(v) { if (Array.isArray(v)) return v.map(String); if (v === undefined || v === null || v === '') return []; return [String(v)]; }
 
 /* ========================= 路由 ========================= */
-function route() {
-  const hash = location.hash || '#home';
-  const name = hash.replace(/^#/, '').split('&')[0];
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
-  const map = { home: 'view-home', teacher: 'view-teacher', select: 'view-select', grade: 'view-grade', exam: 'view-exam' };
-  const el = document.getElementById(map[name] || 'view-home');
-  el.classList.add('active');
-  if (name === 'teacher') teacherInit();
-  if (name === 'select') selectInit();
-  if (name === 'grade') gradeInit();
-  if (name === 'exam') examInit();
-}
-window.addEventListener('hashchange', route);
-
 /* ========================= 管理员登录 ========================= */
 function requireAdmin(cb) {
   if (localStorage.getItem('ielts_admin') === '1') { cb(); return; }
@@ -278,7 +321,7 @@ async function selectTest(id, stateRef = T) {
     const data = await api('test.get', { id: stateRef.testId });
     T.content = normalizeContent(data.content); T.answers = data.answers || {}; T.images = T.content.images || [];
     document.getElementById('paperTitle').value = T.content.title || ''; document.getElementById('paperInstructions').value = T.content.instructions || '';
-    renderPassageEditor(); renderQuestionEditor(); renderPreview();
+    renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
   } else {
     document.getElementById('selMeta').textContent = test?.hasContent ? `Vol ${vol.number} · Test ${test.number} · ${test.questionCount} 题` : `Vol ${vol.number} · Test ${test.number} · 空题库`;
   }
@@ -296,6 +339,12 @@ function bindTeacher() {
   document.getElementById('parseStructuredBtn').onclick = parsePdf;
   document.getElementById('generateAnswersBtn').onclick = generateAnswers;
   document.getElementById('saveBtn').onclick = saveTest;
+  document.getElementById('htmlSource').oninput = e => { T.content.fullHtml = e.target.value; renderPreview(); };
+  document.getElementById('applyHtmlBtn').onclick = () => {
+    T.content = buildContentFromHtml(document.getElementById('htmlSource').value, T.images);
+    T.content.title = document.getElementById('paperTitle').value || T.content.title;
+    syncEditorPanels(); renderPreview(); toast('HTML 已应用，题号已重新编号');
+  };
   document.getElementById('addPassageBtn').onclick = () => { T.content.passages.push({ id:'p'+(T.content.passages.length+1), title:'Reading Passage '+(T.content.passages.length+1), html:'' }); renderPassageEditor(); renderQuestionEditor(); renderPreview(); };
   document.getElementById('addQuestionBtn').onclick = () => { const id='q'+Date.now().toString(36); T.content.questions.push({ id, number:T.content.questions.length+1, type:'completion', passageId:T.content.passages[0]?.id||'p1', prompt:'', options:[], answer:[] }); renderQuestionEditor(); renderPreview(); };
   document.getElementById('paperTitle').oninput = e => { T.content.title = e.target.value; };
@@ -342,9 +391,34 @@ function renderQuestionEditor() {
     else q[f]=t.value; renderPreview(); };
   host.onclick = e => { const d=e.target.closest('[data-del-q]'); if (d) { T.content.questions.splice(Number(d.dataset.delQ),1); renderQuestionEditor(); renderPreview(); } };
 }
+function previewControls(q) {
+  const type=q?.type||'completion';
+  const opts=(q?.options||[]).map(o=>parseOption(o)).filter(x=>x.text);
+  const tfng=type==='tfng'?['True','False','Not Given']:type==='ynng'?['Yes','No','Not Given']:null;
+  if (tfng || (opts.length && ['mcq','matching'].includes(type))) {
+    const list=tfng||opts.map(o=>o.text);
+    return `<div class="inline-controls">${list.map(x=>`<label class="inline-choice"><input type="radio" disabled> ${esc(x)}</label>`).join('')}</div>`;
+  }
+  if (type==='multiple' && opts.length) return `<div class="inline-controls">${opts.map(o=>`<label class="inline-choice"><input type="checkbox" disabled> ${esc(o.text)}</label>`).join('')}</div>`;
+  return `<div class="inline-controls"><input class="inline-input" disabled placeholder="Type your answer"></div>`;
+}
+function syncEditorPanels() {
+  const htmlMode=!!(T.content.htmlMode&&T.content.fullHtml);
+  document.getElementById('questionPanel').style.display=htmlMode?'none':'';
+  document.getElementById('htmlPanel').style.display=htmlMode?'':'none';
+  if (htmlMode) document.getElementById('htmlSource').value=T.content.fullHtml||'';
+}
 function renderPreview() {
   const c=T.content;
-  if (c.htmlMode && c.fullHtml) { document.getElementById('contentPreview').innerHTML=renderPassage(c.fullHtml,T.images); return; }
+  if (c.htmlMode && c.fullHtml) {
+    const doc=new DOMParser().parseFromString(renderPassage(c.fullHtml,T.images),'text/html');
+    doc.querySelectorAll('.q').forEach((el,i)=>el.insertAdjacentHTML('beforeend',previewControls(c.questions[i]||{})));
+    const tabs=(c.passages||[]).map((p,i)=>`<button class="paper-tab ${i===0?'active':''}" data-scroll="${esc(p.id||'p'+(i+1))}">Passage ${i+1}</button>`).join('');
+    document.getElementById('contentPreview').innerHTML=`<div class="paper-toolbar"><span class="paper-toolbar-title">${esc(c.title||'IELTS Academic Reading Test')}</span><span class="paper-toolbar-time">60:00</span></div><div class="paper-tabs">${tabs}</div><div class="ielts-paper paper-scroll" id="paperPreviewBody">${doc.body.innerHTML}</div>`;
+    const tabBar=document.querySelector('#contentPreview .paper-tabs');
+    tabBar.onclick=e=>{ const b=e.target.closest('[data-scroll]'); if(!b)return; const target=document.querySelector('#paperPreviewBody section[data-passage="'+CSS.escape(b.dataset.scroll)+'"]'); if(target){tabBar.querySelectorAll('.paper-tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');target.scrollIntoView({block:'start',behavior:'smooth'});} };
+    return;
+  }
   const passages=c.passages.map(p=>`<section><h3>${esc(p.title)}</h3>${renderPassage(p.html,T.images)}</section>`).join('<hr>');
   const qs=c.questions.map(q=>`<div style="margin-bottom:12px"><strong>${q.number}. ${esc(q.prompt)}</strong><div class="small muted">${TYPE_LABELS[q.type]||q.type}</div>${q.context?`<div class="small">${esc(q.context)}</div>`:''}<div class="small">${(q.options||[]).map(o=>`<div>${esc(o)}</div>`).join('')}</div><div class="small" style="color:var(--green)">正确答案：${esc((q.answer||[]).join(' / ')||'未设置')}</div></div>`).join('');
   document.getElementById('contentPreview').innerHTML = (passages||'<p class="muted">暂无文章</p>')+'<hr><h3>Questions</h3>'+(qs||'<p class="muted">暂无题目</p>');
@@ -421,7 +495,7 @@ function applyContent(content, images, status) {
   T.content=normalizeContent(content); T.content.images=images; insertImageMarkers(T.content,images);
   T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
   document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
-  renderPassageEditor(); renderQuestionEditor(); renderPreview();
+  renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
   setParseStatus(status,100);
 }
 async function parsePdfHtml() {
@@ -436,7 +510,7 @@ async function parsePdfHtml() {
     T.content=buildContentFromHtml(html,images,fileMeta);
     T.answers=Object.fromEntries(T.content.questions.map(q=>[q.id,q.answer||[]]));
     document.getElementById('paperTitle').value=T.content.title||''; document.getElementById('paperInstructions').value=T.content.instructions||'';
-    renderPassageEditor(); renderQuestionEditor(); renderPreview();
+    renderPassageEditor(); renderQuestionEditor(); renderPreview(); syncEditorPanels();
     setParseStatus(`完成：${T.content.passages.length} 篇文章，${T.content.questions.length} 道题，${T.images.length} 张图片；题目已内联在文章中。`,100);
   } catch(e) { setParseStatus('解析失败：'+e.message,0); toast(e.message,true); }
 }
