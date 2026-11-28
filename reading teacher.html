@@ -163,7 +163,7 @@ async function api(action, payload = {}) {
   if (studentToken && !body.token) body.token = studentToken;
   let res;
   try {
-    res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action }, body)) });
+    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action }, body)) });
   } catch (e) { throw new Error('无法连接云函数，请检查 API 地址：' + e.message); }
   const text = await res.text();
   let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
