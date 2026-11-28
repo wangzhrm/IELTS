@@ -141,13 +141,10 @@ table.data tr.current{background:#eef6ff}
 .paper-scroll{background:#fff}
 @media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
 </style>
+<link rel="stylesheet" href="ielts-common.css?v=20261129a">
 </head>
-<body>
-<div class="topbar">
-  <div class="brand">IELTS Reading · 批改</div>
-  <div class="sub">查看答卷 · 核对答案 · 评分发布</div>
-  <nav><a href="reading convert.html">转换</a><a href="reading manage.html">管理</a><a href="reading exam.html">学生端</a><a href="reading grading.html">批改</a></nav>
-</div>
+<body data-ielts-mode="teacher" data-ielts-page="grading">
+<div id="ieltsNav"></div>
 <div class="wrap">
 
 <section class="card">
@@ -174,6 +171,7 @@ table.data tr.current{background:#eef6ff}
 
 </div>
 <div class="toast" id="toast"></div>
+<script src="ielts-common.js?v=20261129a"></script>
 <script>
 
 'use strict';
@@ -796,7 +794,7 @@ document.getElementById('studentBody').onclick = e => {
 document.getElementById('previewGrading').onchange = e => { if (e.target.classList.contains('score-check')) updateScore(); };
 document.getElementById('saveGradeBtn').onclick = saveGrade;
 document.getElementById('reloadBtn').onclick = loadExams;
-loadExams();
+IELTSAuth.require(loadExams);
 
 </script>
 </body>
