@@ -1,0 +1,23 @@
+:root{--ielts-nav-bg:#12283f;--ielts-nav-ink:#fff;--ielts-nav-muted:#bcd3e8;--ielts-nav-accent:#5fb0ff}
+.ielts-nav{position:sticky;top:0;z-index:80;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:11px 20px;background:var(--ielts-nav-bg);color:var(--ielts-nav-ink);box-shadow:0 2px 12px rgba(0,0,0,.16)}
+.ielts-nav .brand{font-size:17px;font-weight:700;letter-spacing:.2px;white-space:nowrap}
+.ielts-nav .sub{font-size:12px;color:var(--ielts-nav-muted)}
+.ielts-nav nav{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ielts-nav nav a{display:inline-block;padding:6px 11px;border-radius:6px;color:#dcebf8;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
+.ielts-nav nav a:hover{background:rgba(255,255,255,.12);color:#fff}
+.ielts-nav nav a.active{background:var(--ielts-nav-accent);color:#0d2338}
+.ielts-nav .auth-state{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ielts-nav-muted)}
+.ielts-nav .auth-state button{border:1px solid rgba(255,255,255,.32);background:transparent;color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12px;font-weight:600}
+.ielts-nav .auth-state button:hover{background:rgba(255,255,255,.14)}
+.ielts-auth-gate{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,19,32,.72);backdrop-filter:blur(3px)}
+.ielts-auth-card{width:100%;max-width:380px;background:#fff;color:#16212e;border-radius:14px;padding:26px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.ielts-auth-card h2{margin:0 0 6px;font-size:20px}
+.ielts-auth-card p{margin:0 0 18px;color:#6b7a8d;font-size:13px}
+.ielts-auth-card label{display:block;margin-bottom:12px;font-size:12px;color:#6b7a8d}
+.ielts-auth-card input{width:100%;margin-top:5px;border:1px solid #dfe6ee;border-radius:7px;padding:10px 11px;font-size:14px;color:#16212e;background:#fff}
+.ielts-auth-card input:focus{outline:2px solid #bcd8f2;border-color:#1769aa}
+.ielts-auth-card button{width:100%;margin-top:6px;border:0;border-radius:7px;padding:11px;background:#1769aa;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.ielts-auth-card button:hover{background:#115b96}
+.ielts-auth-card button:disabled{opacity:.6;cursor:wait}
+.ielts-auth-error{margin-top:10px;min-height:18px;color:#c0392b;font-size:12px}
+@media(max-width:760px){.ielts-nav{padding:10px 12px;gap:8px}.ielts-nav .sub{display:none}.ielts-nav nav{margin-left:0;width:100%}.ielts-nav nav a{padding:5px 8px;font-size:12px}}
