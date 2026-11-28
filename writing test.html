@@ -549,7 +549,7 @@
 <main class="container">
   <section id="studentLoginCard" class="card student-auth-card" style="display:none;">
     <h2>Student Login</h2>
-    <p class="reminder">Use the username and password provided by your teacher to start this Writing test.</p>
+    <p class="reminder">Use the same username and password as the Reading system (shared student accounts) to start this Writing test.</p>
     <label for="writingLoginUser">Username</label>
     <input id="writingLoginUser" type="text" autocomplete="username">
     <label for="writingLoginPwd">Password</label>
@@ -627,6 +627,7 @@
   <!-- STUDENT TEST MODE -->
   <div id="lockedNote" class="locked-overlay-note">
     Type your <strong>name</strong> at the top, then click <strong>Start</strong> to begin your 60-minute IELTS test. The questions will appear only after you click Start. Once started, the timer counts down automatically and cannot be paused or extended.
+    <button id="switchStudentBtn" type="button" class="secondary" style="display:none;margin-top:12px;">Switch student / 重新登录</button>
   </div>
 
   <div id="testContent" class="locked"></div>
@@ -692,6 +693,7 @@
   const writingLoginPwd = document.getElementById('writingLoginPwd');
   const writingLoginBtn = document.getElementById('writingLoginBtn');
   const writingLoginError = document.getElementById('writingLoginError');
+  const switchStudentBtn = document.getElementById('switchStudentBtn');
   const studentAdminSection = document.getElementById('studentAdminSection');
   const wStuName = document.getElementById('wStuName');
   const wStuUser = document.getElementById('wStuUser');
@@ -1236,6 +1238,7 @@
     submitBtn.disabled = false;
     testContent.classList.remove('locked');
     lockedNote.style.display = 'none';
+    if (switchStudentBtn) switchStudentBtn.style.display = 'none';
     updateTimerDisplay();
     timerInterval = setInterval(() => {
       remainingSeconds -= 1;
@@ -1447,6 +1450,7 @@
     studentLoginCard.style.display = 'none';
     lockedNote.style.display = 'block';
     startBtn.disabled = false;
+    if (!testStarted && switchStudentBtn) switchStudentBtn.style.display = 'inline-block';
   }
 
   async function initStudentLogin() {
@@ -1474,6 +1478,18 @@
         writingLoginBtn.textContent = 'Login & Continue';
       }
     };
+    if (switchStudentBtn) {
+      switchStudentBtn.onclick = async () => {
+        const oldToken = localStorage.getItem(WRITING_SESSION_KEY);
+        localStorage.removeItem(WRITING_SESSION_KEY);
+        if (oldToken) {
+          try { await IELTSAuth.api('writing.logout', { token: oldToken }); } catch (_) {}
+        }
+        // Reload with a cache-buster so no stale session or cached page state survives.
+        const sep = location.href.includes('?') ? '&' : '?';
+        location.href = location.href.split('#')[0] + sep + '_relogin=' + Date.now();
+      };
+    }
     const savedToken = localStorage.getItem(WRITING_SESSION_KEY);
     if (savedToken) {
       try {
