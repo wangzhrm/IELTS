@@ -510,9 +510,24 @@
   body.submitted .writing-section .task-panel { border-bottom: 1px solid #cbd5e1; }
   @media print { .ielts-footer { display: none !important; } }
   @media (max-width: 1024px) { .writing-section textarea.writing-area { min-height: 320px; } }
+
+  .student-auth-card { max-width: 520px; margin: 28px auto; }
+  .student-auth-card h2 { margin-top: 0; }
+  .student-auth-card label { display: block; font-weight: 700; margin: 12px 0 4px; }
+  .student-auth-card input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+  .student-auth-card button { margin-top: 16px; }
+  .student-auth-error { color: var(--bad, #991b1b); min-height: 20px; margin-top: 8px; }
+  .stu-admin-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  .stu-admin-table th, .stu-admin-table td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+  .stu-admin-table th { background: #f5f7fa; }
+  .stu-admin-field { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+  .stu-admin-field label { display: block; font-weight: 700; margin-bottom: 4px; }
+  .stu-admin-field input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
 </style>
+<link rel="stylesheet" href="ielts-common.css?v=20261129b">
 </head>
-<body>
+<body data-ielts-mode="teacher" data-ielts-group="writing" data-ielts-page="writing-test">
+<div id="ieltsNav"></div>
 
 <header class="topbar">
   <div class="top-left">
@@ -532,6 +547,17 @@
 </header>
 
 <main class="container">
+  <section id="studentLoginCard" class="card student-auth-card" style="display:none;">
+    <h2>Student Login</h2>
+    <p class="reminder">Use the username and password provided by your teacher to start this Writing test.</p>
+    <label for="writingLoginUser">Username</label>
+    <input id="writingLoginUser" type="text" autocomplete="username">
+    <label for="writingLoginPwd">Password</label>
+    <input id="writingLoginPwd" type="password" autocomplete="current-password">
+    <button id="writingLoginBtn" type="button">Login &amp; Continue</button>
+    <div id="writingLoginError" class="student-auth-error"></div>
+  </section>
+
   <div id="statusBanner" class="status-banner">
     <span id="statusText"></span>
     <button id="pdfBtn" type="button" class="secondary" style="display:none;">Print / Save as PDF</button>
@@ -583,6 +609,21 @@
     </div>
   </section>
 
+  <section id="studentAdminSection" class="card" style="display:none;margin-top:16px;">
+    <h2 style="margin-top:0;">Student Accounts (Shared with Reading)</h2>
+    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system.</p>
+    <div class="stu-admin-field">
+      <div><label for="wStuName">Name</label><input id="wStuName" type="text" placeholder="e.g. Zhang San"></div>
+      <div><label for="wStuUser">Username</label><input id="wStuUser" type="text" placeholder="Login username"></div>
+      <div><label for="wStuPwd">Password</label><input id="wStuPwd" type="text" placeholder="Login password"></div>
+    </div>
+    <div style="margin-top:12px;"><button id="wStuAddBtn" type="button">Add Student</button> <span id="wStuStatus" style="color:var(--muted);"></span></div>
+    <table class="stu-admin-table">
+      <thead><tr><th>Name</th><th>Username</th><th style="width:180px;">Action</th></tr></thead>
+      <tbody id="wStuBody"></tbody>
+    </table>
+  </section>
+
   <!-- STUDENT TEST MODE -->
   <div id="lockedNote" class="locked-overlay-note">
     Type your <strong>name</strong> at the top, then click <strong>Start</strong> to begin your 60-minute IELTS test. The questions will appear only after you click Start. Once started, the timer counts down automatically and cannot be paused or extended.
@@ -608,6 +649,7 @@
   <div id="subStatus" style="color:var(--muted);"></div>
 </section>
 
+<script src="ielts-common.js?v=20261129b"></script>
 <script>
 (function() {
   const DB_BASE = 'https://civil-prawn-d0gflguvzee35fad8.api.tcloudbasegateway.com/v1/rdb/rest';
@@ -645,6 +687,19 @@
   const studentNameInput = document.getElementById('studentName');
   const reviewDot = document.getElementById('reviewDot');
   const reviewPanel = document.getElementById('reviewPanel');
+  const studentLoginCard = document.getElementById('studentLoginCard');
+  const writingLoginUser = document.getElementById('writingLoginUser');
+  const writingLoginPwd = document.getElementById('writingLoginPwd');
+  const writingLoginBtn = document.getElementById('writingLoginBtn');
+  const writingLoginError = document.getElementById('writingLoginError');
+  const studentAdminSection = document.getElementById('studentAdminSection');
+  const wStuName = document.getElementById('wStuName');
+  const wStuUser = document.getElementById('wStuUser');
+  const wStuPwd = document.getElementById('wStuPwd');
+  const wStuBody = document.getElementById('wStuBody');
+  const wStuStatus = document.getElementById('wStuStatus');
+  const WRITING_SESSION_KEY = 'ielts_writing_session';
+  let editingStudentId = null;
 
   async function dbRequest(path, method = 'GET', body = null) {
     const res = await fetch(`${DB_BASE}/${path}`, {
@@ -662,6 +717,12 @@
       throw new Error((json && (json.message || json.error || json.msg)) || `HTTP ${res.status}`);
     }
     return json;
+  }
+
+  async function teacherApi(action, payload = {}) {
+    const token = IELTSAuth.token;
+    if (!token) throw new Error('请先登录老师账号');
+    return IELTSAuth.api(action, Object.assign({ teacherToken: token }, payload));
   }
 
   function esc(s) {
@@ -1305,15 +1366,128 @@
   document.getElementById('refreshSubsBtn').onclick = loadSubmissions;
   document.getElementById('clearReviewHighlightBtn').onclick = clearStudentBlueHighlights;
 
-  reviewDot.onclick = async () => {
-    if (!adminUnlocked) {
-      const pwd = prompt('Enter password:');
-      if (pwd !== 'wang123') {
-        if (pwd !== null) alert('Incorrect password.');
-        return;
-      }
-      adminUnlocked = true;
+  function renderWritingStudents(students) {
+    if (!students.length) {
+      wStuBody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">No students yet.</td></tr>';
+      return;
     }
+    wStuBody.innerHTML = students.map(s => `
+      <tr>
+        <td>${esc(s.name || '')}</td>
+        <td>${esc(s.username || '')}</td>
+        <td>
+          <button type="button" class="secondary" data-edit="${esc(s.id)}" data-name="${esc(s.name || '')}" data-username="${esc(s.username || '')}">Edit</button>
+          <button type="button" class="secondary" data-del="${esc(s.id)}">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function loadWritingStudents() {
+    try {
+      const data = await teacherApi('students.list');
+      renderWritingStudents(data.students || []);
+      wStuStatus.textContent = '';
+    } catch (err) {
+      wStuStatus.textContent = err.message;
+    }
+  }
+
+  async function saveWritingStudent() {
+    const name = wStuName.value.trim();
+    const username = wStuUser.value.trim();
+    const password = wStuPwd.value;
+    if (!username || (!editingStudentId && !password)) {
+      wStuStatus.textContent = 'Username and password are required.';
+      return;
+    }
+    try {
+      if (editingStudentId) {
+        await teacherApi('students.update', { id: editingStudentId, name, username, password });
+      } else {
+        await teacherApi('students.add', { name, username, password });
+      }
+      wStuName.value = ''; wStuUser.value = ''; wStuPwd.value = '';
+      editingStudentId = null;
+      await loadWritingStudents();
+      wStuStatus.textContent = 'Saved.';
+    } catch (err) {
+      wStuStatus.textContent = err.message;
+    }
+  }
+
+  function bindStudentAdmin() {
+    studentAdminSection.style.display = 'block';
+    document.getElementById('wStuAddBtn').onclick = saveWritingStudent;
+    wStuBody.onclick = async e => {
+      const edit = e.target.closest('[data-edit]');
+      const del = e.target.closest('[data-del]');
+      if (edit) {
+        editingStudentId = edit.dataset.edit;
+        wStuName.value = edit.dataset.name || '';
+        wStuUser.value = edit.dataset.username || '';
+        wStuPwd.value = '';
+        document.getElementById('wStuAddBtn').textContent = 'Save Changes';
+      }
+      if (del && confirm('Delete this student?')) {
+        try {
+          await teacherApi('students.delete', { id: del.dataset.del });
+          await loadWritingStudents();
+        } catch (err) { wStuStatus.textContent = err.message; }
+      }
+    };
+    loadWritingStudents();
+  }
+
+  function applyWritingStudent(name, token) {
+    studentName = name || '';
+    studentNameInput.value = studentName;
+    studentNameInput.disabled = true;
+    localStorage.setItem(WRITING_SESSION_KEY, token);
+    studentLoginCard.style.display = 'none';
+    lockedNote.style.display = 'block';
+    startBtn.disabled = false;
+  }
+
+  async function initStudentLogin() {
+    studentLoginCard.style.display = 'block';
+    nameWrap.style.display = 'none';
+    startBtn.disabled = true;
+    lockedNote.style.display = 'none';
+    testContent.classList.add('locked');
+    writingLoginBtn.onclick = async () => {
+      writingLoginError.textContent = '';
+      writingLoginBtn.disabled = true;
+      writingLoginBtn.textContent = 'Logging in…';
+      try {
+        const data = await IELTSAuth.api('writing.login', {
+          username: writingLoginUser.value.trim(),
+          password: writingLoginPwd.value
+        });
+        writingLoginPwd.value = '';
+        applyWritingStudent(data.name, data.token);
+        await initPaperFromUrl(paperId);
+      } catch (err) {
+        writingLoginError.textContent = err.message || 'Login failed';
+      } finally {
+        writingLoginBtn.disabled = false;
+        writingLoginBtn.textContent = 'Login & Continue';
+      }
+    };
+    const savedToken = localStorage.getItem(WRITING_SESSION_KEY);
+    if (savedToken) {
+      try {
+        const data = await IELTSAuth.api('writing.verify', { token: savedToken });
+        applyWritingStudent(data.name, savedToken);
+        await initPaperFromUrl(paperId);
+      } catch (_) {
+        localStorage.removeItem(WRITING_SESSION_KEY);
+      }
+    }
+  }
+
+  reviewDot.onclick = async () => {
+    adminUnlocked = true;
     const isOpen = reviewPanel.style.display === 'block';
     if (isOpen) {
       reviewPanel.style.display = 'none';
@@ -1330,11 +1504,14 @@
   if (paperId) {
     document.body.classList.add('student-mode');
     startBtn.disabled = true;
-    initPaperFromUrl(paperId);
+    initStudentLogin();
   } else {
     nameWrap.style.display = 'none';
-    initBuilder().catch(err => {
-      document.getElementById('builderStatus').textContent = 'Could not load database structure: ' + err.message;
+    IELTSAuth.require(() => {
+      initBuilder().catch(err => {
+        document.getElementById('builderStatus').textContent = 'Could not load database structure: ' + err.message;
+      });
+      bindStudentAdmin();
     });
   }
 })();
