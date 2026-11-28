@@ -357,6 +357,16 @@ function injectControls(renderedHtml) {
       if (firstP) firstP.insertAdjacentHTML('afterbegin', '<span class="q-num">' + esc(b.dataset.number || String(i + 1)) + '.</span> ');
     }
   });
+  // 笔记 / 摘要 / 表格里的空格：不在任何 .q 内，需单独转成输入框，框内显示题号
+  doc.body.querySelectorAll('.q-blank').forEach((sp, k) => {
+    const num = sp.dataset.number || sp.textContent.trim() || String(k + 1);
+    const qid = 'blank' + num;
+    const inp = doc.createElement('input');
+    inp.type = 'text'; inp.className = 'q-input'; inp.dataset.qid = qid; inp.dataset.blank = '0'; inp.dataset.number = num;
+    inp.setAttribute('value', typeof state.answers[qid] === 'string' ? state.answers[qid] : '');
+    inp.placeholder = String(num);
+    sp.replaceWith(inp);
+  });
   return doc.body.innerHTML;
 }
 function handleAnswer(e) {
@@ -500,12 +510,18 @@ function buildPaperHtml(rendered) {
     const qs = [...s.querySelectorAll('.questions')].map(q => q.outerHTML).join('');
     return '<div class="passage" data-passage="' + esc(s.dataset.passage || '') + '">' + qs + '</div>';
   }).join('');
-  // 底部题号导航
-  const allQ = [...doc.body.querySelectorAll('.q')];
-  const navBtns = allQ.map((q, i) => {
-    const n = q.dataset.number || String(i + 1);
-    return '<button type="button" data-qid="' + esc(q.id || ('q' + (i + 1))) + '"' + (i === 0 ? ' class="active"' : '') + '>' + esc(n) + '</button>';
-  }).join('');
+  // 底部题号导航：包含 .q 题与笔记填空空格（框内题号），按题号排序
+  const navItems = [];
+  doc.body.querySelectorAll('.q').forEach(q => {
+    navItems.push({ n: Number(q.dataset.number) || 0, qid: q.id || 'q' });
+  });
+  doc.body.querySelectorAll('input.q-input[data-qid^="blank"]').forEach(inp => {
+    navItems.push({ n: Number(inp.dataset.number) || 0, qid: inp.dataset.qid });
+  });
+  navItems.sort((a, b) => a.n - b.n);
+  const navBtns = navItems.map((it, i) =>
+    '<button type="button" data-qid="' + esc(it.qid) + '"' + (i === 0 ? ' class="active"' : '') + '>' + esc(it.n || '?') + '</button>'
+  ).join('');
   const pageCount = sections.length || 1;
   const topbar = '<div class="exam-topbar"><span class="exam-id">考号：IELTS Reader</span><span class="exam-time">60 minutes</span><span class="exam-tool">☰</span><span class="exam-saved">Saved</span></div>';
   const body = '<div class="exam-body"><div class="exam-left">' + leftHtml + '</div><div class="exam-right">' + rightHtml + '</div></div>';
@@ -527,7 +543,9 @@ function renderPreview() {
     if (qbtn) {
       nav.querySelectorAll('button[data-qid]').forEach(x => x.classList.remove('active'));
       qbtn.classList.add('active');
-      const target = host.querySelector('#' + CSS.escape(qbtn.dataset.qid));
+      const qid = qbtn.dataset.qid;
+      let target = host.querySelector('#' + CSS.escape(qid));
+      if (!target) target = host.querySelector('[data-qid="' + CSS.escape(qid) + '"]');
       if (target) {
         target.scrollIntoView({ block: 'center', behavior: 'smooth' });
         target.style.transition = 'background .4s'; target.style.background = '#fff6d8';
