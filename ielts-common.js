@@ -12,8 +12,10 @@
   const API_URL = params.get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
   if (params.get('api')) localStorage.setItem('ielts_api', API_URL);
 
-  const teacherMode = document.body.dataset.ieltsMode !== 'student';
   const pageId = document.body.dataset.ieltsPage || '';
+  const navGroup = document.body.dataset.ieltsGroup || 'reading';
+  const isWritingStudentUrl = pageId === 'writing-test' && params.has('paper');
+  const teacherMode = isWritingStudentUrl ? false : document.body.dataset.ieltsMode !== 'student';
   const authFetch = window.fetch.bind(window);
   let session = readSession();
   let ready = !teacherMode;
@@ -89,16 +91,26 @@
     };
   }
 
-  const NAV_ITEMS = [
+  const READING_NAV_ITEMS = [
     { id: 'convert', href: 'reading convert.html', label: 'PDF 转 HTML' },
     { id: 'manage', href: 'reading manage.html', label: '学生 / 答案 / 链接' },
     { id: 'grading', href: 'reading grading.html', label: '批改与发布' },
     { id: 'exam', href: 'reading exam.html', label: '学生考试' }
   ];
+  const WRITING_NAV_ITEMS = [
+    { id: 'writing-input', href: 'writing input.html', label: 'Writing 题目录入' },
+    { id: 'writing-test', href: 'writing test.html', label: 'Writing 试卷 / 学生账号' },
+    { id: 'writing-viewer', href: 'writing viewer.html', label: 'Writing 批改查看' }
+  ];
+  const NAV_ITEMS = navGroup === 'writing' ? WRITING_NAV_ITEMS : READING_NAV_ITEMS;
 
   function renderNav() {
     const host = document.getElementById('ieltsNav');
     if (!host) return;
+    if (!teacherMode && navGroup === 'writing') {
+      host.style.display = 'none';
+      return;
+    }
     const showTeacherLinks = teacherMode || !!currentToken();
     const links = showTeacherLinks ? NAV_ITEMS : [
       { id: 'exam', href: 'reading exam.html', label: '学生考试' },
