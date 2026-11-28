@@ -11,7 +11,6 @@
 body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#000;background:#fff}
 .hidden{display:none!important}
 button{font-family:inherit;cursor:pointer}
-/* 首页 */
 .home{max-width:980px;margin:0 auto;padding:24px}
 .home h1{font-size:22px;margin:0 0 16px}
 .tabs button{padding:8px 16px;border:1px solid #999;background:#f2f2f2;margin-right:6px}
@@ -19,15 +18,15 @@ button{font-family:inherit;cursor:pointer}
 .card{border:1px solid #ccc;padding:16px;margin-top:14px;background:#fafafa}
 .card label{display:block;margin:8px 0}
 .card input[type=text],.card input[type=password]{width:100%;padding:6px;margin-top:4px}
-.primary{padding:8px 18px;background:#1f5fa8;color:#fff;border:none;margin-top:10px}
+.primary{padding:8px 18px;background:#1f5fa8;color:#fff;border:none;margin:10px 8px 0 0}
 .primary:disabled{background:#999}
+.secondary{padding:8px 18px;background:#fff;border:1px solid #1f5fa8;color:#1f5fa8;margin-top:10px}
 pre#log{background:#111;color:#9f9;padding:10px;height:220px;overflow:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
 table{border-collapse:collapse;width:100%;margin-top:10px}
 td,th{border:1px solid #bbb;padding:5px 8px;text-align:left;font-size:13px;vertical-align:top}
 td input{width:100%;padding:3px}
 .plist button{display:block;width:100%;text-align:left;padding:10px;margin:6px 0;border:1px solid #bbb;background:#fff}
 .warn{color:#a40;font-size:13px;margin-top:8px}
-/* 考试界面 */
 #exam{height:100vh;display:flex;flex-direction:column}
 .topbar{height:46px;background:#2b2b2b;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:14px;flex-shrink:0}
 .topbar .timer{background:#fff;color:#000;padding:4px 12px;font-weight:bold;font-size:16px}
@@ -67,15 +66,19 @@ img.fig{display:block;max-width:100%;margin:14px auto;border:1px solid #ccc;back
   </div>
 
   <section id="teacher" class="card">
-    <label>千问 API Key（DashScope，仅保存在本页内存中）<input id="apiKey" type="password" placeholder="sk-..."></label>
+    <label>千问 API Key（仅保存在本页内存中）<input id="apiKey" type="password" placeholder="sk-..."></label>
+    <label>模型名称<input id="qModel" type="text" value="qwen3-vl-plus"></label>
+    <label>接口地址（北京版 / 国际版请按 Key 所属地域选择）<input id="qUrl" type="text" value="https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"></label>
     <label>试卷名称<input id="paperTitle" type="text" value="雅思阅读真题"></label>
     <label>选择 PDF（可多选，所有文件合并为一套试卷）<input id="pdfs" type="file" accept="application/pdf" multiple></label>
-    <button id="btnParse" class="primary">识别并保存到云数据库</button>
+    <button id="btnParse" class="primary">开始识别</button>
+    <button id="btnDownload" class="secondary hidden">下载试卷 JSON</button>
     <pre id="log"></pre>
     <div id="reviewBox"></div>
   </section>
 
   <section id="student" class="card hidden">
+    <label>导入本地试卷 JSON（云数据库不可用时使用）<input id="importJson" type="file" accept="application/json"></label>
     <div id="paperList" class="plist"></div>
   </section>
 </div>
@@ -101,8 +104,6 @@ const CONFIG = {
   ENV: 'civil-prawn-d0gflguvzee35fad8',
   REGION: 'ap-shanghai',
   KEY: 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjZkN2IyMmIyLWI4NjktNDNjNy04NGY0LWY0NTE2MDgxNDRhNSJ9.eyJpc3MiOiJodHRwczovL2NpdmlsLXByYXduLWQwZ2ZsZ3V2emVlMzVmYWQ4LmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsImV4cCI6NDA5ODg1NDQzMywiaWF0IjoxNzk1MTcxMjMzLCJub25jZSI6IlpOYXlDMXJ5VERxTmg1UFpFM0pxN3ciLCJhdF9oYXNoIjoiWk5heUMxcnlURHFOaDVQWkUzSnE3dyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.udoyytgC9Z6QZjHnz7-v9rtM7K2C6PVYhVX9KgOrx76Q_j4phvYpItbrMc8eAfRiewAzXvyW2heL2U3mTofad8-q10i5R8TyJ6ZsR80qzsTs6CcAk699o3uAhB0E5QTa7GqEDrhlnVtu9Bi9-DroWgMMgV6CXgLCz-d0h1YQq1AReBNe1JNJv7MYMQG08YGmUEqgfgGlKwB-G7YJ5Ya6b3WLEVNLRBAPHOCMa8ExCiy9fAK1oDRyBlLq4ieH7pOaMriPYm7Y7C0XyemeLQ_0E5PDRPg9QNTCenwDG3usKCKV9hZGeiVmTKZHPYFBMgwM-iBlOslXPAjDW3Au8u85Jw',
-  QWEN_URL: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
-  QWEN_MODEL: 'qwen-vl-max',
   PAPERS: 'ielts_papers',
   ATTEMPTS: 'ielts_attempts',
   SECONDS: 3600
@@ -115,11 +116,11 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s ?? '').trim().toUpperCase().replace(/\s+/g, ' ');
 const BANDS = [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5]];
 
-/* 把任意错误对象转成可读文本（修复之前显示 undefined 的问题） */
 function errMsg(e) {
   if (!e) return '未知错误';
   if (typeof e === 'string') return e;
   if (e.message) return e.message + (e.code ? ` (code: ${e.code})` : '');
+  if (e.error_description) return `${e.error || ''} ${e.error_description}`.trim();
   if (e.errMsg) return e.errMsg;
   try { return JSON.stringify(e); } catch { return String(e); }
 }
@@ -133,21 +134,22 @@ function log(m) {
 let app = null, db = null, loginOk = false;
 const S = { paper: null, answers: {}, urls: {}, left: 0, timer: null };
 
-/* ================= CloudBase 初始化 ================= */
+/* ================= CloudBase（失败时进入离线模式，不中断） ================= */
 async function initCloud() {
-  if (app) return;
-  if (typeof cloudbase === 'undefined') throw new Error('CloudBase SDK 未加载，请检查网络或 SDK 地址');
-  app = cloudbase.init({ env: CONFIG.ENV, region: CONFIG.REGION, accessKey: CONFIG.KEY });
+  if (app) return loginOk;
+  if (typeof cloudbase === 'undefined') { log('CloudBase SDK 未加载，使用离线模式'); return false; }
   try {
+    app = cloudbase.init({ env: CONFIG.ENV, region: CONFIG.REGION, accessKey: CONFIG.KEY });
     await app.auth().signInAnonymously();
+    db = app.database();
     loginOk = true;
-    log('CloudBase 匿名登录成功');
+    log('CloudBase 连接成功');
   } catch (e) {
     loginOk = false;
-    log('匿名登录失败：' + errMsg(e));
-    log('请检查：1) 控制台“安全配置”中是否添加了 wangzhrm.github.io；2) 是否开启了匿名登录；3) 环境 ID 与地域是否正确');
+    log('CloudBase 不可用，已切换为离线模式：' + errMsg(e));
+    log('（若要启用云端，请在控制台安全配置中添加 wangzhrm.github.io 并开启匿名登录）');
   }
-  db = app.database();
+  return loginOk;
 }
 
 /* ================= 千问识别 ================= */
@@ -169,12 +171,12 @@ Rules:
 - figures: every image, chart, diagram, map or table belonging to the reading passages. bbox is [x1,y1,x2,y2] normalized to 0-1000 relative to the full page width and height, including the printed caption. afterParagraph is the 0-based index of the paragraph (within this page's paragraphs of that passage) after which the figure appears; use -1 if before the first paragraph.
 - If the page has no reading content, return {"passages":[],"groups":[],"figures":[]}.`;
 
-async function askQwen(imgUrl, key) {
-  const res = await fetch(CONFIG.QWEN_URL, {
+async function askQwen(imgUrl, key, model, url) {
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
     body: JSON.stringify({
-      model: CONFIG.QWEN_MODEL,
+      model,
       temperature: 0,
       messages: [{ role: 'user', content: [
         { type: 'image_url', image_url: { url: imgUrl } },
@@ -182,16 +184,17 @@ async function askQwen(imgUrl, key) {
       ]}]
     })
   });
-  if (!res.ok) throw new Error(`千问接口 ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const j = await res.json();
+  const raw = await res.text();
+  if (!res.ok) throw new Error(`千问接口 ${res.status}: ${raw.slice(0, 300)}`);
+  const j = JSON.parse(raw);
   const txt = String(j.choices[0].message.content).replace(/```json|```/g, '');
   const m = txt.match(/\{[\s\S]*\}/);
   if (!m) throw new Error('模型未返回 JSON');
   return JSON.parse(m[0]);
 }
 
-/* ================= 按坐标截图并上传云存储 ================= */
-async function uploadCrop(canvas, bbox, name) {
+/* ================= 截图：优先上传云存储，失败则内嵌 base64 ================= */
+async function cropImage(canvas, bbox) {
   const [a, b, c, d] = bbox.map(v => Math.max(0, Math.min(1000, v)) / 1000);
   const sx = Math.round(a * canvas.width), sy = Math.round(b * canvas.height);
   const w = Math.round((c - a) * canvas.width), h = Math.round((d - b) * canvas.height);
@@ -199,10 +202,21 @@ async function uploadCrop(canvas, bbox, name) {
   const out = document.createElement('canvas');
   out.width = w; out.height = h;
   out.getContext('2d').drawImage(canvas, sx, sy, w, h, 0, 0, w, h);
-  const blob = await new Promise(res => out.toBlob(res, 'image/png'));
-  const file = new File([blob], name + '.png', { type: 'image/png' });
-  const up = await app.uploadFile({ cloudPath: `ielts/${name}.png`, filePath: file });
-  return up.fileID;
+  return out;
+}
+
+async function storeImage(canvas, bbox, name) {
+  const out = await cropImage(canvas, bbox);
+  if (!out) return null;
+  if (loginOk) {
+    try {
+      const blob = await new Promise(res => out.toBlob(res, 'image/png'));
+      const file = new File([blob], name + '.png', { type: 'image/png' });
+      const up = await app.uploadFile({ cloudPath: `ielts/${name}.png`, filePath: file });
+      return up.fileID;
+    } catch (e) { log('  图片上传云存储失败，改为内嵌：' + errMsg(e)); }
+  }
+  return out.toDataURL('image/jpeg', 0.85);
 }
 
 /* ================= 合并识别结果 ================= */
@@ -225,11 +239,11 @@ async function mergePage(map, r, canvas, tag) {
     const pn = f.passage ?? (r.passages?.[0]?.number ?? 1);
     const ps = map.passages[pn];
     if (!ps || !f.bbox) continue;
-    const fileID = await uploadCrop(canvas, f.bbox, `${tag}_f${++k}`);
-    if (!fileID) continue;
+    const src = await storeImage(canvas, f.bbox, `${tag}_f${++k}`);
+    if (!src) continue;
     const after = f.afterParagraph ?? 0;
     const base = bases[pn] ?? ps.paragraphs.length;
-    ps.images.push({ fileID, afterParagraph: after < 0 ? -1 : base + after });
+    ps.images.push({ fileID: src, afterParagraph: after < 0 ? -1 : base + after });
   }
   for (const g of r.groups || []) {
     const pn = g.passage ?? (r.passages?.[0]?.number ?? 1);
@@ -247,10 +261,10 @@ async function mergePage(map, r, canvas, tag) {
   }
 }
 
-async function parseFiles(files, key) {
+async function parseFiles(files, key, model, url) {
   const tag = Date.now();
   const map = { passages: {}, questions: {} };
-  let pageNo = 0;
+  let pageNo = 0, okPages = 0;
   for (const file of files) {
     log(`读取 ${file.name}`);
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
@@ -261,13 +275,15 @@ async function parseFiles(files, key) {
       const canvas = document.createElement('canvas');
       canvas.width = vp.width; canvas.height = vp.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-      log(`第 ${pageNo} 页：调用千问识别…`);
+      log(`第 ${pageNo} 页：调用千问（${model}）识别…`);
       let r;
-      try { r = await askQwen(canvas.toDataURL('image/jpeg', 0.9), key); }
+      try { r = await askQwen(canvas.toDataURL('image/jpeg', 0.9), key, model, url); }
       catch (e) { log(`  失败：${errMsg(e)}`); continue; }
+      okPages++;
       await mergePage(map, r, canvas, `${tag}_p${pageNo}`);
     }
   }
+  log(`千问成功识别 ${okPages} / ${pageNo} 页`);
   return map;
 }
 
@@ -288,18 +304,30 @@ function switchTab(t) {
 $('tabT').onclick = () => switchTab('T');
 $('tabS').onclick = () => switchTab('S');
 
+let currentPaper = null;
+
 $('btnParse').onclick = async () => {
   const files = [...$('pdfs').files], key = $('apiKey').value.trim();
+  const model = $('qModel').value.trim(), url = $('qUrl').value.trim();
   if (!files.length || !key) return alert('请选择 PDF 并填写千问 API Key');
   $('btnParse').disabled = true;
   try {
     await initCloud();
-    const map = await parseFiles(files, key);
+    const map = await parseFiles(files, key, model, url);
     const paper = finalize(map, $('paperTitle').value || '未命名试卷');
     log(`识别完成：${paper.passages.length} 篇文章，${paper.questions.length} 道题（目标 3 篇 / 40 题）`);
-    const res = await db.collection(CONFIG.PAPERS).add(paper);
-    paper._id = res.id;
-    log(`已保存到云数据库，id=${paper._id}`);
+    paper._id = 'local-' + Date.now();
+    if (loginOk) {
+      try {
+        const res = await db.collection(CONFIG.PAPERS).add(paper);
+        paper._id = res.id;
+        log(`已保存到云数据库，id=${paper._id}`);
+      } catch (e) { log('保存到云数据库失败（可下载 JSON 备份）：' + errMsg(e)); }
+    } else {
+      log('云数据库未连接，试卷仅可通过下载 JSON 保存');
+    }
+    currentPaper = paper;
+    $('btnDownload').classList.remove('hidden');
     renderReview(paper);
   } catch (e) {
     log('错误：' + errMsg(e));
@@ -308,58 +336,79 @@ $('btnParse').onclick = async () => {
   }
 };
 
+$('btnDownload').onclick = () => {
+  if (!currentPaper) return;
+  const blob = new Blob([JSON.stringify(currentPaper)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (currentPaper.title || 'paper') + '.json';
+  a.click();
+};
+
 function renderReview(p) {
   let h = `<h3>核对答案（可修改，留空表示未设置）</h3><table><tr><th>题号</th><th>题型</th><th>题干</th><th>答案</th></tr>`;
   p.questions.forEach(q => {
-    h += `<tr><td>${q.no}</td><td>${q.type}</td><td>${esc(q.text.slice(0, 80))}</td>
+    h += `<tr><td>${q.no}</td><td>${q.type}</td><td>${esc(String(q.text).slice(0, 80))}</td>
           <td><input data-ans="${q.no}" value="${esc(q.answer ?? '')}"></td></tr>`;
   });
   h += `</table><button class="primary" id="btnSaveAns">保存答案</button>`;
   $('reviewBox').innerHTML = h;
   $('btnSaveAns').onclick = async () => {
-    try {
-      document.querySelectorAll('[data-ans]').forEach(inp => {
-        const q = p.questions.find(x => x.no == inp.dataset.ans);
-        if (q) q.answer = inp.value.trim() || null;
-      });
-      await initCloud();
-      await db.collection(CONFIG.PAPERS).doc(p._id).update({ questions: p.questions });
-      log('答案已更新');
-    } catch (e) { log('保存答案失败：' + errMsg(e)); }
+    document.querySelectorAll('[data-ans]').forEach(inp => {
+      const q = p.questions.find(x => x.no == inp.dataset.ans);
+      if (q) q.answer = inp.value.trim() || null;
+    });
+    if (loginOk && !String(p._id).startsWith('local-')) {
+      try {
+        await db.collection(CONFIG.PAPERS).doc(p._id).update({ questions: p.questions });
+        log('答案已更新到云数据库');
+      } catch (e) { log('云端更新失败：' + errMsg(e)); }
+    }
+    log('答案已在本页更新，如需保存请重新下载 JSON');
   };
 }
 
 /* ================= 学生端 ================= */
 async function loadPapers() {
   $('paperList').innerHTML = '加载中…';
-  try {
-    await initCloud();
-    const r = await db.collection(CONFIG.PAPERS).get();
-    const list = r.data.sort((a, b) => b.createdAt - a.createdAt);
-    $('paperList').innerHTML = '';
-    if (!list.length) $('paperList').innerHTML = '<p>暂无试卷，请先由教师上传识别。</p>';
-    list.forEach(p => {
-      const b = document.createElement('button');
-      b.textContent = `${p.title}（${p.passages?.length || 0} 篇 / ${p.questions?.length || 0} 题）`;
-      b.onclick = () => openPaper(p);
-      $('paperList').appendChild(b);
-    });
-  } catch (e) {
-    $('paperList').innerHTML = '<p class="warn">加载失败：' + esc(errMsg(e)) + '</p>';
+  const list = [];
+  if (await initCloud()) {
+    try {
+      const r = await db.collection(CONFIG.PAPERS).get();
+      list.push(...r.data);
+    } catch (e) { log('读取云端试卷失败：' + errMsg(e)); }
   }
+  list.sort((a, b) => b.createdAt - a.createdAt);
+  $('paperList').innerHTML = '';
+  if (!list.length) $('paperList').innerHTML = '<p class="warn">暂无可用试卷。云数据库不可用时，请先在教师端下载 JSON，再在上方导入。</p>';
+  list.forEach(p => {
+    const b = document.createElement('button');
+    b.textContent = `${p.title}（${p.passages?.length || 0} 篇 / ${p.questions?.length || 0} 题）`;
+    b.onclick = () => openPaper(p);
+    $('paperList').appendChild(b);
+  });
 }
 
-async function openPaper(p) {
+$('importJson').onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
   try {
-    await initCloud();
-    S.paper = p; S.answers = {}; S.urls = {};
-    const ids = [...new Set(p.passages.flatMap(ps => ps.images.map(i => i.fileID)))];
-    if (ids.length) {
+    const p = JSON.parse(await f.text());
+    if (!p.passages || !p.questions) throw new Error('不是有效的试卷 JSON');
+    p._id = p._id || 'local-' + Date.now();
+    openPaper(p);
+  } catch (err) { alert('导入失败：' + errMsg(err)); }
+};
+
+async function openPaper(p) {
+  S.paper = p; S.answers = {}; S.urls = {};
+  const ids = [...new Set(p.passages.flatMap(ps => ps.images.map(i => i.fileID)))]
+    .filter(id => !String(id).startsWith('data:'));
+  if (ids.length && await initCloud()) {
+    try {
       const r = await app.getTempFileURL({ fileList: ids });
       r.fileList.forEach(f => S.urls[f.fileID] = f.tempFileURL);
-    }
-  } catch (e) {
-    alert('加载图片失败：' + errMsg(e) + '\n文章仍可显示，但图片可能无法加载。');
+    } catch (e) { console.warn('图片地址获取失败', e); }
   }
   $('home').classList.add('hidden');
   $('exam').classList.remove('hidden');
@@ -378,7 +427,8 @@ function tick() {
   S.left--;
 }
 
-function figHtml(im) { return `<img class="fig" src="${S.urls[im.fileID] || ''}" alt="figure">`; }
+function imgSrc(id) { return String(id).startsWith('data:') ? id : (S.urls[id] || ''); }
+function figHtml(im) { return `<img class="fig" src="${imgSrc(im.fileID)}" alt="figure">`; }
 
 function qInput(q) {
   const n = q.no, stem = esc(q.text);
@@ -480,16 +530,13 @@ function submit(auto) {
 }
 
 async function saveAttempt(p, correct, total, band, used) {
+  if (!loginOk || String(p._id).startsWith('local-')) return;
   try {
-    await initCloud();
     await db.collection(CONFIG.ATTEMPTS).add({
       paperId: p._id, paperTitle: p.title, answers: S.answers,
       correct, total, band, usedSeconds: used, submittedAt: Date.now()
     });
-  } catch (e) {
-    console.warn('保存成绩失败', e);
-    log('保存成绩失败：' + errMsg(e));
-  }
+  } catch (e) { console.warn('保存成绩失败', e); }
 }
 </script>
 </body>
