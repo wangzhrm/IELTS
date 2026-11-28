@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const VERSION = '20261129a';
+  const VERSION = '20261129e';
   const DEFAULT_API_URL = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ielts-api';
   const TOKEN_KEY = 'ielts_teacher_session';
   const LEGACY_ADMIN_KEY = 'ielts_admin';
@@ -121,13 +121,14 @@
       ? '<span class="auth-state"><span id="ieltsAuthName">老师</span><button type="button" id="ieltsLogoutBtn">退出登录</button></span>'
       : (currentToken() ? '<span class="auth-state"><span>老师已登录</span><button type="button" id="ieltsLogoutBtn">退出</button></span>' : '');
     host.className = 'ielts-nav';
-    host.innerHTML = '<div class="brand">IELTS Reading</div>'
+    const brand = navGroup === 'writing' ? 'IELTS Writing' : 'IELTS Reading';
+    host.innerHTML = '<div class="brand">' + brand + '</div>'
       + '<div class="sub" id="ieltsNavSub"></div>'
       + '<nav>' + navHtml + '</nav>' + stateHtml;
     const logoutBtn = document.getElementById('ieltsLogoutBtn');
     if (logoutBtn) logoutBtn.onclick = logout;
     const sub = document.getElementById('ieltsNavSub');
-    if (sub && document.title) sub.textContent = document.title.replace(/^IELTS Reading\s*[·:]?\s*/i, '');
+    if (sub && document.title) sub.textContent = document.title.replace(brand, '').replace(/^[\s·:]+/, '');
   }
 
   function unlock() {
