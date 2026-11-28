@@ -68,11 +68,6 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .passage-content img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;margin:10px 0}
 .question-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
 .question-scroll{flex:1;overflow:auto;padding:18px 20px}.question-card{max-width:640px}
-.inline-q{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--blue);border-radius:6px;background:#fff}
-.inline-q.current{border-left-color:#f59e0b;background:#fffbeb}
-.inline-q .inline-control{display:inline-flex;gap:8px;align-items:center;margin-left:10px}
-.inline-q input.inline-input{border:1px solid var(--line);border-radius:5px;padding:4px 8px;min-width:120px;font:inherit}
-.inline-q select.inline-select{border:1px solid var(--line);border-radius:5px;padding:4px 8px;font:inherit;max-width:260px}
 .option-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
 .option{display:flex;align-items:flex-start;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:7px;cursor:pointer;background:#fff}
 .option:hover{background:#f6f9fc}.option input{margin-top:3px}.option .letter{font-weight:700;color:var(--blue);min-width:16px}
@@ -89,6 +84,41 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 .review-item{border:1px solid var(--line);border-radius:7px;padding:8px;cursor:pointer;text-align:left;background:#fff}
 .review-item.answered{background:#e7f1fb}.review-item.flagged{outline:2px solid var(--amber)}
 @media(max-width:900px){.exam-shell{grid-template-columns:1fr;height:auto}.exam-main,.exam-side{min-height:420px}.cols-4{grid-template-columns:1fr 1fr}.cols-3{grid-template-columns:1fr 1fr}}
+/* ===== IELTS 机考阅读试卷样式 ===== */
+.ielts-paper{--paper-ink:#1b2733;--paper-blue:#174f83;--paper-line:#d9e3ec;color:var(--paper-ink);font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;background:#fff}
+.ielts-paper .passage{padding:2px 0 20px}
+.ielts-paper .passage+.passage{border-top:1px dashed var(--paper-line);margin-top:18px;padding-top:18px}
+.ielts-paper .passage-head{margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .passage-title{font-size:21px;line-height:1.3;color:var(--paper-blue);margin:0;font-weight:700}
+.ielts-paper .passage-kicker{margin:4px 0 0;font-size:12px;letter-spacing:.4px;color:#6b7a8d;text-transform:uppercase}
+.ielts-paper .passage-body{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:15px;line-height:1.8}
+.ielts-paper .passage-body p{margin:0 0 13px}
+.ielts-paper .passage-body h3{font-family:Arial,"PingFang SC",sans-serif;font-size:16px;color:var(--paper-blue)}
+.ielts-paper .figure{margin:14px 0;text-align:center}
+.ielts-paper .figure img{max-width:100%;height:auto;border:1px solid var(--paper-line);border-radius:4px}
+.ielts-paper .paper-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+.ielts-paper .paper-table th,.ielts-paper .paper-table td{border:1px solid #b9c7d4;padding:7px 10px;vertical-align:top}
+.ielts-paper .paper-table th{background:#eef4f9;color:#274c6b;font-weight:700}
+.ielts-paper .questions{margin-top:22px;padding-top:14px;border-top:1px solid var(--paper-line)}
+.ielts-paper .questions-label{font-size:14px;font-weight:700;color:var(--paper-blue);margin:0 0 10px}
+.ielts-paper .q{position:relative;margin:8px 0;padding:10px 12px 10px 48px;border:1px solid #e3ebf2;border-radius:7px;background:#fff;min-height:46px}
+.ielts-paper .q::before{content:attr(data-number);position:absolute;left:10px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--paper-blue);color:#fff;font:700 12px/28px Arial,sans-serif;text-align:center}
+.ielts-paper .q:hover{border-color:#b9d3e8;background:#fafcfe}
+.ielts-paper .q.current{border-color:#e6b455;background:#fff9e9;box-shadow:0 0 0 2px rgba(230,180,85,.18)}
+.ielts-paper .q p{margin:0 0 6px}
+.ielts-paper .q-blank{display:inline-block;min-width:76px;border-bottom:1px solid #44566a;margin:0 4px;vertical-align:baseline}
+.ielts-paper .q-options{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px}
+.ielts-paper .q-options li{border:1px solid #d9e3ec;border-radius:5px;padding:5px 10px;background:#fbfdff;font-size:14px}
+.ielts-paper .q-options.q-options-inline{display:flex;flex-wrap:wrap;gap:6px}
+.ielts-paper .q-options.q-options-inline li{min-width:118px;text-align:center;font-weight:700;letter-spacing:.3px}
+.ielts-paper .inline-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.ielts-paper .inline-choice{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9e3ec;border-radius:18px;padding:5px 11px;background:#fff;cursor:pointer;font-size:13px}
+.ielts-paper .inline-choice:hover{border-color:var(--paper-blue);background:#f2f8fd}
+.ielts-paper .inline-choice input{margin:0;accent-color:var(--paper-blue)}
+.ielts-paper .inline-input{border:0;border-bottom:1px solid #44566a;border-radius:0;background:transparent;padding:4px 2px;min-width:140px;font:inherit;color:var(--paper-ink)}
+.ielts-paper .inline-input:focus{outline:none;border-bottom:2px solid var(--paper-blue)}
+.ielts-paper .inline-select{border:1px solid #b9c7d4;border-radius:5px;padding:5px 8px;background:#fff;font:inherit;max-width:280px}
+.ielts-paper .inline-q .q-blank{display:none}
 
 </style>
 </head>
@@ -170,40 +200,53 @@ function showModal(html) { const m = document.getElementById('modal'); m.innerHT
 function hideModal() { document.getElementById('modal').classList.remove('show'); }
 function band(score, total) { if (!total) return 0; const scaled = Math.round(score / total * 40); return [[39,9],[37,8.5],[35,8],[33,7.5],[30,7],[27,6.5],[23,6],[19,5.5],[15,5],[13,4.5],[10,4],[8,3.5],[6,3],[4,2.5],[2,2],[1,1],[0,0]].find(([min]) => scaled >= min)[1]; }
 function sanitizeHtml(html) {
-  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TR','TH','TD','BR','HR','DIV','SPAN','IMG','SUP','SUB']);
+  const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
+  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
-    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && a.value.startsWith('data:image/')) || ['class','id','colspan','rowspan','data-passage','data-number','data-qid','data-type'].includes(n); if (!ok) child.removeAttribute(a.name); });
+    [...child.attributes].forEach(a => { const n = a.name.toLowerCase(); const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-'); if (!ok) child.removeAttribute(a.name); });
     clean(child);
   }); };
   clean(doc.body); return doc.body.innerHTML;
 }
-function renderPassage(html, images = []) { return sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; }); }
-function inlineControl(q) {
+function renderPassage(html, images = []) {
+  const s = sanitizeHtml(html).replace(/\[\[IMAGE:(\d+)\]\]/g, (_, n) => { const img = images[Number(n)-1]; return img ? `<img src="${esc(img.dataUrl)}" alt="Passage image ${n}">` : ''; });
+  const doc = new DOMParser().parseFromString(s, 'text/html');
+  let n = 0;
+  doc.body.querySelectorAll('.q, div[id^="q"]').forEach(el => {
+    if (!el.classList.contains('q') && !/^q\d+$/.test(el.id)) return;
+    n++; el.id = 'q' + n; el.dataset.qid = el.id; el.dataset.number = String(n); el.classList.add('q');
+  });
+  return doc.body.innerHTML;
+}
+function inlineControl(q, extractedOptions=[]) {
   const id=q.id||'q1', ans=E.answers[id], type=q.type||'short-answer';
-  if (type==='tfng'||type==='ynng') {
-    const opts=type==='tfng'?['True','False','Not Given']:['Yes','No','Not Given'];
-    return `<span class="inline-control"><select class="inline-select" data-answer-input data-qid="${esc(id)}"><option value="">选择…</option>${opts.map(o=>`<option value="${esc(o)}" ${String(ans||'')===o?'selected':''}>${esc(o)}</option>`).join('')}</select></span>`;
+  const raw=(q.options&&q.options.length?q.options:extractedOptions)||[];
+  const opts=raw.map(o=>parseOption(o)).filter(x=>x.letter||x.text);
+  const choices=(list,inputType,valFn)=>{
+    const val=o=>typeof o==='string'?o:valFn(o);
+    const label=o=>typeof o==='string'?o:(o.letter?o.letter+'. '+o.text:o.text);
+    return `<div class="inline-controls">${list.map(o=>{const v=val(o),on=inputType==='checkbox'?Array.isArray(ans)&&ans.includes(v):answerText(ans)===v;return `<label class="inline-choice"><input type="${inputType}" name="q_${esc(id)}" value="${esc(v)}" ${on?'checked':''} data-answer-input data-qid="${esc(id)}"><span>${esc(label(o))}</span></label>`;}).join('')}</div>`;
+  };
+  if (type==='tfng'||type==='ynng') return choices(type==='tfng'?['True','False','Not Given']:['Yes','No','Not Given'],'radio',o=>o);
+  if (type==='mcq'&&opts.length) return choices(opts,'radio',o=>o.letter||o.text);
+  if (type==='multiple'&&opts.length) return choices(opts,'checkbox',o=>o.letter||o.text);
+  if (type==='matching'&&opts.length) {
+    return `<div class="inline-controls"><select class="inline-select" data-answer-input data-qid="${esc(id)}"><option value="">选择…</option>${opts.map(o=>{const v=o.letter||o.text;return `<option value="${esc(v)}" ${answerText(ans)===v?'selected':''}>${esc(o.letter?o.letter+'. '+o.text:o.text)}</option>`;}).join('')}</select></div>`;
   }
-  if (type==='mcq'||type==='matching') {
-    const opts=(q.options||[]).map(o=>parseOption(o)).filter(x=>x.letter||x.text);
-    if (opts.length) return `<span class="inline-control"><select class="inline-select" data-answer-input data-qid="${esc(id)}"><option value="">选择…</option>${opts.map(o=>{const val=o.letter||o.text;return `<option value="${esc(val)}" ${answerText(ans)===val?'selected':''}>${esc(o.letter?o.letter+'. '+o.text:o.text)}</option>`;}).join('')}</select></span>`;
-  }
-  if (type==='multiple') {
-    const sel=Array.isArray(ans)?ans:[];
-    return `<span class="inline-control">${(q.options||[]).map(o=>{const op=parseOption(o),val=op.letter||op.text;return `<label><input type="checkbox" name="q_${esc(id)}" value="${esc(val)}" ${sel.includes(val)?'checked':''} data-answer-input data-qid="${esc(id)}"> ${esc(val)}</label>`;}).join('')}</span>`;
-  }
-  return `<span class="inline-control"><input class="inline-input" type="text" value="${esc(answerText(ans))}" placeholder="输入答案" data-answer-input data-qid="${esc(id)}"></span>`;
+  return `<div class="inline-controls"><input class="inline-input" type="text" value="${esc(answerText(ans))}" placeholder="Type your answer" data-answer-input data-qid="${esc(id)}"></div>`;
 }
 function renderInlineExam(html, images=[]) {
   const doc=new DOMParser().parseFromString(renderPassage(html,images),'text/html');
-  const blocks=[...doc.body.querySelectorAll('.q, [id^="q"]')].filter((el,i,a)=>a.indexOf(el)===i);
+  const blocks=[...doc.body.querySelectorAll('.q')].filter((el,i,a)=>a.indexOf(el)===i);
   blocks.forEach((b,i)=>{
     const id='q'+(i+1);
     b.id=id; b.dataset.qid=id; b.dataset.number=String(i+1); b.classList.add('inline-q');
     const q=(E.content.questions||[]).find(x=>x.id===id)||{id,number:i+1,type:'short-answer',options:[]};
-    b.insertAdjacentHTML('beforeend',inlineControl(q));
+    const extracted=[...b.querySelectorAll('.q-options li, li')].map(x=>(x.textContent||'').trim()).filter(x=>x && !/^q\d+$/i.test(x));
+    b.insertAdjacentHTML('beforeend',inlineControl(q,extracted));
   });
   return doc.body.innerHTML;
 }
@@ -216,21 +259,6 @@ function parseOption(o) { const m = String(o).match(/^([A-Z])[\.\s:：\-–]+(.+
 function asArray(v) { if (Array.isArray(v)) return v.map(String); if (v === undefined || v === null || v === '') return []; return [String(v)]; }
 
 /* ========================= 路由 ========================= */
-function route() {
-  const hash = location.hash || '#home';
-  const name = hash.replace(/^#/, '').split('&')[0];
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.topnav a').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
-  const map = { home: 'view-home', teacher: 'view-teacher', select: 'view-select', grade: 'view-grade', exam: 'view-exam' };
-  const el = document.getElementById(map[name] || 'view-home');
-  el.classList.add('active');
-  if (name === 'teacher') teacherInit();
-  if (name === 'select') selectInit();
-  if (name === 'grade') gradeInit();
-  if (name === 'exam') examInit();
-}
-window.addEventListener('hashchange', route);
-
 /* ========================= 管理员登录 ========================= */
 function requireAdmin(cb) {
   if (localStorage.getItem('ielts_admin') === '1') { cb(); return; }
@@ -460,9 +488,12 @@ async function startExam() { try { const l=await api('exam.login',{testId:E.test
 function enterExam() { document.getElementById('examLoginWrap').style.display='none'; document.getElementById('examShell').classList.add('active'); renderPassages(); renderQuestion(); clearInterval(E.timer); E.timer=setInterval(tick,500); tick(); }
 function renderPassages() {
   if (E.content.htmlMode && E.content.fullHtml) {
-    document.getElementById('passageTabs').style.display='none';
+    const tabs=document.getElementById('passageTabs');
+    tabs.style.display='';
+    tabs.innerHTML=(E.content.passages||[]).map((p,i)=>`<button class="passage-tab ${i===0?'active':''}" data-scroll="${esc(p.id||'p'+(i+1))}">${esc(p.title||'Passage '+(i+1))}</button>`).join('');
+    tabs.onclick=e=>{ const b=e.target.closest('[data-scroll]'); if(!b)return; const target=document.querySelector('#passageContent section[data-passage="'+CSS.escape(b.dataset.scroll)+'"]'); if(target){tabs.querySelectorAll('.passage-tab').forEach(x=>x.classList.remove('active'));b.classList.add('active');target.scrollIntoView({block:'start',behavior:'smooth'});} };
     document.getElementById('questionScroll').style.display='none';
-    document.getElementById('passageContent').innerHTML=renderInlineExam(E.content.fullHtml,E.content.images||[]);
+    document.getElementById('passageContent').innerHTML='<div class="ielts-paper">'+renderInlineExam(E.content.fullHtml,E.content.images||[])+'</div>';
     bindInlineAnswers();
     return;
   }
