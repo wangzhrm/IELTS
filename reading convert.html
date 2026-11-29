@@ -39,6 +39,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .image-strip figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}
 .image-strip img{height:58px;max-width:130px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
 #preview{position:relative;height:840px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
+.preview-empty{height:100%;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;background:repeating-linear-gradient(0deg,#fff,#fff 27px,#f2f5f9 28px)}
 #preview .ielts-paper{display:flex;flex-direction:column;height:100%}
 #preview .exam-body{flex:1;min-height:0}
 #preview .exam-left,#preview .exam-right{max-height:100%}
@@ -158,7 +159,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
     <div class="progress"><div id="progress"></div></div>
   </section>
 
-  <div id="result" class="result-stack" style="display:none">
+  <div id="result" class="result-stack">
     <section class="card">
       <div class="panel-title">
         <h2>预览 · 可直接作答</h2>
@@ -176,7 +177,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
               <button class="btn green" id="downloadBtn">下载 HTML</button>
             </div>
           </div>
-          <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="AI 生成的 HTML 会出现在这里，可直接编辑，下方实时预览"></textarea>
+          <textarea id="htmlSource" class="textarea" spellcheck="false" placeholder="直接在此粘贴/输入 HTML 即可保存到题库；也可由上方 AI 生成，编辑会实时刷新预览"></textarea>
           <div class="hint small muted">编辑会实时刷新预览。<code>[[IMAGE:n]]</code> 是图片标记，点击缩略图可插入到光标处；下载时会自动替换为真实图片。作答控件按题型自动生成，不会写进源码。</div>
           <div class="image-strip" id="imageStrip"></div>
         </div>
@@ -740,8 +741,14 @@ function buildPaperHtml(rendered) {
 }
 function renderPreview() {
   const raw = document.getElementById('htmlSource').value;
-  const rendered = injectControls(renderPassage(raw, state.images));
   const host = document.getElementById('preview');
+  if (!raw.trim()) {
+    host.innerHTML = '<div class="preview-empty">暂无 HTML。可直接在右侧「HTML 源码」粘贴/输入代码，或上传 PDF 后点击「AI 转成 HTML」。</div>';
+    document.getElementById('previewMeta').textContent = '0 篇文章 · 0 道题';
+    host.onclick = host.onchange = host.oninput = host.ondragstart = null;
+    return;
+  }
+  const rendered = injectControls(renderPassage(raw, state.images));
   host.innerHTML = buildPaperHtml(rendered);
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
   document.getElementById('previewMeta').textContent = doc.body.querySelectorAll('section').length + ' 篇文章 · ' + [...doc.body.querySelectorAll('.q')].filter(q => !q.classList.contains('q-example')).length + ' 道题';
@@ -853,7 +860,6 @@ async function convert() {
   const files = selectedPdfs();
   if (!files.length) return toast('请先选择 PDF 文件', true);
   try {
-    document.getElementById('result').style.display = 'none';
     const { pages, images, fileMeta } = await readPdfs(files);
     state.pages = pages; state.images = images; state.answers = {};
     setStatus('已解析 ' + files.length + ' 个 PDF，共 ' + pages.length + ' 页、' + images.length + ' 张图片；正在让 AI 转成 HTML…', 50);
@@ -875,10 +881,11 @@ function clearAll() {
   document.getElementById('pdfFiles').value = '';
   document.getElementById('fileList').textContent = '未选择文件。';
   document.getElementById('htmlSource').value = '';
-  document.getElementById('result').style.display = 'none';
+  document.getElementById('editInstruction').value = '';
   document.getElementById('status').style.display = 'none';
   document.getElementById('progress').style.width = '0%';
   state.images = []; state.pages = []; state.answers = {}; state.history = []; updateHistoryUI();
+  renderPreview();
 }
 
 /* ============ 题库目录管理 ============ */
@@ -1066,6 +1073,7 @@ async function ping() {
 }
 IELTSAuth.require(() => {
   updateHistoryUI();
+  renderPreview();
   ping();
   loadCatalog();
 });
