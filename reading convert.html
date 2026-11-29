@@ -104,11 +104,15 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .ielts-paper .q-input::placeholder{color:#9aa5b1;opacity:1}
 .ielts-paper .q-input:focus{outline:1px solid var(--blue);border-color:var(--blue)}
 /* 选项库：heading / word bank 只显示一次，可拖拽到答题框 */
-.ielts-paper .option-bank{border:1px solid var(--line);background:#f7f9fb;padding:8px 10px;margin:0 0 14px;max-width:330px}
+.ielts-paper .option-bank{border:1px solid var(--line);background:#f7f9fb;padding:8px 10px;margin:0 0 14px;max-width:100%}
 .ielts-paper .option-bank .bank-title{font-size:13px;font-weight:700;margin:0 0 6px}
 .ielts-paper .bank-list{list-style:none;margin:0;padding:0;display:grid;gap:1px}
-.ielts-paper .bank-list li{display:block;border:1px solid #cfd8e1;background:#fff;padding:4px 8px;font-size:13px;line-height:1.4;cursor:grab}
+.ielts-paper .bank-list li{display:block;border:1px solid #cfd8e1;background:#fff;padding:5px 8px;font-size:13px;line-height:1.45;cursor:grab}
 .ielts-paper .bank-list li:active{cursor:grabbing}
+/* 选项字母突出：A / B / C / i / ii 单独加粗加大，与说明文字区分（雅思机考风格） */
+.ielts-paper .opt-letter{display:inline-block;font-weight:700;font-size:14px;color:#000;min-width:18px}
+.ielts-paper .q-choice{align-items:flex-start}
+.ielts-paper .q-choice .opt-letter{line-height:1.45}
 .ielts-paper .bank-input{min-width:72px;max-width:130px}
 .ielts-paper .q-example{background:#f7f9fb;border-left:3px solid #b9c8d8;padding:6px 9px;margin:0 0 12px;font-size:13px}
 .ielts-paper .q-example .q-given{font-weight:700;color:var(--blue)}
@@ -331,6 +335,19 @@ function renderPassage(html, images = []) {
     const qn = el.querySelector('.q-num');
     if (qn) qn.textContent = el.dataset.number + '.';
   });
+  // 题号排序兜底：AI 偶尔把大题号排到前面（如 11 跑到 9 前）。在每个 .questions 组内，
+  // 当且仅当所有直属 .q 都有有效数字题号时才按题号升序重排，避免破坏填空题（题号在 q-blank 上）
+  doc.body.querySelectorAll('.questions').forEach(group => {
+    const qs = [...group.children].filter(c => c.classList?.contains('q') && !c.classList.contains('q-example'));
+    if (qs.length < 2) return;
+    if (!qs.every(q => /^\d+$/.test(String(q.dataset.number || '')))) return;
+    const nums = qs.map(q => Number(q.dataset.number));
+    const ascending = nums.every((v, i) => i === 0 || v >= nums[i - 1]);
+    if (ascending) return;
+    const anchor = qs[0];
+    const sorted = [...qs].sort((a, b) => Number(a.dataset.number) - Number(b.dataset.number));
+    sorted.forEach(q => group.insertBefore(q, anchor));
+  });
   return doc.body.innerHTML;
 }
 function parseOption(o) {
@@ -416,7 +433,7 @@ function markExamples(doc) {
   });
 }
 function isBankInstruction(text) {
-  return /list of (headings|words)|choose the correct heading|match the (statement|heading|paragraph|name|sentence)|matching|move it into the gap|drag/i.test(text || '');
+  return /list of (headings|words)|choose the correct heading|match the (statement|heading|paragraph|name|sentence)|which paragraph|read the passage and|matching|move it into the gap|drag|write the correct letter/i.test(text || '');
 }
 /* 表格形式的 List of Headings / Word Bank：提取「字母 + 说明」行 */
 function tableHeadingItems(tbl) {
@@ -492,7 +509,9 @@ function prepareOptionBanks(doc) {
       bank.className = 'option-bank';
       bank.innerHTML = '<p class="bank-title">Options</p><ul class="bank-list">' + seg.items.map(t => {
         const o = parseOption(t);
-        return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + esc(t) + '</li>';
+        const letter = o.letter ? '<b class="opt-letter">' + esc(o.letter) + '</b>' : '';
+        const body = esc(o.text || String(t));
+        return '<li class="bank-item" draggable="true" data-bank-value="' + esc(o.letter || o.text) + '">' + letter + body + '</li>';
       }).join('') + '</ul><p class="bank-hint">拖拽选项到答题框，或直接输入选项字母</p>';
       if (seg.instr?.parentNode) seg.instr.parentNode.insertBefore(bank, seg.instr.nextSibling);
       else group.insertBefore(bank, group.firstChild);
@@ -521,8 +540,9 @@ function injectControls(renderedHtml) {
       const checked = v => inputType === 'checkbox' ? (Array.isArray(ans) && ans.includes(v)) : (ans === v);
       return '<div class="q-controls">' + list.map(o => {
         const v = String(o.letter || o.text || o).trim();
-        const label = (o.letter && o.text) ? (o.letter + '. ' + o.text) : String(o.text || o);
-        return '<label class="q-choice"><input type="' + inputType + '" name="' + esc(id) + '" value="' + esc(v) + '"' + (checked(v) ? ' checked' : '') + ' data-qid="' + esc(id) + '"><span>' + esc(label) + '</span></label>';
+        const letter = o.letter ? '<b class="opt-letter">' + esc(o.letter) + '</b>' : '';
+        const body = esc(o.text || String(o));
+        return '<label class="q-choice"><input type="' + inputType + '" name="' + esc(id) + '" value="' + esc(v) + '"' + (checked(v) ? ' checked' : '') + ' data-qid="' + esc(id) + '"><span>' + letter + body + '</span></label>';
       }).join('') + '</div>';
     };
     const clearOptions = () => { const ul = b.querySelector('.q-options'); if (ul) ul.remove(); };
