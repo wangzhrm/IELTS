@@ -147,7 +147,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .paper-scroll{background:#fff}
 @media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
 </style>
-<link rel="stylesheet" href="ielts-common.css?v=20261129bodysafe">
+<link rel="stylesheet" href="ielts-common.css?v=20261129visionfix">
 </head>
 <body data-ielts-mode="teacher" data-ielts-page="convert">
 <div id="ieltsNav"></div>
@@ -203,7 +203,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
             <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
             <textarea id="editInstruction" class="textarea" style="min-height:110px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
             <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
-            <div class="hint small muted" style="margin-top:6px">可改题型/答题要求/题号；若题目没识别全，把缺失题目原文写在意见里让 AI 补上。文章正文会强制原样保留，每次修改前自动保存快照，可一键回滚。转换时三篇文章正文直接从 PDF 文字层逐字提取（不经 AI 改写），确保完整不缺段；若正文只剩一句，请先确认 PDF 有可复制的文字层（扫描件请重新转换）。</div>
+            <div class="hint small muted" style="margin-top:6px">可改题型/答题要求/题号；若题目没识别全，把缺失题目原文写在意见里让 AI 补上。文章正文会强制原样保留，每次修改前自动保存快照，可一键回滚。转换时三篇文章正文直接从 PDF 文字层逐字提取（不经 AI 改写），确保完整不缺段；扫描版 PDF 会自动按页面截图逐字识别正文和题目，请勿使用纯图片截图拼接的模糊文件。</div>
           </div>
           <div class="panel" style="margin-top:12px">
             <div class="panel-title"><h2>保存到题库</h2><div class="actions"><button class="btn sm" id="manageCatalogBtn">Manage</button></div></div>
@@ -249,7 +249,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="ielts-common.js?v=20261129bodysafe"></script>
+<script src="ielts-common.js?v=20261129visionfix"></script>
 <script>
 'use strict';
 
