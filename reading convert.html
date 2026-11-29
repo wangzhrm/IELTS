@@ -40,6 +40,12 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .image-strip img{height:58px;max-width:130px;object-fit:contain;border:1px solid var(--line);border-radius:5px;cursor:pointer}
 #preview{position:relative;height:840px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 .preview-empty{height:100%;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;background:repeating-linear-gradient(0deg,#fff,#fff 27px,#f2f5f9 28px)}
+.insert-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border:1px dashed #2d7ff9;background:#f0f6ff;border-radius:8px}
+.insert-badge{font-weight:700;color:#1a5fcb;background:#dceaff;padding:4px 9px;border-radius:6px;font-size:12px;white-space:nowrap}
+.inserting #preview .passage-body,.inserting #preview .questions{outline:1px dashed #9db8e8;outline-offset:2px;min-height:24px}
+.inserting #preview .passage-body *,.inserting #preview .questions *{cursor:text}
+.inserting #preview img.manual-img{max-width:100%;height:auto;border:1px solid #2d7ff9;border-radius:4px;margin:8px 0;box-shadow:0 0 0 2px #dceaff}
+.insert-caret{outline:2px solid #2d7ff9;background:#f0f6ff}
 #preview .ielts-paper{display:flex;flex-direction:column;height:100%}
 #preview .exam-body{flex:1;min-height:0}
 #preview .exam-left,#preview .exam-right{max-height:100%}
@@ -141,7 +147,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .paper-scroll{background:#fff}
 @media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
 </style>
-<link rel="stylesheet" href="ielts-common.css?v=20261129img">
+<link rel="stylesheet" href="ielts-common.css?v=20261129insert">
 </head>
 <body data-ielts-mode="teacher" data-ielts-page="convert">
 <div id="ieltsNav"></div>
@@ -154,6 +160,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
     <div class="row" style="margin-top:14px">
       <button class="btn primary" id="convertBtn">AI 转成 HTML</button>
       <button class="btn" id="locateImagesBtn" title="用千问视觉模型查看页面截图，找出插图/图表的坐标并裁剪成图片（适合 pdf.js 提取不到图片的情况）">🔎 AI 找图（补全插图）</button>
+      <button class="btn" id="insertModeBtn" title="在预览里点击文章/题目的任意位置，输入图片 URL 即时预览，点确定后写回下方 HTML 源码">✎ 插入图片（可视化定位）</button>
       <button class="btn" id="clearBtn">清空</button>
     </div>
     <div class="notice" id="status" style="display:none"></div>
@@ -165,6 +172,15 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
       <div class="panel-title">
         <h2>预览 · 可直接作答</h2>
         <div class="actions"><span class="small muted" id="previewMeta"></span><button class="btn" id="resetAnswersBtn">重置作答</button></div>
+      </div>
+      <div class="insert-toolbar" id="insertToolbar" style="display:none">
+        <span class="insert-badge">✎ 图片插入模式</span>
+        <input type="text" class="input" id="insertImgUrl" placeholder="粘贴图片 URL（https://… 或 data:image/…），回车插入" style="flex:1;min-width:240px">
+        <button class="btn sm primary" id="insertImgAddBtn">插入图片</button>
+        <button class="btn sm" id="insertImgTextBtn">插入空格/回车</button>
+        <button class="btn sm green" id="insertImgDoneBtn">✓ 确定</button>
+        <button class="btn sm" id="insertImgCancelBtn">取消</button>
+        <span class="small muted" id="insertImgHint">点击文章或题目任意位置定位光标，可直接输入文字、空格、回车调整位置。</span>
       </div>
       <div id="preview"></div>
     </section>
@@ -233,7 +249,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="ielts-common.js?v=20261129img"></script>
+<script src="ielts-common.js?v=20261129insert"></script>
 <script>
 'use strict';
 
@@ -273,15 +289,21 @@ function setStatus(text, p) {
 }
 function sanitizeHtml(html) {
   const allowed = new Set(['P','H1','H2','H3','H4','H5','H6','STRONG','B','EM','I','U','UL','OL','LI','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','CAPTION','BR','HR','DIV','SPAN','IMG','SUP','SUB','SECTION','ARTICLE','HEADER','FIGURE','FIGCAPTION','BLOCKQUOTE','PRE','CODE','ABBR','Q']);
-  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height']);
+  const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height','loading']);
+  // 图片 src 允许 data / http(s) / 协议相对 / 站点相对路径，便于老师插入外部图片 URL
+  const okImgSrc = v => /^(data:image\/|https?:\/\/|\/\/|\.?\/|blob:)/i.test(String(v).trim());
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
     [...child.attributes].forEach(a => {
       const n = a.name.toLowerCase();
-      const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
+      const ok = (n === 'src' && child.tagName === 'IMG' && okImgSrc(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
       if (!ok) child.removeAttribute(a.name);
+    });
+    // 禁止图片上的事件处理器（即便属性名以 data- 开头也不放行 onclick 等）
+    if (child.tagName === 'IMG') [...child.attributes].forEach(a => {
+      if (/^on/i.test(a.name)) child.removeAttribute(a.name);
     });
     clean(child);
   }); };
@@ -756,6 +778,154 @@ function buildPaperHtml(rendered) {
   const topbar = '<div class="exam-topbar"><span class="exam-id">考号：IELTS Reader</span><span class="exam-time">60 minutes</span><span class="exam-tool">☰</span><span class="exam-saved">Saved</span></div>';
   return '<div class="ielts-paper" data-page="0">' + topbar + pagesHtml + navsHtml + '</div>';
 }
+/* ============ 可视化插入图片模式 ============ */
+const insertState = { active: false, range: null, beforeHtml: '' };
+function markersToImagesIn(root, doc) {
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const texts = []; let n;
+  while ((n = walker.nextNode())) texts.push(n);
+  texts.forEach(t => {
+    const re = /\[\[IMAGE:(\d+)\]\]/g;
+    if (!re.test(t.nodeValue)) return;
+    re.lastIndex = 0;
+    const frag = doc.createDocumentFragment(); let last = 0, m;
+    while ((m = re.exec(t.nodeValue))) {
+      frag.appendChild(doc.createTextNode(t.nodeValue.slice(last, m.index)));
+      const idx = Number(m[1]), im = state.images[idx - 1];
+      if (im) {
+        const img = doc.createElement('img');
+        img.className = 'manual-img'; img.setAttribute('data-marker', '[[IMAGE:' + idx + ']]');
+        img.src = im.dataUrl; img.alt = 'IMAGE:' + idx; frag.appendChild(img);
+      } else frag.appendChild(doc.createTextNode(m[0]));
+      last = m.index + m[0].length;
+    }
+    frag.appendChild(doc.createTextNode(t.nodeValue.slice(last)));
+    t.parentNode.replaceChild(frag, t);
+  });
+}
+function markerImagesToText(html) {
+  const doc = new DOMParser().parseFromString('<div id="__r">' + html + '</div>', 'text/html');
+  const root = doc.getElementById('__r');
+  root.querySelectorAll('img[data-marker]').forEach(img => img.replaceWith(doc.createTextNode(img.getAttribute('data-marker'))));
+  return root.innerHTML;
+}
+function buildInsertHtml(raw) {
+  const doc = new DOMParser().parseFromString(sanitizeHtml(raw), 'text/html');
+  let sections = [...doc.body.querySelectorAll('section.passage')];
+  if (!sections.length) sections = [...doc.body.querySelectorAll('section')];
+  if (!sections.length) { const w = doc.createElement('section'); w.className = 'passage'; w.innerHTML = doc.body.innerHTML; sections = [w]; }
+  const pagesHtml = sections.map((s, i) => {
+    const head = s.querySelector('.passage-head')?.outerHTML || '';
+    const bodyEl = s.querySelector('.passage-body');
+    if (bodyEl) {
+      bodyEl.setAttribute('contenteditable', 'true'); bodyEl.setAttribute('spellcheck', 'false');
+      bodyEl.setAttribute('data-edit-sec', String(i)); bodyEl.setAttribute('data-edit-part', 'body');
+      markersToImagesIn(bodyEl, doc);
+    }
+    const qs = [...s.querySelectorAll('.questions')];
+    qs.forEach((q, j) => {
+      q.setAttribute('contenteditable', 'true'); q.setAttribute('spellcheck', 'false');
+      q.setAttribute('data-edit-sec', String(i)); q.setAttribute('data-edit-part', 'q'); q.setAttribute('data-edit-q', String(j));
+      markersToImagesIn(q, doc);
+    });
+    const qsHtml = qs.map(q => q.outerHTML).join('');
+    const left = bodyEl ? bodyEl.outerHTML : '<div class="passage-body" contenteditable="true" data-edit-sec="' + i + '" data-edit-part="body">' + s.innerHTML + '</div>';
+    return '<div class="exam-page' + (i === 0 ? ' active' : '') + '" data-page="' + i + '">'
+      + '<div class="exam-body"><div class="exam-left"><div class="passage">' + head + left + '</div></div>'
+      + '<div class="exam-right"><div class="passage">' + qsHtml + '</div></div></div></div>';
+  }).join('');
+  const navsHtml = sections.map((s, i) =>
+    '<div class="exam-qnav' + (i === 0 ? ' active' : '') + '" data-page-nav="' + i + '"><span class="nav-label">P' + (i + 1) + '</span>'
+    + '<span class="nav-page">Passage ' + (i + 1) + ' of ' + sections.length + '</span>'
+    + '<span class="nav-arrows"><button type="button" class="nav-prev" title="上一篇文章"' + (i === 0 ? ' disabled' : '') + '>←</button>'
+    + '<button type="button" class="nav-next" title="下一篇文章"' + (i === sections.length - 1 ? ' disabled' : '') + '>→</button></span></div>'
+  ).join('');
+  const topbar = '<div class="exam-topbar"><span class="exam-id">✎ 图片插入模式</span><span class="exam-time">编辑正文与题目</span><span class="exam-saved">Insert</span></div>';
+  return '<div class="ielts-paper" data-page="0">' + topbar + pagesHtml + navsHtml + '</div>';
+}
+function applyInsertEdits() {
+  const host = document.getElementById('preview');
+  const srcDoc = new DOMParser().parseFromString(document.getElementById('htmlSource').value, 'text/html');
+  let srcSections = [...srcDoc.body.querySelectorAll('section.passage')];
+  if (!srcSections.length) srcSections = [...srcDoc.body.querySelectorAll('section')];
+  if (!srcSections.length) {
+    const w = srcDoc.createElement('section'); w.className = 'passage'; w.dataset.passage = 'p1';
+    w.innerHTML = srcDoc.body.innerHTML; srcDoc.body.innerHTML = ''; srcDoc.body.appendChild(w); srcSections = [w];
+  }
+  host.querySelectorAll('[data-edit-sec]').forEach(ed => {
+    const i = Number(ed.getAttribute('data-edit-sec'));
+    const part = ed.getAttribute('data-edit-part');
+    const sec = srcSections[i]; if (!sec) return;
+    const html = markerImagesToText(ed.innerHTML);
+    if (part === 'body') {
+      const target = sec.querySelector('.passage-body');
+      if (target) target.innerHTML = html;
+      else { const d = srcDoc.createElement('div'); d.className = 'passage-body'; d.innerHTML = html; sec.appendChild(d); }
+    } else if (part === 'q') {
+      const j = Number(ed.getAttribute('data-edit-q') || 0);
+      const targets = [...sec.querySelectorAll('.questions')];
+      if (targets[j]) targets[j].innerHTML = html;
+      else { const d = srcDoc.createElement('div'); d.className = 'questions'; d.innerHTML = html; sec.appendChild(d); }
+    }
+  });
+  return srcDoc.body.innerHTML;
+}
+function insertNodeAtCaret(node) {
+  const host = document.getElementById('preview');
+  let r = insertState.range;
+  if (!r || !host.contains(r.commonAncestorContainer)) {
+    const first = host.querySelector('.exam-page.active [data-edit-part="body"]') || host.querySelector('[data-edit-part="body"]');
+    if (!first) return false;
+    first.focus(); r = document.createRange(); r.selectNodeContents(first); r.collapse(false);
+  }
+  let n = r.commonAncestorContainer; if (n.nodeType !== 1) n = n.parentElement;
+  if (!n || !n.closest('[data-edit-sec]')) return false;
+  r.deleteContents(); r.insertNode(node);
+  const nr = document.createRange(); nr.setStartAfter(node); nr.collapse(true);
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr);
+  insertState.range = nr.cloneRange();
+  return true;
+}
+function setInsertMode(on) {
+  insertState.active = on; insertState.range = null;
+  document.body.classList.toggle('inserting', on);
+  document.getElementById('insertToolbar').style.display = on ? 'flex' : 'none';
+  document.getElementById('insertModeBtn').classList.toggle('primary', on);
+  if (on) {
+    const raw = document.getElementById('htmlSource').value;
+    if (!raw.trim()) { toast('请先生成或粘贴 HTML 再插入图片', true); setInsertMode(false); return; }
+    insertState.beforeHtml = raw;
+    pushHistory(raw, '插入图片前');
+  }
+  renderPreview();
+}
+function insertImageFromInput() {
+  const url = document.getElementById('insertImgUrl').value.trim();
+  if (!url) return toast('请先输入图片 URL', true);
+  const img = document.createElement('img');
+  img.className = 'manual-img'; img.src = url; img.alt = '插入的图片';
+  if (!insertNodeAtCaret(img)) return toast('请先点击文章或题目里的位置，再插入图片', true);
+  document.getElementById('insertImgUrl').value = '';
+  document.getElementById('insertImgHint').textContent = '图片已插入预览。可继续输入空格/回车微调，点「确定」写回源码。';
+}
+function insertBreakAtCaret() {
+  if (!insertNodeAtCaret(document.createElement('br'))) return toast('请先点击文章或题目里的位置', true);
+}
+function confirmInsert() {
+  const newHtml = applyInsertEdits();
+  document.getElementById('htmlSource').value = newHtml;
+  setInsertMode(false);
+  renderPreview();
+  toast('图片已写入 HTML 源码，可保存或下载');
+}
+document.addEventListener('selectionchange', () => {
+  if (!insertState.active) return;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0), host = document.getElementById('preview');
+  if (host.contains(r.commonAncestorContainer)) insertState.range = r.cloneRange();
+});
+
 function renderPreview() {
   const raw = document.getElementById('htmlSource').value;
   const host = document.getElementById('preview');
@@ -763,6 +933,26 @@ function renderPreview() {
     host.innerHTML = '<div class="preview-empty">暂无 HTML。可直接在右侧「HTML 源码」粘贴/输入代码，或上传 PDF 后点击「AI 转成 HTML」。</div>';
     document.getElementById('previewMeta').textContent = '0 篇文章 · 0 道题';
     host.onclick = host.onchange = host.oninput = host.ondragstart = null;
+    return;
+  }
+  if (insertState.active) {
+    host.innerHTML = buildInsertHtml(raw);
+    host.onchange = host.oninput = host.ondragstart = null;
+    document.getElementById('previewMeta').textContent = '图片插入模式 · 点击正文/题目定位';
+    const paper = host.querySelector('.ielts-paper');
+    const pagesAll = [...host.querySelectorAll('.exam-page')], navsAll = [...host.querySelectorAll('.exam-qnav')];
+    const showPage = i => {
+      const idx = Math.max(0, Math.min(i, pagesAll.length - 1));
+      if (paper) paper.dataset.page = String(idx);
+      pagesAll.forEach((p, k) => p.classList.toggle('active', k === idx));
+      navsAll.forEach((n, k) => n.classList.toggle('active', k === idx));
+    };
+    showPage(0);
+    host.onclick = e => {
+      const idx = Number(paper?.dataset.page || 0);
+      if (e.target.closest('.nav-prev')) showPage(idx - 1);
+      if (e.target.closest('.nav-next')) showPage(idx + 1);
+    };
     return;
   }
   const rendered = injectControls(renderPassage(raw, state.images));
@@ -1086,6 +1276,7 @@ async function convert() {
   }
 }
 function clearAll() {
+  if (insertState.active) { insertState.active = false; document.body.classList.remove('inserting'); document.getElementById('insertToolbar').style.display = 'none'; document.getElementById('insertModeBtn').classList.remove('primary'); }
   document.getElementById('pdfFiles').value = '';
   document.getElementById('fileList').textContent = '未选择文件。';
   document.getElementById('htmlSource').value = '';
@@ -1261,6 +1452,12 @@ document.getElementById('pdfFiles').onchange = e => {
 };
 document.getElementById('convertBtn').onclick = convert;
 document.getElementById('locateImagesBtn').onclick = locateImages;
+document.getElementById('insertModeBtn').onclick = () => setInsertMode(!insertState.active);
+document.getElementById('insertImgAddBtn').onclick = insertImageFromInput;
+document.getElementById('insertImgTextBtn').onclick = insertBreakAtCaret;
+document.getElementById('insertImgDoneBtn').onclick = confirmInsert;
+document.getElementById('insertImgCancelBtn').onclick = () => { setInsertMode(false); toast('已取消插入，源码未改动'); };
+document.getElementById('insertImgUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); insertImageFromInput(); } };
 document.getElementById('clearBtn').onclick = clearAll;
 document.getElementById('copyBtn').onclick = copyHtml;
 document.getElementById('downloadBtn').onclick = downloadHtml;
