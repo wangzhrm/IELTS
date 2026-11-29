@@ -521,6 +521,22 @@ function addUniqueItem(list, t) {
   if (!key || list.some(x => itemKey(x) === key)) return;
   list.push(text);
 }
+/* 兼容旧存档：清掉扫描水印、Test 1 等源文件里的非试题内容 */
+function stripSourceNoise(doc) {
+  const noiseElRe = /^\s*(?:CS\s*扫描全能王.*|扫描全能王.*|CamScanner.*|3亿人都在用的扫描App.*|Test\s*\d+|IELTS\s+(?:Academic\s+)?Reading\s+Test\s*\d*|Cambridge\s+English(?:\s+Language\s+Assessment)?.*|Part\s+of\s+the\s+University\s+of\s+Cambridge.*|Cambridge\s+University\s+Press.*|Cambridge\s+IELTS\s*\d+.*|IELTS\s*\d+\s+(?:ACADEMIC|GENERAL\s+TRAINING).*|OFFICIAL\s+PREPARATION\s+MATERIAL.*|AUTHENTIC\s+EXAMINATION\s+PAPERS.*|British\s+Council.*|IDP\s+Education.*|IELTS\s+Australia.*|www\.ielts\.org|ielts\.org|©\s*Cambridge.*|Photocopiable.*|Acknowledgements.*|Contents.*|Page\s*\d+(?:\s*of\s*\d+)?)\s*$/i;
+  const inlineRe = /(?:CS\s*扫描全能王|扫描全能王|CamScanner|3亿人都在用的扫描App|Cambridge\s+English\s+Language\s+Assessment\s+Part\s+of\s+the\s+University\s+of\s+Cambridge|Cambridge\s+English(?:\s+Language\s+Assessment)?|Part\s+of\s+the\s+University\s+of\s+Cambridge|Cambridge\s+University\s+Press(?:\s*&\s*Assessment)?|Cambridge\s+IELTS\s*\d+|OFFICIAL\s+PREPARATION\s+MATERIAL|AUTHENTIC\s+EXAMINATION\s+PAPERS|British\s+Council|IDP\s+Education(?:\s+Pty\s+Limited)?|IELTS\s+Australia|www\.ielts\.org|ielts\.org|©\s*Cambridge)/gi;
+  [...doc.body.querySelectorAll('p,li,h1,h2,h3,h4,span')].forEach(el => {
+    if (el.querySelector?.('p,li,span')) return;
+    if (noiseElRe.test((el.textContent || '').replace(/\s+/g, ' ').trim())) el.remove();
+  });
+  const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = walker.nextNode())) {
+    const v = n.nodeValue || '';
+    const nv = v.replace(inlineRe, '').replace(/\s{2,}/g, ' ');
+    if (nv !== v) n.nodeValue = nv;
+  }
+}
 /* 兼容 AI 把选择题选项挤在题干一行的情况：拆回一行一个完整选项，页面才能生成单选/复选 */
 function recoverInlineMcqOptions(doc) {
   const optRe = /(?:^|[\s(])([A-E])[.)]?\s+(?=[A-Za-z])/g;
@@ -642,6 +658,7 @@ function injectControls(renderedHtml) {
   const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
   ensureInstructions(doc);
   markExamples(doc);
+  stripSourceNoise(doc);
   recoverInlineMcqOptions(doc);
   prepareOptionBanks(doc);
   const blocks = [...doc.body.querySelectorAll('.q')];
