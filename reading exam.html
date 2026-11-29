@@ -147,20 +147,26 @@ table.data tr.current{background:#eef6ff}
 .paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
 .paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
 .paper-scroll{background:#fff}
-/* 登录后进入专注考试布局：隐藏登录卡与公共导航，试卷占满可用空间 */
+/* 登录后进入专注考试布局：隐藏登录卡与公共导航，整条容器链 flex 撑满视口 */
+body.exam-active{height:100vh;height:100dvh;overflow:hidden}
 body.exam-active #ieltsNav,body.exam-active #loginCard{display:none !important}
-body.exam-active .wrap{max-width:none;margin:0;padding:0}
+body.exam-active .wrap{max-width:none;margin:0;padding:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
 body.exam-active #introCard{margin:0;border:0;border-radius:0}
-body.exam-active #examCard{margin:0;border:0;border-radius:0;padding:0}
-body.exam-active #examCard>.panel-title{margin:0;padding:7px 12px;border-bottom:1px solid var(--line);background:#eef4f9}
-body.exam-active .hl-toolbar{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0}
-body.exam-active .ielts-paper{display:flex;flex-direction:column;height:calc(100vh - 96px)}
+body.exam-active #examCard{margin:0;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+body.exam-active #examCard>.panel-title{margin:0;padding:7px 12px;border-bottom:1px solid var(--line);background:#eef4f9;flex:none}
+body.exam-active .hl-toolbar{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;flex:none}
+body.exam-active #resultBox{flex:none}
+body.exam-active #examBody{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+body.exam-active #previewStudent{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+body.exam-active .ielts-paper{flex:1;min-height:0;display:flex;flex-direction:column;height:auto}
+body.exam-active .ielts-paper>.exam-topbar{flex:none}
 body.exam-active .ielts-paper>.exam-page{flex:1;min-height:0}
 body.exam-active .ielts-paper>.exam-qnav{flex:none}
-body.exam-active .exam-body{height:100%}
-@media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}body.exam-active .ielts-paper{height:auto;min-height:calc(100vh - 96px)}}
+body.exam-active .exam-body{flex:1;min-height:0;height:auto}
+body.exam-active .exam-left,body.exam-active .exam-right{height:100%;overflow:auto}
+@media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}body.exam-active{height:auto;overflow:auto}body.exam-active .wrap{height:auto;min-height:100vh;overflow:visible}body.exam-active .exam-body{min-height:70vh}}
 </style>
-<link rel="stylesheet" href="ielts-common.css?v=20261129focus">
+<link rel="stylesheet" href="ielts-common.css?v=20261129full">
 </head>
 <body data-ielts-mode="student" data-ielts-page="exam">
 <div id="ieltsNav"></div>
@@ -199,7 +205,7 @@ body.exam-active .exam-body{height:100%}
 
 </div>
 <div class="toast" id="toast"></div>
-<script src="ielts-common.js?v=20261129focus"></script>
+<script src="ielts-common.js?v=20261129full"></script>
 <script>
 
 'use strict';
@@ -887,7 +893,7 @@ async function loadState() {
       return;
     }
     document.getElementById('introCard').style.display = 'none';
-    document.getElementById('examCard').style.display = 'block';
+    document.getElementById('examCard').style.display = 'flex';
     if (attempt.status === 'submitted') {
       if (attempt.published) await showResult(attempt);
       else {
