@@ -134,6 +134,14 @@ table.data tr.current{background:#eef6ff}
 .exam-qnav button:disabled{opacity:.4;cursor:not-allowed}
 .exam-qnav .nav-page{margin-left:auto;color:#444;white-space:nowrap}
 .exam-qnav .nav-arrows{display:flex;gap:4px;margin-left:8px}
+/* 学生高亮：与真实机考一样选中文字后标记，点击可取消 */
+.ielts-paper mark.hl{background:#ffe34d;color:inherit;padding:1px 0;border-radius:2px;cursor:pointer;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.ielts-paper mark.hl:hover{background:#ffd21f;box-shadow:0 0 0 1px #d9a900}
+.ielts-paper ::selection{background:#b8d4f5}
+.hl-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;margin:10px 0 0;border:1px solid var(--line);border-radius:4px;background:#f8fafb;font:12px Arial,sans-serif}
+.hl-toolbar .btn.sm{padding:4px 10px;font-size:12px}
+.hl-auto{display:inline-flex;align-items:center;gap:4px;color:#333;cursor:pointer}
+.hl-auto input{margin:0;accent-color:var(--blue)}
 .paper-toolbar{display:none}
 .paper-tabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px 10px;background:#eef4f9;border-bottom:1px solid var(--line)}
 .paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
@@ -141,7 +149,7 @@ table.data tr.current{background:#eef6ff}
 .paper-scroll{background:#fff}
 @media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
 </style>
-<link rel="stylesheet" href="ielts-common.css?v=20261129e">
+<link rel="stylesheet" href="ielts-common.css?v=20261129hl">
 </head>
 <body data-ielts-mode="student" data-ielts-page="exam">
 <div id="ieltsNav"></div>
@@ -169,12 +177,18 @@ table.data tr.current{background:#eef6ff}
     <div class="actions" id="timerBox" style="display:none"><span class="timer" id="timer">60:00</span><button class="btn primary" id="submitBtn">提交试卷</button></div>
   </div>
   <div id="resultBox" class="score-box" style="display:none"><span>得分：<strong class="big" id="resultScore">—</strong></span><span>雅思阅读分数：<strong class="band" id="resultBand">—</strong></span></div>
+  <div class="hl-toolbar" id="hlToolbar" style="display:none">
+    <button class="btn sm primary" id="hlAddBtn" title="高亮选中的文字（Ctrl/⌘+H）">🖍 高亮选中</button>
+    <button class="btn sm" id="hlClearBtn" title="清除本篇试卷所有高亮">清除全部</button>
+    <label class="hl-auto"><input type="checkbox" id="hlAuto"> 拖选即高亮</label>
+    <span class="small muted">在文章或题目中选中文字 → 点「高亮选中」；点击已高亮文字可取消。</span>
+  </div>
   <div id="examBody"><div id="previewStudent"></div></div>
 </section>
 
 </div>
 <div class="toast" id="toast"></div>
-<script src="ielts-common.js?v=20261129e"></script>
+<script src="ielts-common.js?v=20261129hl"></script>
 <script>
 
 'use strict';
@@ -197,7 +211,8 @@ async function api(action, payload = {}) {
   return json.data;
 }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const state = { answers: {}, images: [], catalog: null };
+const state = { answers: {}, images: [], catalog: null, highlights: [] };
+let savedSelection = null;
 function toast(msg, error = false) {
   const el = document.getElementById('toast');
   el.textContent = msg; el.classList.toggle('error', error); el.classList.add('show');
@@ -208,6 +223,107 @@ function notice(id, msg, kind = '') {
   el.style.display = msg ? 'block' : 'none'; el.textContent = msg || '';
   el.className = 'notice' + (kind ? ' ' + kind : '');
 }
+/* ============ 学生高亮（模拟真实雅思机考的 highlighter） ============
+   高亮以「页 + 栏 + 文本偏移」保存，不受重渲染 / 分页切换 / 刷新影响。 */
+function textOffsetOf(container, node, offset) {
+  const r = document.createRange();
+  r.selectNodeContents(container);
+  try { r.setEnd(node, offset); } catch (_) { return 0; }
+  return r.toString().length;
+}
+function captureSelection() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  const host = document.getElementById('previewStudent');
+  if (!host || !host.contains(range.commonAncestorContainer)) return null;
+  const startEl = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  const endEl = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+  const pageEl = startEl?.closest('.exam-page');
+  const partEl = startEl?.closest('.exam-left, .exam-right');
+  if (!pageEl || !partEl || !partEl.contains(endEl)) return null;
+  const text = String(range.toString() || '').trim();
+  if (!text) return null;
+  const start = textOffsetOf(partEl, range.startContainer, range.startOffset);
+  const end = textOffsetOf(partEl, range.endContainer, range.endOffset);
+  if (!(end > start)) return null;
+  return { page: Number(pageEl.dataset.page || 0), part: partEl.classList.contains('exam-left') ? 'left' : 'right', start, end, text: text.slice(0, 100) };
+}
+function applyHighlightsTo(container, list) {
+  if (!container) return;
+  container.querySelectorAll('mark.hl').forEach(m => m.replaceWith(...m.childNodes));
+  if (!list || !list.length) return;
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  let total = 0, node;
+  while ((node = walker.nextNode())) {
+    const len = node.nodeValue.length;
+    if (len) { nodes.push({ node, start: total, end: total + len }); total += len; }
+  }
+  for (const item of nodes) {
+    const hits = list.filter(h => h.start < item.end && h.end > item.start).sort((a, b) => a.start - b.start);
+    if (!hits.length) continue;
+    const frag = document.createDocumentFragment();
+    let pos = item.start;
+    for (const h of hits) {
+      const s = Math.max(item.start, h.start), e = Math.min(item.end, h.end);
+      if (s > pos) frag.appendChild(document.createTextNode(item.node.nodeValue.slice(pos - item.start, s - item.start)));
+      const mark = document.createElement('mark');
+      mark.className = 'hl'; mark.dataset.hl = h.id;
+      mark.textContent = item.node.nodeValue.slice(s - item.start, e - item.start);
+      frag.appendChild(mark);
+      pos = Math.max(pos, e);
+    }
+    if (pos < item.end) frag.appendChild(document.createTextNode(item.node.nodeValue.slice(pos - item.start)));
+    item.node.replaceWith(frag);
+  }
+}
+function applyHighlights(host) {
+  if (!host) return;
+  host.querySelectorAll('.exam-page').forEach(pg => {
+    const pi = Number(pg.dataset.page || 0);
+    const list = (state.highlights || []).filter(h => Number(h.page) === pi);
+    applyHighlightsTo(pg.querySelector('.exam-left'), list.filter(h => h.part === 'left'));
+    applyHighlightsTo(pg.querySelector('.exam-right'), list.filter(h => h.part === 'right'));
+  });
+}
+function addHighlightFrom(pick) {
+  if (!pick) return false;
+  let s = pick.start, e = pick.end;
+  state.highlights = state.highlights.filter(h => {
+    if (h.page !== pick.page || h.part !== pick.part || h.end < s || h.start > e) return true;
+    s = Math.min(s, h.start); e = Math.max(e, h.end); return false;
+  });
+  state.highlights.push({ id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), page: pick.page, part: pick.part, start: s, end: e, text: pick.text });
+  applyHighlights(document.getElementById('previewStudent'));
+  return true;
+}
+function addHighlight() {
+  const pick = captureSelection() || savedSelection;
+  if (!addHighlightFrom(pick)) return toast('请先在文章或题目中选中一段文字', true);
+  savedSelection = null;
+  const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+  toast('已高亮，点击高亮处可取消');
+}
+function clearHighlights() {
+  if (!state.highlights.length) return toast('当前没有高亮');
+  state.highlights = []; savedSelection = null;
+  applyHighlights(document.getElementById('previewStudent'));
+  toast('已清除全部高亮');
+}
+function bindHighlightToolbar() {
+  const bar = document.getElementById('hlToolbar');
+  if (!bar || bar.dataset.bound) return;
+  bar.dataset.bound = '1';
+  document.getElementById('hlAddBtn').onclick = addHighlight;
+  document.getElementById('hlClearBtn').onclick = clearHighlights;
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'h' && bar.style.display !== 'none') {
+      e.preventDefault(); addHighlight();
+    }
+  });
+}
+
 function attachPaperNav(host) {
   const paper = host.querySelector('.ielts-paper');
   const pagesAll = [...host.querySelectorAll('.exam-page')];
@@ -220,8 +336,27 @@ function attachPaperNav(host) {
     navsAll.forEach((n, k) => n.classList.toggle('active', k === idx));
   };
   showPage(0);
+  applyHighlights(host);
+  const rememberSelection = autoAdd => {
+    savedSelection = captureSelection();
+    if (autoAdd && savedSelection && document.getElementById('hlAuto')?.checked) {
+      addHighlightFrom(savedSelection);
+      savedSelection = null;
+      const sel = window.getSelection(); if (sel) sel.removeAllRanges();
+    }
+  };
+  host.onmouseup = () => setTimeout(() => rememberSelection(true), 0);
+  host.onkeyup = () => rememberSelection(false);
   host.onclick = e => {
     if (!paper) return;
+    const mark = e.target.closest('mark.hl');
+    if (mark) {
+      const id = mark.dataset.hl;
+      state.highlights = state.highlights.filter(h => h.id !== id);
+      applyHighlights(host);
+      toast('已取消高亮');
+      return;
+    }
     const idx = Number(paper.dataset.page || 0);
     const qbtn = e.target.closest('button[data-qid]');
     if (qbtn) {
@@ -737,6 +872,7 @@ async function loadState() {
       if (attempt.published) await showResult(attempt);
       else {
         document.getElementById('timerBox').style.display = 'none';
+        document.getElementById('hlToolbar').style.display = 'none';
         document.getElementById('examBody').innerHTML = '<div class="notice ok">试卷已提交（' + esc(new Date(attempt.submittedAt).toLocaleString()) + '），请等待老师确认成绩。</div>';
       }
       return;
@@ -751,7 +887,9 @@ async function startExam(ex) {
     const probe = injectControls(renderPassage(html, []));
     questions = extractQuestions(probe);
     setAnswersFromByNumber(questions, ex.answers || {});
+    state.highlights = Array.isArray(ex.highlights) ? ex.highlights : [];
     renderPaper(html, 'previewStudent');
+    document.getElementById('hlToolbar').style.display = 'flex';
     document.getElementById('timerBox').style.display = 'flex';
     deadline = new Date(ex.deadlineAt).getTime();
     clearInterval(timer); clearInterval(autosave);
@@ -763,21 +901,22 @@ async function startExam(ex) {
       el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
       el.classList.toggle('danger', ms < 5 * 60000);
     }, 1000);
-    autosave = setInterval(() => { api('exam.saveToken', { token, sessionToken, attemptId: ex.id, answers: answersByNumber(questions) }).catch(() => {}); }, 15000);
+    autosave = setInterval(() => { api('exam.saveToken', { token, sessionToken, attemptId: ex.id, answers: answersByNumber(questions), highlights: state.highlights }).catch(() => {}); }, 15000);
   } catch (e) { notice('msg', e.message, 'error'); }
 }
 async function beginExam() {
   try {
     const d = await api('exam.startToken', { token, sessionToken });
-    await startExam({ id: d.attempt.id, deadlineAt: d.attempt.deadlineAt, answers: d.attempt.answers });
+    await startExam({ id: d.attempt.id, deadlineAt: d.attempt.deadlineAt, answers: d.attempt.answers, highlights: d.attempt.highlights });
   } catch (e) { notice('msg', e.message, 'error'); }
 }
 async function submitExam(auto = false) {
   try {
     clearInterval(timer); clearInterval(autosave);
-    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions) });
+    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions), highlights: state.highlights });
     document.getElementById('examBody').innerHTML = '<div class="notice ok">' + (auto ? '考试时间结束，已自动提交。' : '试卷已提交。') + ' 提交时间：' + esc(new Date(d.submittedAt).toLocaleString()) + '</div>';
     document.getElementById('timerBox').style.display = 'none';
+    document.getElementById('hlToolbar').style.display = 'none';
     toast('已提交');
   } catch (e) { notice('msg', e.message, 'error'); }
 }
@@ -788,7 +927,10 @@ async function showResult(ex) {
     const probe = injectControls(renderPassage(html, []));
     questions = extractQuestions(probe);
     setAnswersFromByNumber(questions, ex.answers || {});
+    state.highlights = Array.isArray(ex.highlights) ? ex.highlights : [];
     renderPaper(html, 'previewStudent');
+    // 成绩页只展示已保存的高亮，不再提供编辑（批改信息会改变文本偏移）
+    document.getElementById('hlToolbar').style.display = 'none';
     const report = ex.report && ex.report.length ? ex.report : buildReport(questions, ex.answerKey || {}, ex.answers || {});
     applyCorrections(report);
     document.getElementById('timerBox').style.display = 'none';
@@ -803,6 +945,7 @@ document.getElementById('submitBtn').onclick = () => submitExam(false);
 document.getElementById('reloginBtn').onclick = () => {
   localStorage.removeItem('exam_session_' + token); location.reload();
 };
+bindHighlightToolbar();
 loadInfo();
 if (sessionToken) loadState();
 
