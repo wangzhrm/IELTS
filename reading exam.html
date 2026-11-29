@@ -147,9 +147,20 @@ table.data tr.current{background:#eef6ff}
 .paper-tab{border:1px solid transparent;background:transparent;color:#46637c;padding:5px 12px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:600}
 .paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
 .paper-scroll{background:#fff}
-@media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
+/* 登录后进入专注考试布局：隐藏登录卡与公共导航，试卷占满可用空间 */
+body.exam-active #ieltsNav,body.exam-active #loginCard{display:none !important}
+body.exam-active .wrap{max-width:none;margin:0;padding:0}
+body.exam-active #introCard{margin:0;border:0;border-radius:0}
+body.exam-active #examCard{margin:0;border:0;border-radius:0;padding:0}
+body.exam-active #examCard>.panel-title{margin:0;padding:7px 12px;border-bottom:1px solid var(--line);background:#eef4f9}
+body.exam-active .hl-toolbar{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0}
+body.exam-active .ielts-paper{display:flex;flex-direction:column;height:calc(100vh - 96px)}
+body.exam-active .ielts-paper>.exam-page{flex:1;min-height:0}
+body.exam-active .ielts-paper>.exam-qnav{flex:none}
+body.exam-active .exam-body{height:100%}
+@media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}body.exam-active .ielts-paper{height:auto;min-height:calc(100vh - 96px)}}
 </style>
-<link rel="stylesheet" href="ielts-common.css?v=20261129hl">
+<link rel="stylesheet" href="ielts-common.css?v=20261129focus">
 </head>
 <body data-ielts-mode="student" data-ielts-page="exam">
 <div id="ieltsNav"></div>
@@ -188,7 +199,7 @@ table.data tr.current{background:#eef6ff}
 
 </div>
 <div class="toast" id="toast"></div>
-<script src="ielts-common.js?v=20261129hl"></script>
+<script src="ielts-common.js?v=20261129focus"></script>
 <script>
 
 'use strict';
@@ -844,13 +855,21 @@ async function loadInfo() {
       + '<div class="small muted">' + esc(examInfo.questionCount) + ' 题 · 60 分钟 · 生成于 ' + esc(new Date(examInfo.createdAt).toLocaleString()) + '</div>';
   } catch (e) { notice('msg', e.message, 'error'); }
 }
+// 登录成功后切到专注考试布局：移除登录卡和公共导航，试卷占满屏幕
+function enterExamLayout() {
+  document.body.classList.add('exam-active');
+  const nav = document.getElementById('ieltsNav');
+  if (nav) nav.style.display = 'none';
+  const login = document.getElementById('loginCard');
+  if (login) login.style.display = 'none';
+}
 async function login() {
   try {
     notice('msg', '正在登录…');
     const d = await api('exam.loginToken', { token, username: document.getElementById('username').value, password: document.getElementById('password').value });
     sessionToken = d.sessionToken;
     localStorage.setItem('exam_session_' + token, sessionToken);
-    document.getElementById('loginCard').style.display = 'none';
+    enterExamLayout();
     examInfo = d.exam;
     await loadState();
   } catch (e) { notice('msg', e.message, 'error'); }
@@ -860,6 +879,7 @@ async function loadState() {
     notice('msg', '');
     const d = await api('exam.meToken', { token, sessionToken });
     attempt = d.attempt;
+    enterExamLayout();
     document.getElementById('hello').textContent = d.name || '同学';
     if (!attempt) {
       document.getElementById('introCard').style.display = 'block';
