@@ -140,6 +140,26 @@ table.data tr.current{background:#eef6ff}
 .paper-tab:hover{background:#fff}.paper-tab.active{background:var(--blue);color:#fff}
 .paper-scroll{background:#fff}
 @media(max-width:980px){.exam-body{grid-template-columns:1fr}.exam-left{border-right:0;border-bottom:2px solid #8f9aa6}}
+/* 完成情况管理 */
+.modal-backdrop{position:fixed;inset:0;background:rgba(9,20,35,.45);z-index:150;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal{background:#fff;border-radius:12px;box-shadow:0 18px 60px rgba(0,0,0,.25);width:min(1240px,97vw);max-height:94vh;overflow:auto;padding:20px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.matrix-wrap{overflow:auto;max-height:64vh;border:1px solid var(--line);border-radius:8px}
+table.matrix{border-collapse:separate;border-spacing:0;width:100%;font-size:12.5px}
+table.matrix th,table.matrix td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;white-space:nowrap}
+table.matrix th{background:#f3f7fa;position:sticky;top:0;z-index:2}
+table.matrix td:first-child,table.matrix th:first-child{position:sticky;left:0;background:#fff;z-index:1}
+table.matrix th:first-child{background:#f3f7fa;z-index:3}
+table.matrix td:nth-child(2),table.matrix th:nth-child(2){position:sticky;left:148px;background:#fff;z-index:1}
+table.matrix th:nth-child(2){background:#f3f7fa;z-index:3}
+.matrix input[type=number]{width:62px;padding:4px 5px;border:1px solid var(--line);border-radius:5px;font:inherit}
+.matrix input[type=checkbox]{width:18px;height:18px;accent-color:#1a9d4b;cursor:pointer;vertical-align:middle;margin-right:4px}
+.matrix input[type=checkbox].pending{accent-color:#e08a1e}
+.matrix .cell-done{background:#eefaf1}.matrix .cell-pending{background:#fff7e8}
+.warn-mark{color:#c28a00;font-weight:700;margin-right:4px}
+.tick-done{color:#1a9d4b;font-weight:700}.tick-pending{color:#e08a1e;font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:8px}
 </style>
 <link rel="stylesheet" href="ielts-common.css?v=20261129e">
 </head>
@@ -148,7 +168,7 @@ table.data tr.current{background:#eef6ff}
 <div class="wrap">
 
 <section class="card">
-  <div class="panel-title"><h2>学生管理</h2><span class="small muted">增加 / 修改 / 删除学生账号</span></div>
+  <div class="panel-title"><h2>学生管理</h2><div class="actions"><button class="btn sm" id="progressBtn">完成情况管理</button><span class="small muted">增加 / 修改 / 删除学生账号</span></div></div>
   <div class="grid cols-3">
     <div class="field"><span>姓名</span><input class="input" id="studentName" placeholder="例如：张三"></div>
     <div class="field"><span>用户名</span><input class="input" id="studentUsername" placeholder="登录用户名"></div>
@@ -164,6 +184,7 @@ table.data tr.current{background:#eef6ff}
     <div class="field"><span>Volume</span><select class="select" id="volSelect"></select></div>
     <div class="field"><span>Test</span><select class="select" id="testSelect"></select></div>
   </div>
+  <div class="legend"><span><span style="color:#c0392b;font-weight:700">红色</span> = 所选学生中至少一人已提交该试卷</span><span><span style="color:#e08a1e;font-weight:700">橙色</span> = 已发链接但未提交（完成情况表中显示橙色勾）</span><span><span class="warn-mark">⚠</span> = 该 Test 尚未保存答案</span></div>
   <div class="row" style="margin-top:10px"><button class="btn primary" id="loadTestBtn">读取该 Test 的 HTML</button><button class="btn" id="aiAnswersBtn">调用千问生成答案</button><button class="btn green" id="saveAnswersBtn">保存答案</button></div>
   <div class="notice" id="msg" style="display:none"></div>
   <table class="data" style="margin-top:12px"><thead><tr><th style="width:60px">题号</th><th style="width:130px">题型</th><th>题目</th><th style="width:220px">正确答案（可修改）</th></tr></thead><tbody id="answerBody"></tbody></table>
@@ -178,6 +199,22 @@ table.data tr.current{background:#eef6ff}
   <div id="preview"></div>
 </section>
 
+</div>
+<div class="modal-backdrop" id="progressModal" style="display:none">
+  <div class="modal">
+    <div class="modal-head"><h2>完成情况管理</h2><div class="row"><button class="btn" id="progressRefreshBtn">刷新数据</button><button class="btn" id="progressCloseBtn">关闭</button></div></div>
+    <div class="tabs"><button class="btn primary" id="tabMatrixBtn">按试卷查看</button><button class="btn" id="tabStudentBtn">按学生查看</button></div>
+    <div id="matrixView">
+      <div class="row"><div class="field" style="min-width:240px"><span>Category</span><select class="select" id="pmCatSelect"></select></div><span class="small muted" id="pmSummary"></span></div>
+      <div class="legend"><span><span class="tick-done">✓ 绿色勾</span> 已完成（提交或手动录入）</span><span><span class="tick-pending">✓ 橙色勾</span> 已生成链接但未提交</span><span><span class="warn-mark">⚠</span> 尚未保存答案</span><span>黄色底 = 已发链接未提交；绿色底 = 已完成</span></div>
+      <div class="matrix-wrap" style="margin-top:10px"><table class="matrix" id="pmTable"></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn green" id="pmSaveBtn">保存手动录入</button><span class="small muted">勾选框、正确率（/40）与雅思分均可手动修改；未修改的格子不会保存。</span></div>
+    </div>
+    <div id="studentView" style="display:none">
+      <div class="row"><div class="field" style="min-width:240px"><span>学生</span><select class="select" id="psStudentSelect"></select></div><span class="small muted">按完成时间先后排列，便于查看进步与波动。</span></div>
+      <div class="matrix-wrap" style="margin-top:10px"><table class="matrix" id="psTable"></table></div>
+    </div>
+  </div>
 </div>
 <div class="toast" id="toast"></div>
 <script src="ielts-common.js?v=20261129e"></script>
@@ -703,15 +740,77 @@ function buildPaperHtml(rendered) {
 
 /* ============ 老师管理页 ============ */
 let catalog = { categories: [] }, selectedTest = null, renderedHtml = '', questions = [], answerKey = {}, editStudentId = null;
+let progress = { students: [], exams: [], attempts: [], legacyAttempts: [], manual: [], answerCounts: {} };
+let selectedStudentIds = [], progressModalOpen = false;
+
+/* ---- 完成情况：自动提交 / 已发链接未提交 / 手动录入 ---- */
+function examsOfTest(testId) { return (progress.exams || []).filter(x => String(x.testId) === String(testId)); }
+function issuedStudentIds(testId) {
+  const ids = new Set();
+  examsOfTest(testId).forEach(x => (x.studentIds || []).forEach(id => ids.add(String(id))));
+  return ids;
+}
+function completionFor(studentId, testId) {
+  const sid = String(studentId), tid = String(testId);
+  const tokens = new Set(examsOfTest(tid).map(x => x.token));
+  let sub = (progress.attempts || []).find(a => a.studentId === sid && tokens.has(a.examToken));
+  if (!sub) sub = (progress.legacyAttempts || []).find(a => a.studentId === sid && a.testId === tid);
+  const manual = (progress.manual || []).find(m => m.studentId === sid && m.testId === tid && m.completed);
+  if (sub || manual) {
+    return {
+      state: 'done', score: manual?.score ?? sub?.score ?? null, band: manual?.band ?? sub?.band ?? null,
+      total: sub?.total || null, submittedAt: sub?.submittedAt || manual?.submittedAt || null,
+      source: sub ? 'auto' : 'manual'
+    };
+  }
+  if (issuedStudentIds(tid).has(sid)) {
+    const ex = examsOfTest(tid).find(x => (x.studentIds || []).map(String).includes(sid));
+    return { state: 'pending', score: null, band: null, total: null, submittedAt: ex?.createdAt || null, source: 'issued' };
+  }
+  return { state: 'none', score: null, band: null, total: null, submittedAt: null, source: '' };
+}
+function doneBySelected(testId) {
+  return selectedStudentIds.length > 0 && selectedStudentIds.some(id => completionFor(id, testId).state === 'done');
+}
+function testsOfNode(node) {
+  return node.tests ? [...node.tests] : (node.volumes || []).flatMap(v => v.tests || []);
+}
+function allTestsDone(node) {
+  const ts = testsOfNode(node);
+  return ts.length > 0 && ts.every(t => doneBySelected(t.id));
+}
+function refreshSelectedStudents() {
+  selectedStudentIds = [...document.querySelectorAll('.student-check:checked')].map(x => String(x.value));
+  const psSel = document.getElementById('psStudentSelect');
+  if (psSel) {
+    if (!psSel.options.length && (progress.students || []).length) {
+      psSel.innerHTML = progress.students.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '（' + esc(s.username) + '）</option>').join('');
+    }
+    if (selectedStudentIds.length === 1 && [...psSel.options].some(o => o.value === selectedStudentIds[0])) {
+      psSel.value = selectedStudentIds[0];
+      if (progressModalOpen && document.getElementById('studentView').style.display !== 'none') renderStudentView();
+    }
+  }
+  renderCatalogSelects();
+}
 
 function renderCatalogSelects() {
   const catSel = document.getElementById('catSelect'), volSel = document.getElementById('volSelect'), testSel = document.getElementById('testSelect');
   const cats = catalog.categories || [];
-  catSel.innerHTML = cats.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
+  const prevCat = catSel.value, prevVol = volSel.value, prevTest = testSel.value;
+  const optColor = done => done ? '#c0392b' : '#16212e';
+  catSel.innerHTML = cats.map(c => '<option value="' + esc(c.id) + '" style="color:' + optColor(allTestsDone(c)) + '">' + esc(c.name) + (allTestsDone(c) ? ' ✓全部' : '') + '</option>').join('');
+  if (prevCat && cats.some(x => x.id === prevCat)) catSel.value = prevCat;
   const c = cats.find(x => x.id === catSel.value) || cats[0];
-  volSel.innerHTML = c ? c.volumes.map(v => '<option value="' + esc(v.id) + '">' + esc(v.title) + '</option>').join('') : '';
+  volSel.innerHTML = c ? c.volumes.map(v => '<option value="' + esc(v.id) + '" style="color:' + optColor(allTestsDone(v)) + '">' + esc(v.title) + (allTestsDone(v) ? ' ✓全部' : '') + '</option>').join('') : '';
+  if (prevVol && c?.volumes.some(x => x.id === prevVol)) volSel.value = prevVol;
   const v = c?.volumes.find(x => x.id === volSel.value) || c?.volumes[0];
-  testSel.innerHTML = v ? v.tests.map(t => '<option value="' + esc(t.id) + '">' + esc(t.title) + (t.hasHtml ? ' ●' : '') + '</option>').join('') : '';
+  testSel.innerHTML = v ? v.tests.map(t => {
+    const done = doneBySelected(t.id), warn = !(progress.answerCounts || {})[String(t.id)];
+    return '<option value="' + esc(t.id) + '" style="color:' + (done ? '#c0392b' : (warn ? '#c28a00' : '#16212e')) + '">'
+      + (warn ? '⚠ ' : '') + esc(t.title) + (t.hasHtml ? ' ●' : '') + (done ? ' ✓已做' : '') + '</option>';
+  }).join('') : '';
+  if (prevTest && v?.tests.some(x => x.id === prevTest)) testSel.value = prevTest;
   updateTarget();
 }
 function updateTarget() {
@@ -725,6 +824,107 @@ function updateTarget() {
 async function loadCatalog() {
   try { catalog = await api('catalog.get'); renderCatalogSelects(); }
   catch (e) { notice('msg', e.message, 'error'); }
+}
+async function loadProgress() {
+  try {
+    progress = await api('progress.data');
+    renderCatalogSelects();
+    if (progressModalOpen) { renderMatrix(); renderStudentView(); }
+  } catch (e) { notice('msg', '完成情况加载失败：' + e.message, 'error'); }
+}
+
+/* ============ 完成情况管理表 ============ */
+function renderMatrix() {
+  const sel = document.getElementById('pmCatSelect');
+  const cats = catalog.categories || [];
+  if (!sel.options.length) sel.innerHTML = cats.map(c => '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>').join('');
+  const c = cats.find(x => x.id === sel.value) || cats[0];
+  const table = document.getElementById('pmTable');
+  if (!c) { table.innerHTML = '<tr><td>暂无目录，请先刷新目录。</td></tr>'; return; }
+  const students = progress.students || [];
+  const tests = (c.volumes || []).flatMap(v => (v.tests || []).map(t => ({ ...t, volumeTitle: v.title })));
+  let html = '<thead><tr><th>Test</th><th>全部学生平均</th>' + students.map(s => '<th>' + esc(s.name) + '</th>').join('') + '</tr></thead><tbody>';
+  tests.forEach(t => {
+    const warn = !(progress.answerCounts || {})[String(t.id)];
+    const comps = students.map(s => completionFor(s.id, t.id));
+    const scored = comps.filter(x => x.state === 'done' && x.score !== null && x.score !== undefined && x.score !== '');
+    const avgScore = scored.length ? scored.reduce((a, b) => a + Number(b.score), 0) / scored.length : null;
+    const avgBand = scored.length ? scored.reduce((a, b) => a + Number(b.band || 0), 0) / scored.length : null;
+    html += '<tr><td>' + (warn ? '<span class="warn-mark" title="该 Test 尚未保存答案">⚠</span>' : '')
+      + esc(t.title) + ' <span class="small muted">(' + esc(t.volumeTitle) + ')</span></td>'
+      + '<td>' + (scored.length ? (avgScore.toFixed(1) + '/40 · ' + Math.round(avgScore / 40 * 100) + '%<br>雅思 ' + avgBand.toFixed(1)) : '<span class="muted">—</span>') + '</td>';
+    students.forEach((s, i) => {
+      const cp = comps[i];
+      const cls = cp.state === 'done' ? 'cell-done' : (cp.state === 'pending' ? 'cell-pending' : '');
+      const checked = cp.state === 'none' ? '' : ' checked';
+      const pending = cp.state === 'pending' ? ' class="pending"' : '';
+      const title = cp.state === 'done' ? '已完成（提交或手动录入）' : (cp.state === 'pending' ? '已生成链接，尚未提交' : '未生成链接');
+      html += '<td class="' + cls + '" title="' + title + '">'
+        + '<input type="checkbox" class="pm-check' + (cp.state === 'pending' ? ' pending' : '') + '" data-sid="' + esc(s.id) + '" data-tid="' + esc(t.id) + '"' + checked + '>'
+        + '<input type="number" class="pm-score" min="0" max="40" step="1" value="' + (cp.score ?? '') + '" placeholder="40" data-sid="' + esc(s.id) + '" data-tid="' + esc(t.id) + '"><span class="small muted">/40</span> '
+        + '<input type="number" class="pm-band" min="0" max="9" step="0.5" value="' + (cp.band ?? '') + '" placeholder="Band" data-sid="' + esc(s.id) + '" data-tid="' + esc(t.id) + '">'
+        + '</td>';
+    });
+    html += '</tr>';
+  });
+  table.innerHTML = html + '</tbody>';
+  document.getElementById('pmSummary').textContent = tests.length + ' 个 Test · ' + students.length + ' 名学生';
+}
+function renderStudentView() {
+  const sel = document.getElementById('psStudentSelect');
+  const students = progress.students || [];
+  if (!sel.options.length) sel.innerHTML = students.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + '（' + esc(s.username) + '）</option>').join('');
+  const sid = sel.value;
+  const table = document.getElementById('psTable');
+  if (!sid) { table.innerHTML = '<tr><td>暂无学生。</td></tr>'; return; }
+  const rows = [];
+  (catalog.categories || []).forEach(c => (c.volumes || []).forEach(v => (v.tests || []).forEach(t => {
+    const cp = completionFor(sid, t.id);
+    if (cp.state !== 'none') rows.push({ cat: c.name, vol: v.title, test: t.title, ...cp });
+  })));
+  rows.sort((a, b) => new Date(a.submittedAt || 0) - new Date(b.submittedAt || 0));
+  let html = '<thead><tr><th>时间</th><th>Category</th><th>Volume</th><th>Test</th><th>正确率</th><th>雅思</th><th>状态</th></tr></thead><tbody>';
+  rows.forEach(r => {
+    html += '<tr><td>' + esc(r.submittedAt ? new Date(r.submittedAt).toLocaleString() : '—') + '</td><td>' + esc(r.cat) + '</td><td>' + esc(r.vol)
+      + '</td><td>' + esc(r.test) + '</td><td>' + (r.score !== null && r.score !== undefined ? esc(r.score) + (r.total ? '/' + esc(r.total) : '/40') : '—')
+      + '</td><td>' + (r.band !== null && r.band !== undefined ? esc(r.band) : '—') + '</td><td>'
+      + (r.state === 'done' ? '<span class="tick-done">✓ 已完成</span>' : '<span class="tick-pending">✓ 已发链接未提交</span>') + '</td></tr>';
+  });
+  table.innerHTML = rows.length ? html + '</tbody>' : '<tr><td colspan="7" class="muted">该学生暂无完成情况</td></tr>';
+}
+async function saveMatrix() {
+  const rows = [];
+  document.querySelectorAll('#pmTable td[data-dirty="1"]').forEach(td => {
+    const chk = td.querySelector('.pm-check'); if (!chk) return;
+    rows.push({
+      studentId: chk.dataset.sid, testId: chk.dataset.tid, completed: chk.checked,
+      score: td.querySelector('.pm-score').value.trim(), band: td.querySelector('.pm-band').value.trim()
+    });
+  });
+  if (!rows.length) return toast('没有需要保存的修改', true);
+  try {
+    for (const r of rows) await api('progress.save', r);
+    await loadProgress();
+    toast('已保存 ' + rows.length + ' 条完成情况');
+  } catch (e) { toast('保存失败：' + e.message, true); }
+}
+function switchProgressTab(which) {
+  const matrix = which === 'matrix';
+  document.getElementById('matrixView').style.display = matrix ? '' : 'none';
+  document.getElementById('studentView').style.display = matrix ? 'none' : '';
+  document.getElementById('tabMatrixBtn').className = 'btn' + (matrix ? ' primary' : '');
+  document.getElementById('tabStudentBtn').className = 'btn' + (matrix ? '' : ' primary');
+  if (matrix) renderMatrix(); else renderStudentView();
+}
+async function openProgress() {
+  progressModalOpen = true;
+  document.getElementById('progressModal').style.display = 'flex';
+  await loadProgress();
+  switchProgressTab('matrix');
+}
+function closeProgress() {
+  progressModalOpen = false;
+  document.getElementById('progressModal').style.display = 'none';
 }
 async function loadTest() {
   try {
@@ -774,12 +974,14 @@ async function saveAnswers() {
     answerKey = collectAnswers();
     const d = await api('answers.save', { testId: selectedTest.id, answers: answerKey });
     notice('msg', '已保存 ' + d.count + ' 个答案。', 'ok');
+    loadProgress();
   } catch (e) { notice('msg', e.message, 'error'); }
 }
 async function loadStudents() {
   try {
     const d = await api('students.list');
     renderStudentTable(d.students || []);
+    refreshSelectedStudents();
   } catch (e) { notice('msg', e.message, 'error'); }
 }
 function renderStudentTable(list) {
@@ -823,6 +1025,7 @@ async function generateUrls() {
       + '<span class="small">' + esc(d.exam.studentNames.join('、')) + ' · ' + esc(new Date(d.exam.createdAt).toLocaleString()) + '</span><br>'
       + '<a href="' + esc(url) + '" target="_blank">' + esc(url) + '</a> <button class="btn sm" data-copy="' + esc(url) + '">复制</button></div>');
     toast('已生成考试链接');
+    loadProgress();
   } catch (e) { toast(e.message, true); }
 }
 document.getElementById('catSelect').onchange = () => { const cats = catalog.categories || []; const c = cats.find(x => x.id === document.getElementById('catSelect').value); document.getElementById('volSelect').innerHTML = c ? c.volumes.map(v => '<option value="' + esc(v.id) + '">' + esc(v.title) + '</option>').join('') : ''; document.getElementById('volSelect').onchange(); };
@@ -852,7 +1055,29 @@ document.getElementById('urlList').onclick = async e => {
   try { await navigator.clipboard.writeText(b.dataset.copy); toast('链接已复制'); }
   catch (_) { toast('复制失败，请手动选择链接', true); }
 };
-IELTSAuth.require(() => { loadCatalog(); loadStudents(); });
+document.getElementById('studentBody').onchange = e => { if (e.target.classList.contains('student-check')) refreshSelectedStudents(); };
+document.getElementById('progressBtn').onclick = openProgress;
+document.getElementById('progressCloseBtn').onclick = closeProgress;
+document.getElementById('progressModal').onclick = e => { if (e.target.id === 'progressModal') closeProgress(); };
+document.getElementById('progressRefreshBtn').onclick = async () => { await loadProgress(); await loadCatalog(); toast('数据已刷新'); };
+document.getElementById('tabMatrixBtn').onclick = () => switchProgressTab('matrix');
+document.getElementById('tabStudentBtn').onclick = () => switchProgressTab('student');
+document.getElementById('pmCatSelect').onchange = renderMatrix;
+document.getElementById('psStudentSelect').onchange = renderStudentView;
+document.getElementById('pmSaveBtn').onclick = saveMatrix;
+const markDirty = e => {
+  if (!e.target.matches('.pm-check,.pm-score,.pm-band')) return;
+  const td = e.target.closest('td'); if (!td) return;
+  td.dataset.dirty = '1';
+  if (e.target.classList.contains('pm-check')) {
+    td.classList.toggle('cell-done', e.target.checked);
+    td.classList.remove('cell-pending');
+    e.target.classList.remove('pending');
+  }
+};
+document.getElementById('pmTable').onchange = markDirty;
+document.getElementById('pmTable').oninput = markDirty;
+IELTSAuth.require(() => { loadCatalog(); loadStudents(); loadProgress(); });
 
 </script>
 </body>
