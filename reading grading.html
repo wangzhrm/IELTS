@@ -476,6 +476,47 @@ function addUniqueItem(list, t) {
   if (!key || list.some(x => itemKey(x) === key)) return;
   list.push(text);
 }
+/* 兼容 AI 把选择题选项挤在题干一行的情况：拆回一行一个完整选项，页面才能生成单选/复选 */
+function recoverInlineMcqOptions(doc) {
+  const optRe = /(?:^|[\s(])([A-E])[.)]?\s+(?=[A-Za-z])/g;
+  const isChoice = q => {
+    const t = detectType(q, (q.dataset.type || '').toLowerCase());
+    return t === 'mcq' || t === 'multiple' || t === 'tfng' || t === 'ynng';
+  };
+  doc.body.querySelectorAll('.q:not(.q-example)').forEach(q => {
+    if (!isChoice(q)) return;
+    const existing = [...q.querySelectorAll('.q-options li')].map(li => (li.textContent || '').trim());
+    if (existing.filter(t => (parseOption(t).text || '').trim().length > 1).length >= 2) return;
+    const found = [];
+    [...q.children].forEach(n => {
+      if (n.matches?.('.q-options,.q-controls,.q-instruction')) return;
+      const text = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!text) return;
+      const ms = [...text.matchAll(optRe)];
+      if (ms.length < 2) return;
+      const starts = ms.map(m => m.index + m[0].lastIndexOf(m[1]));
+      for (let i = 0; i < ms.length; i++) {
+        const from = starts[i] + 1;
+        const to = i + 1 < ms.length ? starts[i + 1] : text.length;
+        const body = text.slice(from, to).trim().replace(/^[.)]\s*/, '');
+        if (body) found.push(ms[i][1] + ' ' + body);
+      }
+      // 只改文本节点，保留 <span class="q-num"> 等已有标记
+      [...n.childNodes].forEach(tn => {
+        if (tn.nodeType !== 3) return;
+        const raw = tn.nodeValue || '';
+        const ms2 = [...raw.matchAll(optRe)];
+        if (!ms2.length) return;
+        tn.nodeValue = raw.slice(0, ms2[0].index).replace(/\s+$/, '');
+      });
+    });
+    if (found.length < 2) return;
+    let ul = q.querySelector('.q-options');
+    if (!ul) { ul = doc.createElement('ul'); q.appendChild(ul); }
+    ul.className = 'q-options';
+    ul.innerHTML = found.map(t => '<li>' + esc(t) + '</li>').join('');
+  });
+}
 /* Heading / 词库：按每条答题要求划分区段，选项只在本区段显示一次 */
 function prepareOptionBanks(doc) {
   doc.body.querySelectorAll('.questions').forEach(group => {
@@ -500,6 +541,9 @@ function prepareOptionBanks(doc) {
       seg.banks.forEach(b => [...b.querySelectorAll('li')].forEach(li => addUniqueItem(seg.items, li.textContent)));
       seg.nodes.filter(n => n.classList?.contains('q') && !n.classList.contains('q-example')).forEach(q => {
         seg.qs.push(q);
+        // 单选题/判断题的选项属于本题控件，绝不能并进词库（否则匹配题词库会多出 A/B/C/D）
+        const t = detectType(q, (q.dataset.type || '').toLowerCase());
+        if (t === 'mcq' || t === 'multiple' || t === 'tfng' || t === 'ynng') return;
         [...q.querySelectorAll('.q-options li')].forEach(li => addUniqueItem(seg.items, li.textContent));
       });
     });
@@ -524,9 +568,14 @@ function prepareOptionBanks(doc) {
     segments.forEach(seg => {
       if (!isBankInstruction(seg.instr?.textContent || '')) return;
       seg.items = seg.items.filter(t => t && !/^(yes|no|not given|true|false)$/i.test(parseOption(t).text.trim()));
+      // 词库里若已有「字母 + 说明」的实质选项，混入的裸 A/B/C/D 是单选题残留，删掉
+      const withText = seg.items.filter(t => (parseOption(t).text || '').trim().length > 1);
+      if (withText.length) seg.items = withText;
       if (!seg.items.length) return;
       seg.banks.forEach(b => b.remove());
       seg.qs.forEach(q => {
+        const t = detectType(q, (q.dataset.type || '').toLowerCase());
+        if (t === 'mcq' || t === 'multiple' || t === 'tfng' || t === 'ynng') return;
         const ul = q.querySelector('.q-options');
         if (ul) ul.remove();
         q.dataset.bank = '1';
@@ -548,6 +597,7 @@ function injectControls(renderedHtml) {
   const doc = new DOMParser().parseFromString(renderedHtml, 'text/html');
   ensureInstructions(doc);
   markExamples(doc);
+  recoverInlineMcqOptions(doc);
   prepareOptionBanks(doc);
   const blocks = [...doc.body.querySelectorAll('.q')];
   blocks.forEach((b, i) => {
