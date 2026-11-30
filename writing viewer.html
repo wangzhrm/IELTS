@@ -156,10 +156,10 @@
 </div>
 
 <script src="ielts-common.js?v=20261129e"></script>
+<script src="ielts-db-auth.js"></script>
 <script>
 (function () {
   const DB_BASE = 'https://civil-prawn-d0gflguvzee35fad8.api.tcloudbasegateway.com/v1/rdb/rest';
-  const DB_KEY = 'eyJhbGciOiJSUzI1NiIsImtpZCI6IjZkN2IyMmIyLWI4NjktNDNjNy04NGY0LWY0NTE2MDgxNDRhNSJ9.eyJpc3MiOiJodHRwczovL2NpdmlsLXByYXduLWQwZ2ZsZ3V2emVlMzVmYWQ4LmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsImV4cCI6NDA5ODg1NDQzMywiaWF0IjoxNzk1MTcxMjMzLCJub25jZSI6IlpOYXlDMXJ5VERxTmg1UFpFM0pxN3ciLCJhdF9oYXNoIjoiWk5heUMxcnlURHFOaDVQWkUzSnE3dyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.udoyytgC9Z6QZjHnz7-v9rtM7K2C6PVYhVX9KgOrx76Q_j4phvYpItbrMc8eAfRiewAzXvyW2heL2U3mTofad8-q10i5R8TyJ6ZsR80qzsTs6CcAk699o3uAhB0E5QTa7GqEDrhlnVtu9Bi9-DroWgMMgV6CXgLCz-d0h1YQq1AReBNe1JNJv7MYMQG08YGmUEqgfgGlKwB-G7YJ5Ya6b3WLEVNLRBAPHOCMa8ExCiy9fAK1oDRyBlLq4ieH7pOaMriPYm7Y7C0XyemeLQ_0E5PDRPg9QNTCenwDG3usKCKV9hZGeiVmTKZHPYFBMgwM-iBlOslXPAjDW3Au8u85Jw';
   const SUBMISSION_TIMES_TABLE = 'ielts_submission_times';
 
   let papers = {};      // id -> paper row
@@ -172,7 +172,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
   async function db(path) {
-    const res = await fetch(`${DB_BASE}/${path}`, { headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${DB_KEY}` } });
+    const res = await fetch(`${DB_BASE}/${path}`, { headers: { 'Content-Type': 'application/json', ...(await IELTSDBAuth.authHeader()) } });
     const text = await res.text();
     let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) {}
     if (!res.ok) throw new Error((json && (json.message || json.error || json.msg)) || `HTTP ${res.status}`);
@@ -182,7 +182,7 @@
   async function dbWrite(path, method, body, prefer) {
     const res = await fetch(`${DB_BASE}/${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${DB_KEY}`, 'Prefer': prefer || 'return=representation' },
+      headers: { 'Content-Type': 'application/json', ...(await IELTSDBAuth.authHeader()), 'Prefer': prefer || 'return=representation' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const text = await res.text();
@@ -306,12 +306,11 @@
     return `<section class="card"><h3 class="sec-title">${esc(title)}</h3><div class="questions-pane">${raw}</div></section>`;
   }
 
-  /* ==================== AI MARKING (Qwen / DashScope) ==================== */
-  const AI_ENDPOINT = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
-  const AI_DEFAULT_KEY = 'sk-7c05d9f825484840b0bfc008176a89d5';
-  const AI_DEFAULT_MODEL = 'qwen3-vl-plus';   // vision + text: reads Task 1 charts
+  /* ==================== AI MARKING (server-side DeepSeek proxy) ==================== */
+  const AI_ENDPOINT = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ai-proxy';
+  const AI_DEFAULT_MODEL = 'deepseek-flash';  // supports chart images; deepseek-v4-pro is text-only
   const AI_PROXY = 'https://images.weserv.nl/?url=';
-  const LS_KEY = 'ielts_ai_api_key', LS_MODEL = 'ielts_ai_model', LS_IMGMODE = 'ielts_ai_img_mode';
+  const LS_MODEL = 'ielts_ai_model', LS_IMGMODE = 'ielts_ai_img_mode';
   const AI_REPORTS_TABLE = 'ielts_ai_reports';
   let currentSub = null;   // submission currently open in the detail view
   let manualCharts = [];   // teacher-uploaded chart images (data URIs), fallback only
@@ -320,7 +319,6 @@
   const aiSetLs = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
   const wordCountOf = s => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
-  const getKey = () => ($('aiKey') && $('aiKey').value.trim()) || aiLs(LS_KEY, AI_DEFAULT_KEY) || AI_DEFAULT_KEY;
   const getModel = () => ($('aiModel') ? $('aiModel').value : aiLs(LS_MODEL, AI_DEFAULT_MODEL));
   const getImgMode = () => ($('aiImgMode') ? $('aiImgMode').value : aiLs(LS_IMGMODE, 'proxy'));
   const setAiStatus = t => { const el = $('aiStatus'); if (el) el.textContent = t; };
@@ -335,12 +333,11 @@
         <span class="ai-status" id="aiStatus">点击后按 IELTS 官方四项标准批改本篇提交的 Task 1 / Task 2，并生成逐级提分报告。</span>
       </div>
       <details class="ai-settings" id="aiSettings">
-        <summary>AI 阅卷设置（API Key / 模型 / 图表）</summary>
+        <summary>AI 阅卷设置（模型 / 图表）</summary>
         <div class="ai-grid">
-          <label>千问 API Key<input type="password" id="aiKey" value="${esc(aiLs(LS_KEY, AI_DEFAULT_KEY))}" autocomplete="off"></label>
           <label>模型<select id="aiModel">
-            <option value="qwen3-vl-plus"${sel('qwen3-vl-plus', m)}>qwen3-vl-plus（可识图，推荐）</option>
-            <option value="qwen-plus"${sel('qwen-plus', m)}>qwen-plus（纯文本，仅 Task 2）</option>
+            <option value="deepseek-flash"${sel('deepseek-flash', m)}>deepseek-flash（可识图，推荐）</option>
+            <option value="deepseek-v4-pro"${sel('deepseek-v4-pro', m)}>deepseek-v4-pro（纯文本，仅 Task 2）</option>
           </select></label>
           <label>图表图片处理<select id="aiImgMode">
             <option value="proxy"${sel('proxy', mode)}>自动代理（推荐，可读取图床）</option>
@@ -355,7 +352,7 @@
           <button type="button" class="ai-small" id="aiSaveBtn">保存设置到本机</button>
           <span class="ai-hint" id="aiSaveInfo" style="margin:0;"></span>
         </div>
-        <div class="ai-warn">安全提示：默认 API Key 写在本页面源码中，而本仓库是公开的，任何访问者查看源码都能看到它。建议在此处填入你自己的密钥并点「保存设置到本机」（仅存于你的浏览器，不写入仓库），并到阿里云百炼控制台定期更换 / 撤销已公开的密钥。</div>
+        <div class="ai-hint">DeepSeek API Key 只保存在云函数环境变量中，网页不再填写或存储密钥。AI 阅卷需要老师登录状态。</div>
       </details>
     </div>
     <div id="aiReports" class="no-print"></div>`;
@@ -377,7 +374,6 @@
     };
     const save = $('aiSaveBtn');
     if (save) save.onclick = () => {
-      aiSetLs(LS_KEY, $('aiKey').value.trim());
       aiSetLs(LS_MODEL, $('aiModel').value);
       aiSetLs(LS_IMGMODE, $('aiImgMode').value);
       $('aiSaveInfo').textContent = '已保存到本机浏览器。';
@@ -503,27 +499,33 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
 
   async function callQwen(messages) {
     const model = getModel();
-    const body = { model, messages, max_tokens: 8000, temperature: 0.2 };
-    if (/^qwen3/i.test(model)) body.enable_thinking = false;
+    const body = {
+      model,
+      messages,
+      max_tokens: 8000,
+      temperature: 0.2,
+      teacherToken: (window.IELTSAuth && IELTSAuth.token) || ''
+    };
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 240000);
     let res, text;
     try {
       res = await fetch(AI_ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getKey() },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
         signal: ctrl.signal
       });
       text = await res.text();
     } catch (e) {
-      if (e.name === 'AbortError') throw new Error('请求超时（4 分钟）。请稍后重试，或在设置里换用 qwen-plus。');
-      throw new Error('无法连接千问 API：' + e.message);
+      if (e.name === 'AbortError') throw new Error('请求超时（4 分钟）。请稍后重试。');
+      throw new Error('无法连接 AI 阅卷服务：' + e.message);
     } finally { clearTimeout(timer); }
     let d;
     try { d = JSON.parse(text); } catch (_) { throw new Error('API 返回内容不是 JSON：' + String(text).slice(0, 200)); }
     if (!res.ok) throw new Error((d.error && d.error.message) || ('HTTP ' + res.status));
-    const c = d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+    if (d.ok === false) throw new Error(d.error || 'AI 阅卷服务返回错误');
+    const c = d.data && d.data.content;
     if (!c) throw new Error('模型未返回内容，请重试。');
     return c;
   }

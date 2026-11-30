@@ -76,7 +76,6 @@ dialog::backdrop{background:#0008}
     <h2>Connect to Supabase</h2>
     <p class="muted">Saved only in this browser. Gateway address and publishable key for your CloudBase environment.</p>
     <label for="cUrl">Project URL</label><input id="cUrl" placeholder="https://ENV_ID.api.tcloudbasegateway.com" autocomplete="off">
-    <label for="cKey" style="margin-top:8px">Anon key</label><input id="cKey" autocomplete="off">
     <label for="cMail" style="margin-top:8px">Email (optional)</label><input id="cMail" type="email" autocomplete="username">
     <label for="cPass" style="margin-top:8px">Password (optional)</label><input id="cPass" type="password" autocomplete="current-password">
     <div class="row" style="margin-top:14px;justify-content:flex-end">
@@ -88,6 +87,7 @@ dialog::backdrop{background:#0008}
 <div id="toast" role="status"></div>
 
 <script src="ielts-common.js?v=20261129e"></script>
+<script src="ielts-db-auth.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -105,17 +105,16 @@ const OPT_TYPES=['mcq','matching'];
 const HAS_Q=t=>t==='listening';
 let db=null,sel={},data={},mTab=0,mEdit=null;
 
-// Built-in connection (publishable key only). Edit here if the project changes.
-const DEFAULT_CFG={url:'https://civil-prawn-d0gflguvzee35fad8.api.tcloudbasegateway.com',key:'eyJhbGciOiJSUzI1NiIsImtpZCI6IjZkN2IyMmIyLWI4NjktNDNjNy04NGY0LWY0NTE2MDgxNDRhNSJ9.eyJpc3MiOiJodHRwczovL2NpdmlsLXByYXduLWQwZ2ZsZ3V2emVlMzVmYWQ4LmFwLXNoYW5naGFpLnRjYi1hcGkudGVuY2VudGNsb3VkYXBpLmNvbSIsInN1YiI6ImFub24iLCJhdWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsImV4cCI6NDA5ODg1NDQzMywiaWF0IjoxNzk1MTcxMjMzLCJub25jZSI6IlpOYXlDMXJ5VERxTmg1UFpFM0pxN3ciLCJhdF9oYXNoIjoiWk5heUMxcnlURHFOaDVQWkUzSnE3dyIsIm5hbWUiOiJBbm9ueW1vdXMiLCJzY29wZSI6ImFub255bW91cyIsInByb2plY3RfaWQiOiJjaXZpbC1wcmF3bi1kMGdmbGd1dnplZTM1ZmFkOCIsIm1ldGEiOnsicGxhdGZvcm0iOiJQdWJsaXNoYWJsZUtleSJ9LCJyb2xlIjoiYW5vbiIsImlzX2Fub255bW91cyI6dHJ1ZSwiYXBwX21ldGFkYXRhIjp7InByb3ZpZGVyIjoiYW5vbnltb3VzIiwicHJvdmlkZXJzIjpbImFub255bW91cyJdfSwidXNlcl9tZXRhZGF0YSI6eyJuYW1lIjoiQW5vbnltb3VzIn0sInVzZXJfdHlwZSI6IiIsImNsaWVudF90eXBlIjoiY2xpZW50X3VzZXIiLCJpc19zeXN0ZW1fYWRtaW4iOmZhbHNlfQ.udoyytgC9Z6QZjHnz7-v9rtM7K2C6PVYhVX9KgOrx76Q_j4phvYpItbrMc8eAfRiewAzXvyW2heL2U3mTofad8-q10i5R8TyJ6ZsR80qzsTs6CcAk699o3uAhB0E5QTa7GqEDrhlnVtu9Bi9-DroWgMMgV6CXgLCz-d0h1YQq1AReBNe1JNJv7MYMQG08YGmUEqgfgGlKwB-G7YJ5Ya6b3WLEVNLRBAPHOCMa8ExCiy9fAK1oDRyBlLq4ieH7pOaMriPYm7Y7C0XyemeLQ_0E5PDRPg9QNTCenwDG3usKCKV9hZGeiVmTKZHPYFBMgwM-iBlOslXPAjDW3Au8u85Jw'};
+// Built-in connection. Access token is obtained at runtime via anonymous sign-in.
+const DEFAULT_CFG={url:'https://civil-prawn-d0gflguvzee35fad8.api.tcloudbasegateway.com'};
 const cfg=()=>{let o={};try{o=JSON.parse(localStorage.getItem('ielts_cfg2')||'{}')}catch{}return{...DEFAULT_CFG,...o}};
-const ready=()=>{if(db)return true;toast('Not connected yet. Click Connection and enter your URL and key.',1);return false};
-function makeDb(base,key){
-  const H={'Content-Type':'application/json',Authorization:'Bearer '+key};
+const ready=()=>{if(db)return true;toast('Not connected yet. Click Connection and check the URL.',1);return false};
+function makeDb(base){
   const from=t=>{
     let m='GET',body=null,qs=[];
     const run=async()=>{
       try{
-        const r=await fetch(base+'/v1/rdb/rest/'+t+(qs.length?'?'+qs.join('&'):''),{method:m,headers:H,body:body?JSON.stringify(body):undefined});
+        const r=await fetch(base+'/v1/rdb/rest/'+t+(qs.length?'?'+qs.join('&'):''),{method:m,headers:{'Content-Type':'application/json',...(await IELTSDBAuth.authHeader())},body:body?JSON.stringify(body):undefined});
         const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch{}
         if(!r.ok)return{data:null,error:{message:(j&&(j.message||j.error||j.msg))||('HTTP '+r.status+' '+txt.slice(0,200))}};
         return{data:m==='GET'?j:null,error:null};
@@ -135,7 +134,7 @@ function makeDb(base,key){
   return{from};
 }
 async function connect(c){
-  db=makeDb(c.url.replace(/\/+$/,''),c.key);
+  db=makeDb(c.url.replace(/\/+$/,''));
   return true;
 }
 async function load(i,retried){
@@ -313,14 +312,14 @@ async function save(){
 
 /* ---------- connection ---------- */
 const dlg=$('#dlg');
-function openCfg(){const c=cfg();$('#cUrl').value=c.url||'';$('#cKey').value=c.key||'';$('#cMail').value=c.mail||'';$('#cPass').value='';dlg.showModal()}
+function openCfg(){const c=cfg();$('#cUrl').value=c.url||'';$('#cMail').value=c.mail||'';$('#cPass').value='';dlg.showModal()}
 $('#btnCfg').onclick=openCfg;$('#cCancel').onclick=()=>dlg.close();
 $('#cfgForm').onsubmit=async e=>{
   e.preventDefault();
-  const c={url:$('#cUrl').value.trim(),key:$('#cKey').value.trim(),mail:$('#cMail').value.trim(),pass:$('#cPass').value};
-  if(!c.url||!c.key)return toast('URL and key are required',1);
+  const c={url:$('#cUrl').value.trim(),mail:$('#cMail').value.trim(),pass:$('#cPass').value};
+  if(!c.url)return toast('URL is required',1);
   // the password is never stored; only URL, key and email
-  try{localStorage.setItem('ielts_cfg2',JSON.stringify({url:c.url,key:c.key,mail:c.mail}))}catch{}
+  try{localStorage.setItem('ielts_cfg2',JSON.stringify({url:c.url,mail:c.mail}))}catch{}
   dlg.close();start(c);
 };
 async function start(c){
@@ -333,7 +332,7 @@ async function start(c){
 IELTSAuth.require(() => {
   drawPicker();
   const c0 = cfg();
-  if (c0.url && c0.key && !c0.mail) start(c0); else openCfg();
+  if (c0.url && !c0.mail) start(c0); else openCfg();
 });
 </script>
 </body>
