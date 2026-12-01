@@ -165,8 +165,8 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
     <div class="filelist" id="fileList">未选择文件。</div>
     <div class="row" style="margin-top:14px">
       <button class="btn primary" id="convertBtn">AI 转成 HTML</button>
-      <button class="btn" id="locateImagesBtn" title="用千问视觉模型查看页面截图，找出插图/图表的坐标并裁剪成图片（适合 pdf.js 提取不到图片的情况）">🔎 AI 找图（补全插图）</button>
-      <button class="btn" id="insertModeBtn" title="在预览里点击文章/题目的任意位置，输入图片 URL 即时预览，点确定后写回下方 HTML 源码">✎ 插入图片（可视化定位）</button>
+      <button class="btn" id="locateImagesBtn" title="用 AI 视觉模型查看页面截图，找出插图/图表的坐标并裁剪成图片（适合 pdf.js 提取不到图片的情况）">🔎 AI 找图（补全插图）</button>
+      <button class="btn" id="insertModeBtn" title="在预览里点选文章/题目文字，可直接从外部复制粘贴文章进去，或输入图片 URL 插入图片，点确定后写回下方 HTML 源码">✎ 编辑预览（粘贴文章 / 插入图片）</button>
       <button class="btn" id="clearBtn">清空</button>
     </div>
     <div class="notice" id="status" style="display:none"></div>
@@ -180,13 +180,14 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
         <div class="actions"><span class="small muted" id="previewMeta"></span><button class="btn" id="resetAnswersBtn">重置作答</button></div>
       </div>
       <div class="insert-toolbar" id="insertToolbar" style="display:none">
-        <span class="insert-badge">✎ 图片插入模式</span>
+        <span class="insert-badge">✎ 编辑预览</span>
         <input type="text" class="input" id="insertImgUrl" placeholder="粘贴图片 URL（https://… 或 data:image/…），回车插入" style="flex:1;min-width:240px">
         <button class="btn sm primary" id="insertImgAddBtn">插入图片</button>
+        <button class="btn sm" id="insertPasteTextBtn">粘贴文章文字</button>
         <button class="btn sm" id="insertImgTextBtn">插入空格/回车</button>
-        <button class="btn sm green" id="insertImgDoneBtn">✓ 确定</button>
+        <button class="btn sm green" id="insertImgDoneBtn">✓ 确定写回</button>
         <button class="btn sm" id="insertImgCancelBtn">取消</button>
-        <span class="small muted" id="insertImgHint">点击文章或题目任意位置定位光标，可直接输入文字、空格、回车调整位置。</span>
+        <span class="small muted" id="insertImgHint">点文章/题目里的位置定位光标，或直接选中一段文字后按 Ctrl+V 粘贴外部复制的文章（自动转成段落）；也可粘贴图片 URL 插入图片。完成后点「确定写回」。</span>
       </div>
       <div id="preview"></div>
     </section>
@@ -208,7 +209,7 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
           <div class="panel" style="background:#fbfdff">
             <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
             <textarea id="editInstruction" class="textarea" style="min-height:110px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
-            <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用千问修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
+            <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用 DeepSeek 修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
             <div class="hint small muted" style="margin-top:6px">可改题型/答题要求/题号；若题目没识别全，把缺失题目原文写在意见里让 AI 补上。文章正文会强制原样保留，每次修改前自动保存快照，可一键回滚。转换时三篇文章正文直接从 PDF 文字层逐字提取（不经 AI 改写），确保完整不缺段；扫描版 PDF 会自动按页面截图逐字识别正文和题目，请勿使用纯图片截图拼接的模糊文件。</div>
           </div>
           <div class="panel" style="margin-top:12px">
@@ -975,7 +976,8 @@ function applyInsertEdits() {
     const i = Number(ed.getAttribute('data-edit-sec'));
     const part = ed.getAttribute('data-edit-part');
     const sec = srcSections[i]; if (!sec) return;
-    const html = markerImagesToText(ed.innerHTML);
+    // 写回前统一清洗：去掉 contenteditable 等编辑态属性与潜在脚本，保留段落/图片。
+    const html = sanitizeHtml(markerImagesToText(ed.innerHTML));
     if (part === 'body') {
       const target = sec.querySelector('.passage-body');
       if (target) target.innerHTML = html;
@@ -1004,6 +1006,83 @@ function insertNodeAtCaret(node) {
   const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr);
   insertState.range = nr.cloneRange();
   return true;
+}
+// 把外部复制的纯文字整理成干净的 HTML：单项文字内联插入，多段文字自动分段。
+function plainTextToParagraphs(text) {
+  const s = String(text ?? '').replace(/\r\n?/g, '\n');
+  if (!s.trim()) return '';
+  if (!/\n/.test(s)) return esc(s);                       // 单行：作为行内文字插入，不打断句子
+  const blocks = s.split(/\n\s*\n+/).map(b => b.trim()).filter(Boolean);
+  return blocks.map(b => '<p>' + esc(b).replace(/\n/g, '<br>') + '</p>').join('');
+}
+// 取当前光标/选区（优先实时选区，其次记住的位置，最后正文末尾）。
+function currentEditRange() {
+  const host = document.getElementById('preview');
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount) {
+    const r = sel.getRangeAt(0);
+    if (host.contains(r.commonAncestorContainer)) {
+      let n = r.commonAncestorContainer;
+      if (n.nodeType !== 1) n = n.parentElement;
+      if (n && n.closest('[data-edit-sec]')) return r;
+    }
+  }
+  if (insertState.range && host.contains(insertState.range.commonAncestorContainer)) return insertState.range;
+  const first = host.querySelector('.exam-page.active [data-edit-part="body"]') || host.querySelector('[data-edit-part="body"]');
+  if (!first) return null;
+  first.focus();
+  const r = document.createRange(); r.selectNodeContents(first); r.collapse(false);
+  return r;
+}
+// 在光标处插入一段 HTML（会先删掉当前选中内容，实现"选中后粘贴替换"）。
+function insertHtmlAtCaret(html) {
+  const r = currentEditRange();
+  if (!r) return false;
+  try {
+    r.deleteContents();
+    const frag = r.createContextualFragment(html);
+    const last = frag.lastChild;
+    r.insertNode(frag);
+    if (last) {
+      const nr = document.createRange(); nr.setStartAfter(last); nr.collapse(true);
+      const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr);
+      insertState.range = nr.cloneRange();
+    }
+    return true;
+  } catch (_) { return false; }
+}
+// 编辑模式下拦截 Ctrl+V：只取纯文字并清洗，避免外部网页/Word 的样式和脚本混进源码。
+function handleEditPaste(e) {
+  if (!insertState.active) return;
+  let n = e.target;
+  if (n && n.nodeType !== 1) n = n.parentElement;
+  if (!n || !n.closest('[data-edit-sec]')) return;
+  const cd = e.clipboardData;
+  if (!cd) return;
+  const text = cd.getData('text/plain');
+  if (!text) return;                       // 图片等富内容沿用浏览器默认行为
+  e.preventDefault();
+  const html = plainTextToParagraphs(text);
+  if (html && insertHtmlAtCaret(html)) {
+    document.getElementById('insertImgHint').textContent = '已粘贴外部文字（自动分段、已清除原格式）；可继续编辑，完成后点「确定写回」。';
+  }
+}
+// 「粘贴文章文字」按钮：优先直接读剪贴板；无权限时引导用户按 Ctrl+V。
+async function pasteArticleFromClipboard() {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) return toast('剪贴板里没有文字', true);
+    const html = plainTextToParagraphs(text);
+    if (insertHtmlAtCaret(html)) {
+      document.getElementById('insertImgHint').textContent = '已从剪贴板粘贴文章文字；完成后点「确定写回」。';
+      toast('已粘贴剪贴板文字');
+    } else toast('请先点一下文章正文定位光标', true);
+  } catch (_) {
+    const first = document.querySelector('#preview [data-edit-part="body"]');
+    if (first) first.focus();
+    document.getElementById('insertImgHint').textContent = '浏览器未授予剪贴板读取权限：请点一下文章正文定位光标，再按 Ctrl+V 粘贴。';
+    toast('请点正文后按 Ctrl+V 粘贴', true);
+  }
 }
 function setInsertMode(on) {
   insertState.active = on; insertState.range = null;
@@ -1035,7 +1114,7 @@ function confirmInsert() {
   document.getElementById('htmlSource').value = newHtml;
   setInsertMode(false);
   renderPreview();
-  toast('图片已写入 HTML 源码，可保存或下载');
+  toast('内容已写入 HTML 源码，可保存或下载');
 }
 document.addEventListener('selectionchange', () => {
   if (!insertState.active) return;
@@ -1051,13 +1130,14 @@ function renderPreview() {
   if (!raw.trim()) {
     host.innerHTML = '<div class="preview-empty">暂无 HTML。可直接在右侧「HTML 源码」粘贴/输入代码，或上传 PDF 后点击「AI 转成 HTML」。</div>';
     document.getElementById('previewMeta').textContent = '0 篇文章 · 0 道题';
-    host.onclick = host.onchange = host.oninput = host.ondragstart = null;
+    host.onclick = host.onchange = host.oninput = host.ondragstart = host.onpaste = null;
     return;
   }
   if (insertState.active) {
     host.innerHTML = buildInsertHtml(raw);
     host.onchange = host.oninput = host.ondragstart = null;
-    document.getElementById('previewMeta').textContent = '图片插入模式 · 点击正文/题目定位';
+    host.onpaste = handleEditPaste;
+    document.getElementById('previewMeta').textContent = '编辑模式 · 选中文字粘贴替换 / 插入图片 URL · 确定写回源码';
     const paper = host.querySelector('.ielts-paper');
     const pagesAll = [...host.querySelectorAll('.exam-page')], navsAll = [...host.querySelectorAll('.exam-qnav')];
     const showPage = i => {
@@ -1074,6 +1154,7 @@ function renderPreview() {
     };
     return;
   }
+  host.onpaste = null;
   const rendered = injectControls(renderPassage(raw, state.images));
   host.innerHTML = buildPaperHtml(rendered);
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -1140,7 +1221,7 @@ function renderImageStrip() {
     (img.caption ? '\n描述：' + img.caption : '');
   document.getElementById('imageStrip').innerHTML = state.images.map((img, i) =>
     '<figure title="' + esc(tip(img)) + '"><img data-marker="' + (i + 1) + '" src="' + esc(img.dataUrl) + '" alt="IMAGE:' + (i + 1) + '"><figcaption>IMAGE:' + (i + 1) + (img.source === 'vl' ? ' ✦' : '') + '</figcaption></figure>'
-  ).join('') || '<span class="small muted">未识别到图片；可点「AI 找图」让千问从页面截图裁剪插图</span>';
+  ).join('') || '<span class="small muted">未识别到图片；可点「AI 找图」让 AI 从页面截图裁剪插图</span>';
 }
 const PAPER_JS = `(function(){
 var paper=document.querySelector('.ielts-paper');if(!paper)return;
@@ -1323,7 +1404,7 @@ async function cropRegion(pageDataUrl, box, maxSide = 900) {
 async function locateImages() {
   if (!state.pages.length) return toast('请先上传 PDF 并点击「AI 转成 HTML」完成解析', true);
   try {
-    setStatus('正在让千问查看页面截图、标注插图坐标…', 55);
+    setStatus('正在让 AI 查看页面截图、标注插图坐标…', 55);
     const slimPages = state.pages.map(p => ({ page: p.page, pdfPage: p.pdfPage, file: p.file, image: p.image }));
     const r = await uploadAndRun('ai.locateImages', { pages: slimPages }, 56, 75);
     const regions = Array.isArray(r.regions) ? r.regions : [];
@@ -1456,7 +1537,7 @@ async function aiEdit() {
   if (!html) return toast('还没有 HTML 内容', true);
   if (!instruction) return toast('请填写修改意见', true);
   try {
-    setStatus('正在让千问按你的意见修改 HTML…', 60);
+    setStatus('正在让 DeepSeek 按你的意见修改 HTML…', 60);
     const r = await uploadAndRun('ai.editHtml', { html, instruction }, 62, 92);
     const out = String(r.html || '').trim();
     if (!out) throw new Error('AI 未返回 HTML');
@@ -1573,6 +1654,7 @@ document.getElementById('convertBtn').onclick = convert;
 document.getElementById('locateImagesBtn').onclick = locateImages;
 document.getElementById('insertModeBtn').onclick = () => setInsertMode(!insertState.active);
 document.getElementById('insertImgAddBtn').onclick = insertImageFromInput;
+document.getElementById('insertPasteTextBtn').onclick = pasteArticleFromClipboard;
 document.getElementById('insertImgTextBtn').onclick = insertBreakAtCaret;
 document.getElementById('insertImgDoneBtn').onclick = confirmInsert;
 document.getElementById('insertImgCancelBtn').onclick = () => { setInsertMode(false); toast('已取消插入，源码未改动'); };
