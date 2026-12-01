@@ -1126,7 +1126,7 @@ async function textinOcrPages(pages) {
 
 // 整页 HTML 模式：不再要求模型输出结构化 JSON，而是原样转成 HTML，题目嵌在对应文章里
 
-async function aiParsePdfHtml(pages, files = []) {
+async function aiParsePdfHtml(pages, files = [], opts = {}) {
 
   const startedAt = Date.now();
 
@@ -1655,6 +1655,15 @@ async function aiParsePdfHtml(pages, files = []) {
 
     } catch (_) { /* AI 兜底失败不影响已写回的程序化正文 */ }
 
+  }
+
+  if (opts && opts.returnSource) {
+    return {
+      html,
+      sourceText: String(textPayload || '').slice(0, MAX_TEXT),
+      sourceEngine: ocrUsed ? ocrEngine : (avgChars >= 1200 ? 'pdf-text-layer' : 'vision'),
+      sourceChars: String(textPayload || '').replace(/\s+/g, '').length
+    };
   }
 
   return html;
@@ -3765,7 +3774,10 @@ async function handleApi(action, e) {
 
       }
 
-      if (target === 'ai.parsePdfHtml') return { html: await aiParsePdfHtml(payload.pages, payload.files) };
+      if (target === 'ai.parsePdfHtml') {
+        const parsed = await aiParsePdfHtml(payload.pages, payload.files, { returnSource: !!payload.returnSource });
+        return typeof parsed === 'string' ? { html: parsed } : parsed;
+      }
 
       if (target === 'ai.locateImages') return { regions: await aiLocateImages(payload.pages) };
 
@@ -3793,7 +3805,10 @@ async function handleApi(action, e) {
 
   if (action === 'ai.parsePdfBatch') return { content: await aiParsePdfBatch(e.groups) };
 
-  if (action === 'ai.parsePdfHtml') return { html: await aiParsePdfHtml(e.pages, e.files) };
+  if (action === 'ai.parsePdfHtml') {
+    const parsed = await aiParsePdfHtml(e.pages, e.files, { returnSource: !!e.returnSource });
+    return typeof parsed === 'string' ? { html: parsed } : parsed;
+  }
 
   if (action === 'ai.locateImages') return { regions: await aiLocateImages(e.pages) };
 
