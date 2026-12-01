@@ -187,8 +187,9 @@ table.matrix th:nth-child(2){background:#f3f7fa;z-index:3}
     <div class="field"><span>Test</span><select class="select" id="testSelect"></select></div>
   </div>
   <div class="legend"><span><span style="color:#c0392b;font-weight:700">红色</span> = 所选学生中至少一人已提交该试卷</span><span><span style="color:#e08a1e;font-weight:700">橙色</span> = 已发链接但未提交（完成情况表中显示橙色勾）</span><span><span class="warn-mark">⚠</span> = 该 Test 尚未保存答案</span></div>
-  <div class="row" style="margin-top:10px"><button class="btn primary" id="loadTestBtn">读取该 Test 的 HTML</button><button class="btn" id="aiAnswersBtn">调用千问生成答案</button><button class="btn green" id="saveAnswersBtn">保存答案</button></div>
+  <div class="row" style="margin-top:10px"><button class="btn primary" id="loadTestBtn">读取该 Test 的 HTML</button><button class="btn" id="aiAnswersBtn" title="优先使用剑桥雅思公开答案，联网失败时回退 AI 根据文章生成">联网 / AI 生成答案</button><button class="btn green" id="saveAnswersBtn">保存答案</button></div>
   <div class="notice" id="msg" style="display:none"></div>
+  <div id="answerSource" class="small muted" style="margin-top:6px"></div>
   <table class="data" style="margin-top:12px"><thead><tr><th style="width:60px">题号</th><th style="width:130px">题型</th><th>题目</th><th style="width:220px">正确答案（可修改）</th></tr></thead><tbody id="answerBody"></tbody></table>
 </section>
 <section class="card">
@@ -1030,10 +1031,21 @@ async function generateAnswers() {
   try {
     if (!selectedTest) throw new Error('请先选择 Test');
     if (!renderedHtml) throw new Error('请先读取试卷 HTML');
-    notice('msg', '千问正在根据文章和题目生成答案，请稍候…');
+    notice('msg', '正在联网查找该册次的公开答案，未找到再由 AI 根据文章生成，请稍候…');
     const d = await api('ai.generateHtmlAnswers', { testId: selectedTest.id, questions });
     answerKey = Object.assign({}, answerKey, d.answers || {});
     renderAnswerTable();
+    const src = document.getElementById('answerSource');
+    if (src) {
+      src.textContent = '答案来源：' + (d.source || 'AI 生成')
+        + (d.sourceUrl ? '  ·  ' : '');
+      if (d.sourceUrl) {
+        const a = document.createElement('a');
+        a.href = d.sourceUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = '查看来源页面';
+        src.appendChild(a);
+      }
+    }
     notice('msg', '已生成 ' + Object.keys(d.answers || {}).length + ' 个答案，请检查后保存。', 'ok');
   } catch (e) { notice('msg', e.message, 'error'); }
 }
