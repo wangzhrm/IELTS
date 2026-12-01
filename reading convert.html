@@ -42,6 +42,13 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .preview-empty{height:100%;display:flex;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--muted);font-size:14px;line-height:1.8;background:repeating-linear-gradient(0deg,#fff,#fff 27px,#f2f5f9 28px)}
 .insert-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;margin-bottom:10px;border:1px dashed #2d7ff9;background:#f0f6ff;border-radius:8px}
 .insert-badge{font-weight:700;color:#1a5fcb;background:#dceaff;padding:4px 9px;border-radius:6px;font-size:12px;white-space:nowrap}
+.format-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;padding-top:8px;border-top:1px dashed #a9c9f5}
+.format-row .fmt-btn{min-width:38px;padding:4px 9px;font-size:12px;line-height:1.5;background:#fff;border:1px solid #b9d1f2;color:#1a5fcb;border-radius:5px;cursor:pointer}
+.format-row .fmt-btn:hover{background:#e3efff;border-color:#2d7ff9}
+.format-row .fmt-btn.active{background:#2d7ff9;color:#fff;border-color:#2d7ff9}
+.format-row .fmt-sep{width:1px;height:18px;background:#b9d1f2;margin:0 3px}
+.format-row .fmt-label{font-size:12px;color:#5c7089;white-space:nowrap}
+.option-bank[data-mcq-consumed="1"]{display:none}
 .inserting #preview .passage-body,.inserting #preview .questions{outline:1px dashed #9db8e8;outline-offset:2px;min-height:24px}
 .inserting #preview .passage-body *,.inserting #preview .questions *{cursor:text}
 .inserting #preview img.manual-img{max-width:100%;height:auto;border:1px solid #2d7ff9;border-radius:4px;margin:8px 0;box-shadow:0 0 0 2px #dceaff}
@@ -188,6 +195,19 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
         <button class="btn sm green" id="insertImgDoneBtn">✓ 确定写回</button>
         <button class="btn sm" id="insertImgCancelBtn">取消</button>
         <span class="small muted" id="insertImgHint">点文章/题目里的位置定位光标，或直接选中一段文字后按 Ctrl+V 粘贴外部复制的文章（自动转成段落）；也可粘贴图片 URL 插入图片。完成后点「确定写回」。</span>
+        <div class="format-row" id="formatRow">
+          <span class="fmt-label">选中文字排版：</span>
+          <button type="button" class="fmt-btn" data-fmt="left" title="所选文字所在段落靠左对齐">左对齐</button>
+          <button type="button" class="fmt-btn" data-fmt="center" title="所选文字所在段落居中对齐">居中</button>
+          <button type="button" class="fmt-btn" data-fmt="right" title="所选文字所在段落靠右对齐">右对齐</button>
+          <span class="fmt-sep"></span>
+          <button type="button" class="fmt-btn" data-fmt="bold" title="加粗 / 取消加粗所选文字（也可按 Ctrl+B）"><b>加粗</b></button>
+          <span class="fmt-sep"></span>
+          <button type="button" class="fmt-btn" data-fmt="smaller" title="缩小所选文字字号">A−</button>
+          <span class="fmt-label" id="fontSizeLabel">字号</span>
+          <button type="button" class="fmt-btn" data-fmt="bigger" title="放大所选文字字号">A＋</button>
+          <span class="fmt-label">（先选中文字，再点按钮；可重复点击）</span>
+        </div>
       </div>
       <div id="preview"></div>
     </section>
@@ -299,14 +319,33 @@ function sanitizeHtml(html) {
   const safeAttrs = new Set(['class','id','colspan','rowspan','scope','alt','title','width','height','loading']);
   // 图片 src 允许 data / http(s) / 协议相对 / 站点相对路径，便于老师插入外部图片 URL
   const okImgSrc = v => /^(data:image\/|https?:\/\/|\/\/|\.?\/|blob:)/i.test(String(v).trim());
+  // 编辑预览里设置的排版样式：只保留对齐 / 加粗 / 字号，且值必须来自白名单
+  const safeStyle = v => {
+    const out = [];
+    String(v || '').split(';').forEach(decl => {
+      const i = decl.indexOf(':'); if (i < 0) return;
+      const k = decl.slice(0, i).trim().toLowerCase();
+      const val = decl.slice(i + 1).trim().toLowerCase();
+      if (!val) return;
+      if (k === 'text-align' && /^(left|right|center|justify)$/.test(val)) out.push('text-align:' + val);
+      else if (k === 'font-weight' && /^(bold|normal|[1-9]00)$/.test(val)) out.push('font-weight:' + val);
+      else if (k === 'font-size') {
+        if (/^\d{1,2}(\.\d+)?(px|pt|em|rem|%)$/.test(val) || /^(x-small|small|medium|large|x-large|xx-large)$/.test(val)) out.push('font-size:' + val);
+      }
+    });
+    return out.join(';');
+  };
   const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
   doc.querySelectorAll('script,style,iframe,object,embed,form,input,select,textarea,button,link,meta').forEach(el => el.remove());
   const clean = node => { [...node.children].forEach(child => {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
     [...child.attributes].forEach(a => {
       const n = a.name.toLowerCase();
-      const ok = (n === 'src' && child.tagName === 'IMG' && okImgSrc(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
+      const css = n === 'style' ? safeStyle(a.value) : '';
+      const ok = (n === 'src' && child.tagName === 'IMG' && okImgSrc(a.value)) || safeAttrs.has(n) || n.startsWith('data-')
+        || (n === 'style' && !!css) || (n === 'align' && /^(left|right|center|justify)$/i.test(String(a.value).trim()));
       if (!ok) child.removeAttribute(a.name);
+      else if (n === 'style') { if (css) child.setAttribute('style', css); else child.removeAttribute(a.name); }
     });
     // 禁止图片上的事件处理器（即便属性名以 data- 开头也不放行 onclick 等）
     if (child.tagName === 'IMG') [...child.attributes].forEach(a => {
@@ -389,7 +428,17 @@ function detectType(b, fallback) {
   const near = nearestInstruction(b)?.textContent || '';
   const c = classifyChoiceText(own) || classifyChoiceText(near)
     || classifyChoiceText((b.textContent || '') + ' ' + near);
-  return c || fallback || 'completion';
+  if (c) return c;
+  // AI 漏写 data-type 时，根据「A/B/C/D 选项」和选题要求反推单选/多选，避免退化成填空。
+  if (!fallback || fallback === 'completion') {
+    const opts = [...(b.querySelectorAll?.('.q-options li') || [])].map(li => parseOption((li.textContent || '').trim()));
+    const letters = opts.map(o => o.letter).filter(x => /^[A-E]$/i.test(x));
+    const instr = ((b.textContent || '') + ' ' + near + ' ' + own).replace(/\s+/g, ' ');
+    if (/choose\s+(two|three)\s+(letters|answers)/i.test(instr)) return 'multiple';
+    if (letters.length >= 2 && /^a$/i.test(letters[0])) return 'mcq';
+    if (/choose\s+(the\s+)?correct\s+(letter|answer)/i.test(instr)) return 'mcq';
+  }
+  return fallback || 'completion';
 }
 
 /* 题型对应的标准答题要求（用于旧 HTML 缺少指令时兜底） */
@@ -471,7 +520,8 @@ function stripSourceNoise(doc) {
 }
 /* 兼容 AI 把选择题选项挤在题干一行的情况：拆回一行一个完整选项，页面才能生成单选/复选 */
 function recoverInlineMcqOptions(doc) {
-  const optRe = /(?:^|[\s(])([A-E])[.)]?\s+(?=[A-Za-z])/g;
+  // 兼容 "A. text" / "A) text" / "A: text" / "A-text" / "A text" 等 OCR 常见写法
+  const optRe = /(?:^|[\s(（])([A-E])(?:[.\)、:：\-–]\s*|\s+)(?=\S)/g;
   const isChoice = q => {
     const t = detectType(q, (q.dataset.type || '').toLowerCase());
     return t === 'mcq' || t === 'multiple' || t === 'tfng' || t === 'ynng';
@@ -509,6 +559,34 @@ function recoverInlineMcqOptions(doc) {
     ul.className = 'q-options';
     ul.innerHTML = found.map(t => '<li>' + esc(t) + '</li>').join('');
   });
+}
+/* 选择题兜底：AI 有时把 A/B/C/D 放进整组 option-bank 或普通 ul，导致题目里没有 q-options。
+   这里把这些选项「借」给本题，页面就能生成可点击单选/复选，而不是一个填空框。 */
+function recoverMcqOptionsNearby(doc, q) {
+  const group = q.closest('.questions') || doc.body;
+  const candidates = [];
+  group.querySelectorAll('.option-bank li, .bank-list li, ul li, ol li').forEach(li => {
+    if (li.closest('.q') && !li.closest('.q-options')) return; // 别的题目内部列表不借
+    const t = (li.textContent || '').replace(/\s+/g, ' ').trim();
+    if (t) candidates.push({ text: t, el: li, bank: !!li.closest('.option-bank') });
+  });
+  const parsed = candidates.map(c => ({ ...c, o: parseOption(c.text) }))
+    .filter(c => /^[A-E]$/i.test(c.o.letter) && (c.o.text || '').trim().length > 1);
+  const uniq = [];
+  parsed.forEach(c => { if (!uniq.some(x => x.o.letter.toUpperCase() === c.o.letter.toUpperCase())) uniq.push(c); });
+  if (uniq.length < 2 || !/^a$/i.test(uniq[0].o.letter)) return [];
+  // 只有整组没有 matching/completion 等需要词库的题时，才移除原列表，避免重复显示
+  const needsBank = [...group.querySelectorAll('.q:not(.q-example)')].some(other => {
+    if (other === q) return false;
+    const t = detectType(other, (other.dataset.type || '').toLowerCase());
+    return t === 'matching' || t === 'completion' || t === 'short-answer' || t === 'diagram';
+  });
+  if (!needsBank) uniq.forEach(c => {
+    const bank = c.el.closest('.option-bank');
+    if (bank) bank.dataset.mcqConsumed = '1';   // 整组都是选择题：隐藏原词库，避免重复显示
+    else c.el.remove();                          // 普通 ul：删掉被借走的选项
+  });
+  return uniq.map(c => c.o);
 }
 /* Heading / 词库：按每条答题要求划分区段，选项只在本区段显示一次 */
 function prepareOptionBanks(doc) {
@@ -606,6 +684,9 @@ function injectControls(renderedHtml) {
     const hasBank = b.dataset.bank === '1' || isBankInstruction(nearestInstruction(b)?.textContent || '');
     const liEls = [...b.querySelectorAll('.q-options li')];
     const opts = liEls.map(li => (li.textContent || '').trim()).filter(Boolean).map(parseOption);
+    // 选择题选项可能被 AI 放在整组词库里：借过来生成可点击选项，而不是填空框
+    let mcqOpts = opts;
+    if ((type === 'mcq' || type === 'multiple') && !mcqOpts.length) mcqOpts = recoverMcqOptionsNearby(doc, b);
     const choiceHtml = (list, inputType) => {
       const checked = v => inputType === 'checkbox' ? (Array.isArray(ans) && ans.includes(v)) : (ans === v);
       return '<div class="q-controls">' + list.map(o => {
@@ -629,9 +710,9 @@ function injectControls(renderedHtml) {
       clearOptions();
       const list = type === 'tfng' ? ['TRUE','FALSE','NOT GIVEN'] : ['YES','NO','NOT GIVEN'];
       b.insertAdjacentHTML('beforeend', choiceHtml(list.map(t => ({ letter: '', text: t })), 'radio'));
-    } else if ((type === 'mcq' || type === 'multiple') && opts.length && !hasBank) {
+    } else if ((type === 'mcq' || type === 'multiple') && mcqOpts.length) {
       clearOptions();
-      b.insertAdjacentHTML('beforeend', choiceHtml(opts, type === 'multiple' ? 'checkbox' : 'radio'));
+      b.insertAdjacentHTML('beforeend', choiceHtml(mcqOpts, type === 'multiple' ? 'checkbox' : 'radio'));
     } else if (type === 'matching' && hasBank) {
       clearOptions();
       const sp = b.querySelector('.q-blank');
@@ -1084,6 +1165,115 @@ async function pasteArticleFromClipboard() {
     toast('请点正文后按 Ctrl+V 粘贴', true);
   }
 }
+// ---------- 选中文字排版：左/中/右对齐、加粗、字号 ----------
+const EDIT_BLOCK_SEL = 'p,div,h1,h2,h3,h4,h5,h6,li,td,th,blockquote';
+function restoreEditSelection() {
+  const r = insertState.range;
+  if (!r) return false;
+  const n = r.startContainer;
+  const el = n && n.nodeType === 3 ? n.parentElement : n;
+  const root = el && el.closest ? el.closest('[data-edit-sec]') : null;
+  if (root) { try { root.focus({ preventScroll: true }); } catch (_) { root.focus(); } }
+  try {
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    return true;
+  } catch (_) { return false; }
+}
+function editRootFromRange(r) {
+  const host = document.getElementById('preview');
+  let n = r && r.startContainer;
+  if (!n) return null;
+  if (n.nodeType !== 1) n = n.parentElement;
+  const root = n && n.closest ? n.closest('[data-edit-sec]') : null;
+  return root && host.contains(root) ? root : null;
+}
+function applyEditAlignment(align) {
+  const r = currentEditRange(), root = editRootFromRange(r);
+  if (!r || !root) return toast('请先选中要排版的文字', true);
+  restoreEditSelection();
+  // 只改选区覆盖到的最外层块级元素（段落 / 标题 / 列表项…），避免整篇一起变。
+  const blocks = [...root.querySelectorAll(EDIT_BLOCK_SEL)].filter(b => {
+    if (!r.intersectsNode(b)) return false;
+    let p = b.parentElement;
+    while (p && p !== root) {
+      if (/^(P|DIV|H[1-6]|LI|TD|TH|BLOCKQUOTE)$/.test(p.tagName) && r.intersectsNode(p)) return false;
+      p = p.parentElement;
+    }
+    return true;
+  });
+  if (!blocks.length) blocks.push(root);
+  blocks.forEach(b => { b.style.textAlign = align; });
+  document.getElementById('insertImgHint').textContent = '对齐方式已设置；可继续编辑，完成后点「确定写回」。';
+}
+function toggleEditBold() {
+  const r = currentEditRange();
+  if (!r || r.collapsed || !editRootFromRange(r)) return toast('请先选中要加粗的文字', true);
+  if (!restoreEditSelection()) return;
+  try {
+    document.execCommand('styleWithCSS', false, false); // 生成干净的 <b>，不做内联样式
+    document.execCommand('bold', false, null);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) insertState.range = sel.getRangeAt(0).cloneRange();
+    document.getElementById('insertImgHint').textContent = '加粗状态已切换；可继续编辑，完成后点「确定写回」。';
+  } catch (_) { toast('当前浏览器不支持加粗按钮，请直接按 Ctrl+B', true); }
+}
+function changeEditFontSize(delta) {
+  const r = currentEditRange();
+  if (!r || r.collapsed || !editRootFromRange(r)) return toast('请先选中要调整字号的文字', true);
+  let n = r.startContainer;
+  if (n.nodeType === 3) n = n.parentElement;
+  const cur = parseFloat(getComputedStyle(n).fontSize) || 16;
+  const next = Math.max(10, Math.min(48, Math.round(delta > 0 ? cur * 1.25 : cur / 1.25)));
+  if (next === Math.round(cur)) return toast('字号已到边界（10–48px）', true);
+  if (!restoreEditSelection()) return;
+  const live = window.getSelection().getRangeAt(0).cloneRange();
+  const frag = live.extractContents();
+  // 清除片段内旧的 font-size，避免反复调整时层层叠加
+  frag.querySelectorAll('[style]').forEach(el => {
+    el.style.removeProperty('font-size');
+    if (!el.getAttribute('style')) el.removeAttribute('style');
+  });
+  const span = document.createElement('span');
+  span.style.fontSize = next + 'px';
+  span.appendChild(frag);
+  live.insertNode(span);
+  const nr = document.createRange(); nr.selectNodeContents(span);
+  const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(nr);
+  insertState.range = nr.cloneRange();
+  document.getElementById('fontSizeLabel').textContent = '字号 ' + next + 'px';
+  document.getElementById('insertImgHint').textContent = '字号已调整为 ' + next + 'px；可继续调整，完成后点「确定写回」。';
+}
+function refreshFormatButtons() {
+  const r = insertState.range;
+  const root = editRootFromRange(r);
+  let align = '';
+  if (root && r) {
+    let n = r.startContainer; if (n.nodeType === 3) n = n.parentElement;
+    const block = n && n.closest ? n.closest(EDIT_BLOCK_SEL) : null;
+    align = (block && block.style.textAlign) || root.style.textAlign || '';
+  }
+  let bold = false;
+  try { bold = document.queryCommandState('bold'); } catch (_) {}
+  document.querySelectorAll('#formatRow .fmt-btn[data-fmt]').forEach(b => {
+    const f = b.dataset.fmt;
+    b.classList.toggle('active', f === align || (f === 'bold' && bold));
+  });
+  if (r) {
+    let n = r.startContainer; if (n && n.nodeType === 3) n = n.parentElement;
+    if (n) {
+      const px = parseFloat(getComputedStyle(n).fontSize);
+      if (isFinite(px)) document.getElementById('fontSizeLabel').textContent = '字号 ' + Math.round(px) + 'px';
+    }
+  }
+}
+function applyEditFormat(fmt) {
+  if (!insertState.active) return;
+  if (fmt === 'bold') toggleEditBold();
+  else if (fmt === 'smaller') changeEditFontSize(-1);
+  else if (fmt === 'bigger') changeEditFontSize(1);
+  else applyEditAlignment(fmt);
+  refreshFormatButtons();
+}
 function setInsertMode(on) {
   insertState.active = on; insertState.range = null;
   document.body.classList.toggle('inserting', on);
@@ -1121,7 +1311,7 @@ document.addEventListener('selectionchange', () => {
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return;
   const r = sel.getRangeAt(0), host = document.getElementById('preview');
-  if (host.contains(r.commonAncestorContainer)) insertState.range = r.cloneRange();
+  if (host.contains(r.commonAncestorContainer)) { insertState.range = r.cloneRange(); refreshFormatButtons(); }
 });
 
 function renderPreview() {
@@ -1137,7 +1327,7 @@ function renderPreview() {
     host.innerHTML = buildInsertHtml(raw);
     host.onchange = host.oninput = host.ondragstart = null;
     host.onpaste = handleEditPaste;
-    document.getElementById('previewMeta').textContent = '编辑模式 · 选中文字粘贴替换 / 插入图片 URL · 确定写回源码';
+    document.getElementById('previewMeta').textContent = '编辑模式 · 选中文字可粘贴替换 / 对齐 / 加粗 / 调字号 / 插入图片 · 确定写回源码';
     const paper = host.querySelector('.ielts-paper');
     const pagesAll = [...host.querySelectorAll('.exam-page')], navsAll = [...host.querySelectorAll('.exam-qnav')];
     const showPage = i => {
@@ -1657,6 +1847,11 @@ document.getElementById('insertImgAddBtn').onclick = insertImageFromInput;
 document.getElementById('insertPasteTextBtn').onclick = pasteArticleFromClipboard;
 document.getElementById('insertImgTextBtn').onclick = insertBreakAtCaret;
 document.getElementById('insertImgDoneBtn').onclick = confirmInsert;
+document.querySelectorAll('#formatRow .fmt-btn[data-fmt]').forEach(b => {
+  // 防止按钮抢走焦点导致选区丢失
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.onclick = () => applyEditFormat(b.dataset.fmt);
+});
 document.getElementById('insertImgCancelBtn').onclick = () => { setInsertMode(false); toast('已取消插入，源码未改动'); };
 document.getElementById('insertImgUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); insertImageFromInput(); } };
 document.getElementById('clearBtn').onclick = clearAll;
