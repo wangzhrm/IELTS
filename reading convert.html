@@ -437,6 +437,9 @@ function detectType(b, fallback) {
     if (/choose\s+(two|three)\s+(letters|answers)/i.test(instr)) return 'multiple';
     if (letters.length >= 2 && /^a$/i.test(letters[0])) return 'mcq';
     if (/choose\s+(the\s+)?correct\s+(letter|answer)/i.test(instr)) return 'mcq';
+    // 判断题被误标成 completion 时，按「陈述是否同意原文」的要求反推，确保生成 TRUE/FALSE/NOT GIVEN 选项
+    if (/do the following statements|agree with the information|statements? below/i.test(instr)
+        && !b.querySelector('.q-blank')) return 'tfng';
   }
   return fallback || 'completion';
 }
