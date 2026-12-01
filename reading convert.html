@@ -66,7 +66,32 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .manage-item:last-child{border-bottom:0}
 .manage-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .manage-item.current{background:#eef6ff}
-@media(max-width:960px){#htmlSource{min-height:360px}#preview{height:560px}}
+/* 联网匹配 / 差异对比 */
+.match-summary{font-size:12px;color:var(--muted);margin:6px 0 10px}
+.match-passage{border:1px solid var(--line);border-radius:9px;padding:12px;margin-top:12px;background:#fbfdff}
+.match-passage h3{font-size:14px;margin:0 0 4px}
+.match-query{font-size:12px;color:var(--muted);margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.match-card{border:1px solid #d9e5f0;border-radius:8px;background:#fff;padding:10px 12px;margin-top:8px}
+.match-card-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.match-title{font-size:13px;font-weight:700;color:#17324d;line-height:1.45}
+.match-domain{font-size:11px;color:var(--muted);margin-top:2px}
+.score-row{display:flex;gap:8px;flex-wrap:wrap}
+.score-badge{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:4px 10px;font-size:12px;font-weight:700;white-space:nowrap;background:#eef1f4;color:#526273;border:1px solid #dce3ea}
+.score-badge.high{background:#e8f6ef;color:#176b47;border-color:#c9e8d8}
+.score-badge.mid{background:#fff5e2;color:#8a5a08;border-color:#f2dfb6}
+.score-badge.low{background:#fdf0ee;color:#9b362a;border-color:#f2d0ca}
+.match-note{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.55}
+.match-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.match-empty{padding:10px;border:1px dashed var(--line);border-radius:7px;color:var(--muted);font-size:12px;background:#fff}
+.compare-tabs{display:flex;gap:8px;margin:10px 0}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.compare-col{min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff}
+.compare-col h3{padding:9px 12px;margin:0;background:#f1f5f9;border-bottom:1px solid var(--line);font-size:13px}
+.compare-text{padding:12px;max-height:58vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font:12px/1.7 Consolas,Menlo,monospace}
+.diff-del{background:#ffe6e3;color:#a12b1e;text-decoration:line-through}
+.diff-ins{background:#e4f7ed;color:#126342}
+.diff-same{color:#334155}
+@media(max-width:960px){#htmlSource{min-height:360px}#preview{height:560px}.compare-grid{grid-template-columns:1fr}}
 </style>
 <!-- 机考试卷样式：预览与「下载 HTML」共用，自包含，正文统一 Arial -->
 <style id="paperStyle">
@@ -227,10 +252,18 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
         </div>
         <div class="holder">
           <div class="panel" style="background:#fbfdff">
-            <div class="panel-title"><h2>让 AI 修改 HTML（无需重新识别 PDF）</h2></div>
-            <textarea id="editInstruction" class="textarea" style="min-height:110px" placeholder="输入修改意见，例如：把第 3 题改成 Matching 题型；给 Questions 6-10 加上 Write ONE WORD ONLY 的要求；把 Passage 2 的标题改成 ..."></textarea>
-            <div class="row" style="margin-top:8px"><button class="btn primary" id="aiEditBtn">调用 DeepSeek 修改 HTML</button><button class="btn" id="undoEditBtn" disabled title="回滚到上一次修改前的 HTML">↩ 回滚</button><span class="small muted" id="historyInfo">暂无历史版本</span></div>
-            <div class="hint small muted" style="margin-top:6px">可改题型/答题要求/题号；若题目没识别全，把缺失题目原文写在意见里让 AI 补上。文章正文会强制原样保留，每次修改前自动保存快照，可一键回滚。转换时三篇文章正文直接从 PDF 文字层逐字提取（不经 AI 改写），确保完整不缺段；扫描版 PDF 会自动按页面截图逐字识别正文和题目，请勿使用纯图片截图拼接的模糊文件。</div>
+            <div class="panel-title">
+              <h2>联网查找相似剑桥原文（DeepSeek 语义比对）</h2>
+              <span class="small muted" id="matchEngineStatus">检索源：Bing / DuckDuckGo / Brave</span>
+            </div>
+            <div class="hint small muted">根据预览中的三篇文章自动联网检索剑桥雅思阅读原文；DeepSeek 会分别给出<strong>文章相似度</strong>和<strong>题目 / 选项相似度</strong>。同一篇文章但 OCR 错词、排版差异不会影响高分；主题相近但内容不同会明显低分。点「比较差异」可逐词查看当前识别版与联网版的正文、题目和选项差别。</div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn primary" id="findMatchesBtn">联网查找相似原文</button>
+              <button class="btn" id="clearMatchesBtn">清空结果</button>
+              <span class="small muted">建议先在下方「保存到题库」选好 Cambridge 册数和 Test，检索会更准。</span>
+            </div>
+            <div class="match-summary" id="matchSummary">尚未检索。</div>
+            <div id="matchResults"></div>
           </div>
           <div class="panel" style="margin-top:12px">
             <div class="panel-title"><h2>保存到题库</h2><div class="actions"><button class="btn sm" id="manageCatalogBtn">Manage</button></div></div>
@@ -272,6 +305,23 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
       </div>
     </div>
     <div class="hint small muted" style="margin-top:10px">每个条目右侧的「改 / 删」可重命名或删除；删除 Category 会连同其下所有 Volume / Test 一起删除。新增 Volume / Test 会加到「保存到题库」里当前选中的 Category / Volume。</div>
+  </div>
+</div>
+<div class="modal-backdrop" id="compareModal" style="display:none">
+  <div class="modal" style="max-width:1400px">
+    <div class="panel-title">
+      <h2>识别版 / 联网版差异对比</h2>
+      <div class="actions"><button class="btn sm" id="closeCompareBtn">关闭</button></div>
+    </div>
+    <div class="compare-tabs">
+      <button class="btn sm primary" data-compare-tab="passage">文章正文</button>
+      <button class="btn sm" data-compare-tab="questions">题目与选项</button>
+    </div>
+    <div class="compare-grid">
+      <div class="compare-col"><h3>当前识别 / 生成版</h3><div class="compare-text" id="compareLeft"></div></div>
+      <div class="compare-col"><h3>联网找到的版本</h3><div class="compare-text" id="compareRight"></div></div>
+    </div>
+    <div class="hint small muted" style="margin-top:10px"><span class="diff-del">红色删除线</span> = 仅当前识别版有；<span class="diff-ins">绿色</span> = 仅联网版有；颜色越多的地方越需要人工核对。</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -911,7 +961,7 @@ async function readPdfs(files) {
 }
 
 /* ============ 预览与导出 ============ */
-const state = { images: [], pages: [], answers: {}, history: [] };
+const state = { images: [], pages: [], answers: {}, history: [], matches: [], compare: null };
 
 /* ============ HTML 修改历史 / 回滚 ============ */
 function pushHistory(html, label) {
@@ -937,6 +987,191 @@ function undoEdit() {
   setStatus('已回滚到「' + prev.label + '」版本。', 100);
   toast('已回滚');
 }
+
+/* ============ 联网查找相似剑桥原文 + 差异对比 ============ */
+function nodeText(el) {
+  if (!el) return '';
+  const blocks = new Set(['P','DIV','H1','H2','H3','H4','H5','LI','BR','TR','TABLE','SECTION','ARTICLE','BLOCKQUOTE','PRE']);
+  let out = '';
+  const walk = node => {
+    if (node.nodeType === 3) { out += node.nodeValue || ''; return; }
+    if (node.nodeType !== 1) return;
+    const tag = String(node.tagName || '').toUpperCase();
+    if (['SCRIPT','STYLE','NOSCRIPT','OPTION','BUTTON','INPUT','SELECT'].includes(tag)) return;
+    if (blocks.has(tag) && out && !/\n$/.test(out)) out += '\n';
+    node.childNodes.forEach(walk);
+    if (blocks.has(tag) && !/\n$/.test(out)) out += '\n';
+  };
+  walk(el);
+  return out.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function collectRecognitionForMatch() {
+  const html = document.getElementById('htmlSource').value;
+  if (!html.trim()) throw new Error('还没有 HTML 内容，请先转换或粘贴源码');
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  let sections = [...doc.querySelectorAll('section.passage')];
+  if (!sections.length) sections = [...doc.querySelectorAll('section')];
+  if (!sections.length) {
+    const wrap = doc.createElement('section');
+    wrap.innerHTML = doc.body.innerHTML;
+    sections = [wrap];
+  }
+  const passages = sections.map((s, i) => {
+    let title = nodeText(s.querySelector('.passage-body h3.passage-article-title')).replace(/\s+/g, ' ').trim();
+    if (!title) title = nodeText(s.querySelector('.passage-body h3, .passage-head h3, .passage-head h2')).replace(/\s+/g, ' ').trim();
+    if (/you should spend|questions?\s*\d|reading passage|instructions?/i.test(title)) title = '';
+    const body = s.querySelector('.passage-body') || s;
+    const text = nodeText(body);
+    const questions = [...s.querySelectorAll('.q')].map((q, qi) => {
+      const clone = q.cloneNode(true);
+      clone.querySelectorAll('.q-options,.q-controls,.option-bank,.q-num').forEach(n => n.remove());
+      const num = String(q.dataset.number || nodeText(q.querySelector('.q-num')).replace(/[^\d]/g, '') || qi + 1);
+      const qtext = nodeText(clone).replace(/\s+/g, ' ').trim();
+      const options = [...q.querySelectorAll('.q-options li')].map(li => nodeText(li).replace(/\s+/g, ' ').trim()).filter(Boolean);
+      return { number: num, text: qtext, options };
+    }).filter(q => q.text);
+    const bank = [...s.querySelectorAll('.option-bank')].map(b => nodeText(b).replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ');
+    const questionsText = [
+      bank ? 'Option bank: ' + bank : '',
+      ...questions.map(q => `${q.number}. ${q.text}${q.options.length ? ' [' + q.options.join(' / ') + ']' : ''}`)
+    ].filter(Boolean).join('\n');
+    return { index: i + 1, title, text: text.slice(0, 24000), questions, questionsText: questionsText.slice(0, 16000) };
+  }).filter(p => p.text.length > 150);
+  if (!passages.length) throw new Error('没有从 HTML 中识别出文章正文');
+  return passages;
+}
+
+function currentMatchMeta() {
+  const c = cat && cat(), v = vol && vol(), t = test && test();
+  return {
+    category: c?.name || '',
+    book: Number(v?.number) || null,
+    test: Number(t?.number) || null,
+    testTitle: t?.title || ''
+  };
+}
+
+function scoreClass(v) { return Number(v) >= 85 ? 'high' : Number(v) >= 60 ? 'mid' : 'low'; }
+function onlineQuestionsText(c) {
+  if (!c) return '';
+  if (c.questionsText) return c.questionsText;
+  if (Array.isArray(c.questions) && c.questions.length) {
+    return c.questions.map(q => typeof q === 'string' ? q : `${q.number || ''}. ${q.text || ''}${q.options?.length ? ' [' + q.options.join(' / ') + ']' : ''}`).join('\n');
+  }
+  return '';
+}
+function renderMatchResults(data) {
+  state.matches = data || { passages: [] };
+  const box = document.getElementById('matchResults');
+  const summary = document.getElementById('matchSummary');
+  const passages = state.matches.passages || [];
+  const total = passages.reduce((n, p) => n + (p.candidates || []).length, 0);
+  const engines = (state.matches.engines || []).filter(Boolean).join(' · ');
+  document.getElementById('matchEngineStatus').textContent = engines ? '检索源：' + engines : '检索源：内置检索';
+  summary.textContent = passages.length
+    ? `已检索 ${passages.length} 篇文章，返回 ${total} 个候选来源；分数为 DeepSeek 语义相似度（0–100）。`
+    : '本次没有找到可比较的候选来源。';
+  if (!passages.length) { box.innerHTML = '<div class="match-empty">没有结果。可以检查源码里是否有三篇文章正文，或稍后重试。</div>'; return; }
+  box.innerHTML = passages.map(p => {
+    const candidates = p.candidates || [];
+    return '<div class="match-passage">'
+      + '<h3>Passage ' + esc(p.index) + (p.title ? ' · ' + esc(p.title) : '') + '</h3>'
+      + '<div class="match-query">检索词：' + esc(p.query || '') + '</div>'
+      + (candidates.length ? candidates.map((c, ci) => {
+          const url = /^https?:\/\//i.test(c.url || '') ? c.url : '';
+          return '<div class="match-card">'
+            + '<div class="match-card-head"><div><div class="match-title">' + esc(c.title || c.domain || '未知来源') + '</div>'
+            + '<div class="match-domain">' + esc(c.domain || '') + '</div></div>'
+            + '<div class="score-row"><span class="score-badge ' + scoreClass(c.passageScore) + '">文章 ' + esc(c.passageScore ?? '—') + '</span>'
+            + '<span class="score-badge ' + scoreClass(c.questionScore) + '">题目/选项 ' + esc(c.questionScore ?? '—') + '</span></div></div>'
+            + (c.notes ? '<p class="match-note">' + esc(c.notes) + '</p>' : '')
+            + '<div class="match-actions"><button class="btn sm primary" data-compare-key="' + esc(p.index) + ':' + ci + '">比较差异</button>'
+            + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">打开来源 ↗</a>' : '')
+            + '<span class="small muted">文字重合：正文 ' + esc(c.textPassageScore ?? '—') + ' / 题目 ' + esc(c.textQuestionScore ?? '—') + '</span></div>'
+            + '</div>';
+        }).join('') : '<div class="match-empty">没有找到与该文章足够相似的公开页面。</div>')
+      + '</div>';
+  }).join('');
+}
+
+async function findOnlineMatches() {
+  let passages;
+  try { passages = collectRecognitionForMatch(); }
+  catch (e) { return toast(e.message, true); }
+  const btn = document.getElementById('findMatchesBtn');
+  btn.disabled = true; btn.textContent = '正在联网检索…';
+  try {
+    setStatus('正在联网检索剑桥雅思相似原文…', 5);
+    const data = await uploadAndRun('ai.findOnlineMatches', { passages, meta: currentMatchMeta() }, 8, 96);
+    renderMatchResults(data);
+    setStatus('联网比对完成。', 100);
+    toast('已完成联网比对');
+  } catch (e) {
+    setStatus('联网检索失败：' + e.message, 0);
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false; btn.textContent = '联网查找相似原文';
+  }
+}
+
+function clearMatches() {
+  state.matches = { passages: [] };
+  document.getElementById('matchResults').innerHTML = '';
+  document.getElementById('matchSummary').textContent = '尚未检索。';
+  document.getElementById('matchEngineStatus').textContent = '检索源：Bing / DuckDuckGo / Brave';
+}
+
+function splitDiffTokens(text) {
+  const tokens = String(text || '').match(/\s+|[\u4e00-\u9fff]|[A-Za-z0-9]+(?:['’\-][A-Za-z0-9]+)*|[^\s]/g) || [];
+  if (tokens.length <= 2400) return { tokens, truncated: false };
+  return { tokens: tokens.slice(0, 2400), truncated: true };
+}
+function buildWordDiff(a, b) {
+  const A = splitDiffTokens(a), B = splitDiffTokens(b);
+  const n = A.tokens.length, m = B.tokens.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = A.tokens[i] === B.tokens[j]
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const left = [], right = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A.tokens[i] === B.tokens[j]) { left.push(['same', A.tokens[i]]); right.push(['same', B.tokens[j]]); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { left.push(['del', A.tokens[i++]]); }
+    else { right.push(['ins', B.tokens[j++]]); }
+  }
+  while (i < n) left.push(['del', A.tokens[i++]]);
+  while (j < m) right.push(['ins', B.tokens[j++]]);
+  const marker = (A.truncated || B.truncated) ? '\n\n…（差异对比仅展示前 2400 个片段）' : '';
+  if (marker) { left.push(['same', marker]); right.push(['same', marker]); }
+  const render = arr => arr.map(([cls, t]) => '<span class="diff-' + cls + '">' + esc(t) + '</span>').join('');
+  return { left: render(left), right: render(right) };
+}
+function setCompareTab(tab) {
+  const data = state.compare;
+  if (!data) return;
+  document.querySelectorAll('[data-compare-tab]').forEach(b => b.classList.toggle('primary', b.dataset.compareTab === tab));
+  const local = tab === 'passage' ? data.passage.text : data.passage.questionsText;
+  const online = tab === 'passage' ? data.candidate.passage : onlineQuestionsText(data.candidate);
+  const diff = buildWordDiff(local, online);
+  document.getElementById('compareLeft').innerHTML = diff.left;
+  document.getElementById('compareRight').innerHTML = diff.right;
+}
+function openCompare(key) {
+  const [pi, ci] = String(key).split(':').map(Number);
+  const passage = (state.matches.passages || [])[pi - 1];
+  const candidate = passage?.candidates?.[ci];
+  if (!passage || !candidate) return;
+  state.compare = { passage, candidate };
+  setCompareTab('passage');
+  document.getElementById('compareModal').style.display = 'flex';
+}
+function closeCompare() { document.getElementById('compareModal').style.display = 'none'; state.compare = null; }
 
 function buildPaperHtml(rendered) {
   const doc = new DOMParser().parseFromString(rendered, 'text/html');
@@ -1673,7 +1908,9 @@ function clearAll() {
   document.getElementById('pdfFiles').value = '';
   document.getElementById('fileList').textContent = '未选择文件。';
   document.getElementById('htmlSource').value = '';
-  document.getElementById('editInstruction').value = '';
+  const instruction = document.getElementById('editInstruction');
+  if (instruction) instruction.value = '';
+  clearMatches();
   document.getElementById('status').style.display = 'none';
   document.getElementById('progress').style.width = '0%';
   state.images = []; state.pages = []; state.answers = {}; state.history = []; updateHistoryUI();
@@ -1832,8 +2069,18 @@ async function manageCatalogClick(e) {
     toast(act === 'rename' ? '已更新' : '已删除');
   } catch (err) { toast(err.message, true); }
 }
-document.getElementById('aiEditBtn').onclick = aiEdit;
-document.getElementById('undoEditBtn').onclick = undoEdit;
+document.getElementById('findMatchesBtn').onclick = findOnlineMatches;
+document.getElementById('clearMatchesBtn').onclick = clearMatches;
+document.getElementById('matchResults').addEventListener('click', e => {
+  const btn = e.target.closest('[data-compare-key]');
+  if (btn) openCompare(btn.dataset.compareKey);
+});
+document.getElementById('closeCompareBtn').onclick = closeCompare;
+document.getElementById('compareModal').addEventListener('click', e => {
+  if (e.target.id === 'compareModal') closeCompare();
+  const tab = e.target.closest('[data-compare-tab]');
+  if (tab) setCompareTab(tab.dataset.compareTab);
+});
 document.getElementById('saveHtmlBtn').onclick = saveHtml;
 document.getElementById('loadHtmlBtn').onclick = loadHtml;
 document.getElementById('clearHtmlBtn').onclick = clearHtml;
