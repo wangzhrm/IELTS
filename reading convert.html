@@ -91,6 +91,22 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .diff-del{background:#ffe6e3;color:#a12b1e;text-decoration:line-through}
 .diff-ins{background:#e4f7ed;color:#126342}
 .diff-same{color:#334155}
+/* 质量报告 / 保真检查 */
+.quality-summary{font-size:13px;font-weight:700;color:#17324d;margin:8px 0 10px;line-height:1.5}
+.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quality-item{border:1px solid var(--line);border-radius:8px;background:#fff;padding:9px 10px;min-width:0}
+.quality-item-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.quality-name{font-size:12px;font-weight:700;color:#263b50}
+.quality-state{font-size:11px;font-weight:800;border-radius:20px;padding:3px 8px;white-space:nowrap;background:#eef1f4;color:#526273}
+.quality-state.pass{background:#e8f6ef;color:#176b47;border:1px solid #c9e8d8}
+.quality-state.warn{background:#fff5e2;color:#8a5a08;border:1px solid #f2dfb6}
+.quality-state.fail{background:#fdf0ee;color:#9b362a;border:1px solid #f2d0ca}
+.quality-value{font-size:12px;color:#41566b;margin-top:6px;line-height:1.45}
+.quality-bar{height:5px;border-radius:8px;background:#e8edf2;overflow:hidden;margin-top:7px}
+.quality-bar i{display:block;height:100%;background:#2d7dd2;border-radius:8px}
+.quality-issues{margin:10px 0 0;padding:9px 12px 9px 28px;border:1px dashed var(--line);border-radius:8px;background:#fff;color:#526273;font-size:12px;line-height:1.6}
+.quality-issues li{margin:2px 0}
+.quality-note{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5}
 @media(max-width:960px){#htmlSource{min-height:360px}#preview{height:560px}.compare-grid{grid-template-columns:1fr}}
 </style>
 <!-- 机考试卷样式：预览与「下载 HTML」共用，自包含，正文统一 Arial -->
@@ -253,10 +269,24 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
         <div class="holder">
           <div class="panel" style="background:#fbfdff">
             <div class="panel-title">
-              <h2>联网查找相似剑桥原文（DeepSeek 语义比对）</h2>
+              <h2>质量报告（保真检查）</h2>
+              <span class="small muted" id="qualityEngineStatus">来源：PDF 文字层 / OCR 原文</span>
+            </div>
+            <div class="hint small muted">这里不用 AI 打分：结构、题号、选项、正文噪声由程序直接检查；覆盖率用原文与生成 HTML 的 6 词指纹计算；渲染回读会把 HTML 实际显示出来后再读回可见文字。只有这些都过了，联网原文才用来做人工核对。</div>
+            <div class="row" style="margin-top:10px">
+              <button class="btn primary" id="runQualityCheckBtn">运行质量检查</button>
+              <span class="small muted">转换完成后可自动运行；修改源码后建议重新检查。</span>
+            </div>
+            <div class="quality-summary" id="qualitySummary">尚未检查。</div>
+            <div class="quality-grid" id="qualityChecks"></div>
+            <ul class="quality-issues" id="qualityIssues" style="display:none"></ul>
+          </div>
+          <div class="panel" style="margin-top:12px;background:#fbfdff">
+            <div class="panel-title">
+              <h2>联网原文参考（辅助核对）</h2>
               <span class="small muted" id="matchEngineStatus">检索源：Bing / DuckDuckGo / Brave</span>
             </div>
-            <div class="hint small muted">根据预览中的三篇文章自动联网检索剑桥雅思阅读原文；DeepSeek 会分别给出<strong>文章相似度</strong>和<strong>题目 / 选项相似度</strong>。同一篇文章但 OCR 错词、排版差异不会影响高分；主题相近但内容不同会明显低分。点「比较差异」可逐词查看当前识别版与联网版的正文、题目和选项差别。</div>
+            <div class="hint small muted">这里只作为<strong>人工核对证据</strong>，不决定是否通过：点击「比较差异」逐词查看当前识别版与联网版的正文、题目和选项。DeepSeek 分数已降级为参考，不能代替上面的保真检查。</div>
             <div class="row" style="margin-top:10px">
               <button class="btn primary" id="findMatchesBtn">联网查找相似原文</button>
               <button class="btn" id="clearMatchesBtn">清空结果</button>
@@ -961,7 +991,7 @@ async function readPdfs(files) {
 }
 
 /* ============ 预览与导出 ============ */
-const state = { images: [], pages: [], answers: {}, history: [], matches: [], compare: null };
+const state = { images: [], pages: [], answers: {}, history: [], matches: [], compare: null, sourceText: '', sourceEngine: '', quality: null };
 
 /* ============ HTML 修改历史 / 回滚 ============ */
 function pushHistory(html, label) {
@@ -986,6 +1016,275 @@ function undoEdit() {
   renderPreview(); updateHistoryUI();
   setStatus('已回滚到「' + prev.label + '」版本。', 100);
   toast('已回滚');
+}
+
+/* ============ 质量报告：结构 / 覆盖率 / 渲染回读 ============ */
+function normalizeQualityText(s) {
+  return String(s || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[’`´]/g, "'")
+    .replace(/[‐-―]/g, '-')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\s*\n\s*/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+function qualityTokens(s) {
+  return normalizeQualityText(s).toLowerCase().match(/[a-z0-9]+(?:['\-][a-z0-9]+)*|[\u4e00-\u9fff]/g) || [];
+}
+function qualityShingles(tokens, n = 6) {
+  const out = new Set();
+  for (let i = 0; i + n <= tokens.length; i++) out.add(tokens.slice(i, i + n).join(' '));
+  return out;
+}
+function stripBoilerplate(s) {
+  return normalizeQualityText(s).split('\n').filter(line => {
+    const t = line.trim();
+    if (!t) return false;
+    if (/^(===|page\s*\d+|\d{1,3})$/i.test(t)) return false;
+    if (/cambridge|scanned by|扫描全能王|cams?canner|ielts\s*\d+|authentic examination|copyright|www\./i.test(t)) return false;
+    return true;
+  }).join('\n');
+}
+function coverageBlocks(input) {
+  const blocks = Array.isArray(input) ? input : [input];
+  const lines = blocks.flatMap(x => stripBoilerplate(x).split('\n')).map(x => x.trim()).filter(Boolean);
+  return lines.flatMap(line => line.length > 240 ? line.replace(/([.!?])\s+/g, '$1\n').split('\n') : [line]).map(x => x.trim()).filter(Boolean);
+}
+function shingleCoverage(source, target, n = 6) {
+  const sourceBlocks = coverageBlocks(source);
+  const targetBlocks = coverageBlocks(target);
+  const as = new Set(), bs = new Set();
+  sourceBlocks.forEach(block => qualityShingles(qualityTokens(block), n).forEach(x => as.add(x)));
+  targetBlocks.forEach(block => qualityShingles(qualityTokens(block), n).forEach(x => bs.add(x)));
+  if (as.size < 40) return { available: false, percent: 0, total: 0, matched: 0, missing: [] };
+  let matched = 0;
+  const missing = [];
+  as.forEach(x => { if (bs.has(x)) matched++; else if (missing.length < 6) missing.push(x); });
+  return {
+    available: true,
+    total: as.size,
+    matched,
+    percent: as.size ? Math.round(matched / as.size * 100) : 0,
+    missing
+  };
+}
+function qualitySectionList(doc) {
+  let sections = [...doc.body.querySelectorAll('section.passage')];
+  if (!sections.length) sections = [...doc.body.querySelectorAll('section')];
+  if (!sections.length && doc.body.innerHTML.trim()) {
+    const w = doc.createElement('section'); w.className = 'passage'; w.innerHTML = doc.body.innerHTML; sections = [w];
+  }
+  return sections;
+}
+function qualityQuestionType(q, groupText) {
+  const t = String(q?.dataset?.type || '').toLowerCase();
+  if (/mcq|single-choice|multiplechoice/.test(t)) return 'mcq';
+  if (/multiple|multi/.test(t)) return 'multiple';
+  if (/tfng|truefalse/.test(t)) return 'tfng';
+  if (/ynng|yesno/.test(t)) return 'ynng';
+  if (/matching|heading|headingmatch/.test(t)) return 'matching';
+  if (/choose\s+(two|three|four)|which\s+(two|three|four)/i.test(groupText)) return 'multiple';
+  if (/true/i.test(groupText) && /false/i.test(groupText) && /not\s+given/i.test(groupText)) return 'tfng';
+  if (/yes/i.test(groupText) && /no/i.test(groupText) && /not\s+given/i.test(groupText)) return 'ynng';
+  if (/choose\s+the\s+correct\s+letter|which\s+letter/i.test(groupText)) return 'mcq';
+  if (/match|heading/i.test(groupText)) return 'matching';
+  return t || 'other';
+}
+function inspectGeneratedHtml(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const sections = qualitySectionList(doc);
+  const bodies = sections.map(s => nodeText(s.querySelector('.passage-body') || s));
+  const groups = [...doc.querySelectorAll('.questions')];
+  const qEls = [...doc.querySelectorAll('.q:not(.q-example)')];
+  const nums = new Set();
+  qEls.forEach(q => {
+    const n = Number(q.dataset.number);
+    if (Number.isInteger(n) && n >= 1) nums.add(n);
+  });
+  doc.querySelectorAll('[data-number]').forEach(el => {
+    if (el.closest('.q-example')) return;
+    const n = Number(el.dataset.number);
+    if (Number.isInteger(n) && n >= 1) nums.add(n);
+  });
+  const numbers = [...nums].sort((a, b) => a - b);
+  const missingNumbers = [];
+  for (let n = 1; n <= 40; n++) if (!nums.has(n)) missingNumbers.push(n);
+  const unexpectedNumbers = numbers.filter(n => n > 40);
+  const bodyNoiseRegex = /you\s+should\s+spend|questions?\s*\d|choose\s+(the\s+)?correct\s+letter|write\s+one\s+word|reading\s+passage\s*\d|answer\s+the\s+questions?/i;
+  const bodyNoise = [];
+  bodies.forEach((t, i) => {
+    const m = String(t || '').match(bodyNoiseRegex);
+    if (m) bodyNoise.push('Passage ' + (i + 1) + '：' + m[0]);
+  });
+  const optionProblems = [];
+  const renderedDoc = new DOMParser().parseFromString(injectControls(renderPassage(html, state.images)), 'text/html');
+  qEls.forEach((q, i) => {
+    const group = q.closest('.questions');
+    const groupText = group ? nodeText(group) : nodeText(q);
+    const type = qualityQuestionType(q, groupText);
+    const ownOptions = [...q.querySelectorAll('.q-options li,.q-options label,.option-bank li')].length;
+    const bankOptions = group ? [...group.querySelectorAll('.option-bank li')].length : 0;
+    const num = Number(q.dataset.number) || i + 1;
+    const rq = [...renderedDoc.querySelectorAll('.q:not(.q-example)')].find(x => Number(x.dataset.number) === num);
+    const controls = rq ? rq.querySelectorAll('.q-controls input,.q-controls label,.q-options li').length : 0;
+    if ((type === 'mcq' || type === 'multiple') && ownOptions + bankOptions < 2 && controls < 2) {
+      optionProblems.push('Q' + num + '（' + type + '）没有可点击选项');
+    }
+    if ((type === 'tfng' || type === 'ynng') && ownOptions < 2 && controls < 2) {
+      optionProblems.push('Q' + num + '（' + type + '）没有判断题选项');
+    }
+  });
+  groups.forEach((g, i) => {
+    const gt = nodeText(g);
+    if (/matching|heading/i.test(gt) && !g.querySelector('.option-bank li,.q-options li')) {
+      optionProblems.push('题目组 ' + (i + 1) + ' 是 Matching/Heading，但没有选项库');
+    }
+  });
+  const compareBlocks = [...bodies, ...groups.map(g => nodeText(g))].filter(Boolean);
+  const compareText = compareBlocks.join('\n');
+  const markers = [...html.matchAll(/\[\[IMAGE:(\d+)\]\]/g)].map(m => Number(m[1]));
+  const invalidMarkers = markers.filter(n => !Number.isInteger(n) || n < 1 || (state.images.length && n > state.images.length));
+  return {
+    sections, bodies, groups, qEls, numbers, missingNumbers, unexpectedNumbers,
+    bodyNoise, optionProblems: [...new Set(optionProblems)], compareText, compareBlocks,
+    markers, invalidMarkers
+  };
+}
+async function visibleTextReadback(html) {
+  const rendered = injectControls(renderPassage(html, state.images));
+  const paperHtml = buildPaperHtml(rendered);
+  const style = document.getElementById('paperStyle')?.textContent || '';
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText = 'position:absolute;left:-10000px;top:0;width:1200px;height:2400px;border:0;visibility:hidden';
+  iframe.srcdoc = '<meta charset="utf-8"><style>' + style + '\n.exam-page{display:block!important;visibility:visible!important;opacity:1!important;position:static!important}.exam-page:not(.active){display:block!important}</style>' + paperHtml;
+  document.body.appendChild(iframe);
+  await new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    iframe.onload = finish;
+    setTimeout(finish, 1500);
+  });
+  let visible = '';
+  try { visible = iframe.contentDocument?.body?.innerText || iframe.contentDocument?.body?.textContent || ''; } catch (_) { visible = ''; }
+  iframe.remove();
+  return visible;
+}
+function qualityCard(name, status, value, percent) {
+  const label = status === 'pass' ? '通过' : status === 'warn' ? '注意' : '失败';
+  const bar = (Number.isFinite(percent) && percent >= 0)
+    ? '<div class="quality-bar"><i style="width:' + Math.max(0, Math.min(100, percent)) + '%"></i></div>' : '';
+  return '<div class="quality-item"><div class="quality-item-head"><span class="quality-name">' + esc(name) + '</span>'
+    + '<span class="quality-state ' + status + '">' + label + '</span></div>'
+    + '<div class="quality-value">' + esc(value) + '</div>' + bar + '</div>';
+}
+function renderQualityReport(report) {
+  state.quality = report;
+  document.getElementById('qualitySummary').textContent = report.summary;
+  document.getElementById('qualityChecks').innerHTML = report.cards.join('');
+  const issues = document.getElementById('qualityIssues');
+  if (report.issues.length) {
+    issues.style.display = 'block';
+    issues.innerHTML = report.issues.map(x => '<li>' + esc(x) + '</li>').join('');
+  } else {
+    issues.style.display = 'none';
+    issues.innerHTML = '';
+  }
+  const engine = state.sourceEngine === 'deepseek-ocr' ? 'DeepSeek OCR 原文'
+    : state.sourceEngine === 'qwen3.5-ocr' ? '千问 OCR 原文'
+    : state.sourceEngine === 'pdf-text-layer' ? 'PDF 文字层'
+    : state.sourceEngine === 'vision' ? '页面截图识别（无原始文字层）'
+    : '未获取到原始文字，覆盖率暂不可用';
+  document.getElementById('qualityEngineStatus').textContent = '来源：' + engine;
+}
+function resetQualityUI() {
+  state.quality = null;
+  document.getElementById('qualitySummary').textContent = '尚未检查。';
+  document.getElementById('qualityChecks').innerHTML = '';
+  document.getElementById('qualityIssues').style.display = 'none';
+  document.getElementById('qualityIssues').innerHTML = '';
+  document.getElementById('qualityEngineStatus').textContent = '来源：PDF 文字层 / OCR 原文';
+}
+async function runQualityCheck(silent = false) {
+  const html = document.getElementById('htmlSource').value;
+  if (!html.trim()) { if (!silent) toast('还没有 HTML 内容', true); return; }
+  const btn = document.getElementById('runQualityCheckBtn');
+  if (btn) btn.disabled = true;
+  if (!silent) setStatus('正在做保真检查（结构 / 覆盖率 / 渲染回读）…', 20);
+  try {
+    const inspect = inspectGeneratedHtml(html);
+    const source = String(state.sourceText || state.pages.map(p => p.text || '').join('\n') || '');
+    const sourceCov = shingleCoverage(source, inspect.compareBlocks, 6);
+    const visible = await visibleTextReadback(html);
+    const renderCov = shingleCoverage(inspect.compareBlocks, visible, 4);
+    const onlineCandidates = (state.matches?.passages || []).reduce((n, p) => n + (p.candidates || []).length, 0);
+    const checks = [];
+    const statuses = [];
+    const issues = [];
+    const add = (name, status, value, percent, issue) => {
+      checks.push(qualityCard(name, status, value, percent));
+      statuses.push(status);
+      if (issue && status !== 'pass') issues.push(issue);
+    };
+    const sectionOk = inspect.sections.length === 3;
+    add('文章结构', sectionOk ? 'pass' : 'fail', '识别到 ' + inspect.sections.length + ' 篇文章（应为 3）', sectionOk ? 100 : 33,
+      '文章数量不是 3，请检查是否漏掉一段或把说明文字当成文章。');
+    const bodyOk = inspect.bodies.every(t => String(t || '').replace(/\s+/g, '').length >= 120) && !inspect.bodyNoise.length;
+    add('正文内容', bodyOk ? 'pass' : 'warn', inspect.bodyNoise.length
+      ? '正文混入答题要求：' + inspect.bodyNoise.join('；')
+      : '三篇正文均有内容，未发现答题要求混入', bodyOk ? 100 : 60,
+      inspect.bodyNoise.length ? '正文里出现了题目/答题要求，可能把说明文字识别成正文。' : '有文章正文过短，请检查是否漏段。');
+    const numOk = !inspect.missingNumbers.length && !inspect.unexpectedNumbers.length;
+    add('题号 1–40', numOk ? 'pass' : 'fail', numOk
+      ? '题号连续，共 ' + inspect.numbers.length + ' 个编号'
+      : '缺失：' + (inspect.missingNumbers.join(',') || '无') + '；异常：' + (inspect.unexpectedNumbers.join(',') || '无'),
+      numOk ? 100 : Math.round((40 - inspect.missingNumbers.length) / 40 * 100),
+      '题号 1–40 不完整，学生作答会缺题。');
+    const optOk = !inspect.optionProblems.length;
+    add('题型选项', optOk ? 'pass' : 'warn', optOk
+      ? 'MCQ / Multiple / TFNG / Matching 均找到可选项'
+      : inspect.optionProblems.slice(0, 4).join('；'),
+      optOk ? 100 : Math.max(0, 100 - inspect.optionProblems.length * 15),
+      '部分题目没有可点击选项或选项库，请人工核对题型。');
+    let covStatus = 'warn', covValue = '没有原始 PDF/OCR 文字，无法计算覆盖率', covPct = -1;
+    if (sourceCov.available) {
+      covPct = sourceCov.percent;
+      covStatus = covPct >= 90 ? 'pass' : covPct >= 75 ? 'warn' : 'fail';
+      covValue = '原文 ' + sourceCov.total + ' 个指纹，命中 ' + sourceCov.matched + ' 个';
+      if (covStatus !== 'pass') issues.push('原文覆盖率偏低：' + covValue + '；疑似缺失片段：' + sourceCov.missing.slice(0, 2).join(' / '));
+    }
+    add('原文覆盖率', covStatus, covValue, covPct);
+    const renderPct = renderCov.available ? renderCov.percent : 0;
+    const renderStatus = renderPct >= 95 ? 'pass' : renderPct >= 85 ? 'warn' : 'fail';
+    add('渲染可见回读', renderStatus, renderCov.available
+      ? '生成文本 ' + renderCov.total + ' 个指纹，实际可见命中 ' + renderCov.matched + ' 个'
+      : '可见文本不足，无法回读', renderPct,
+      '有内容写在 HTML 里但实际渲染不可见，可能被 CSS 隐藏或布局裁掉。');
+    const markerOk = !inspect.invalidMarkers.length;
+    add('图片标记', markerOk ? 'pass' : 'warn', inspect.markers.length
+      ? (markerOk ? '共 ' + inspect.markers.length + ' 个，编号有效' : '无效编号：' + inspect.invalidMarkers.join(','))
+      : '没有图片标记（如试卷无插图则正常）', markerOk ? 100 : 50,
+      '图片标记编号超出本次上传的图片范围。');
+    add('联网原文参考', onlineCandidates ? 'pass' : 'warn', onlineCandidates
+      ? '找到 ' + onlineCandidates + ' 个候选来源；只供人工核对，不影响通过判定'
+      : '未检索；可点下方「联网查找相似原文」获取人工核对证据', onlineCandidates ? 100 : 50);
+    const passCount = statuses.filter(s => s === 'pass').length;
+    const status = statuses.includes('fail') ? 'fail' : statuses.includes('warn') ? 'warn' : 'pass';
+    const summary = status === 'pass'
+      ? '质量检查通过：' + passCount + '/' + checks.length + ' 项通过，可直接保存。'
+      : status === 'warn' ? '基本可用，但有 ' + (checks.length - passCount) + ' 项需要人工核对。'
+      : '发现问题：' + (checks.length - passCount) + ' 项未通过，建议先修复再保存。';
+    renderQualityReport({ summary, cards: checks, issues });
+    if (!silent) {
+      setStatus('质量检查完成：' + summary, 100);
+      toast(status === 'pass' ? '质量检查通过' : '质量检查完成，请看报告');
+    }
+  } catch (e) {
+    if (!silent) { setStatus('质量检查失败：' + e.message, 0); toast(e.message, true); }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 /* ============ 联网查找相似剑桥原文 + 差异对比 ============ */
@@ -1070,7 +1369,7 @@ function renderMatchResults(data) {
   const engines = (state.matches.engines || []).filter(Boolean).join(' · ');
   document.getElementById('matchEngineStatus').textContent = engines ? '检索源：' + engines : '检索源：内置检索';
   summary.textContent = passages.length
-    ? `已检索 ${passages.length} 篇文章，返回 ${total} 个候选来源；分数为 DeepSeek 语义相似度（0–100）。`
+    ? `已检索 ${passages.length} 篇文章，返回 ${total} 个候选来源；DeepSeek 分数仅供参考，是否通过请看上方「质量报告」。`
     : '本次没有找到可比较的候选来源。';
   if (!passages.length) { box.innerHTML = '<div class="match-empty">没有结果。可以检查源码里是否有三篇文章正文，或稍后重试。</div>'; return; }
   box.innerHTML = passages.map(p => {
@@ -1083,8 +1382,8 @@ function renderMatchResults(data) {
           return '<div class="match-card">'
             + '<div class="match-card-head"><div><div class="match-title">' + esc(c.title || c.domain || '未知来源') + '</div>'
             + '<div class="match-domain">' + esc(c.domain || '') + '</div></div>'
-            + '<div class="score-row"><span class="score-badge ' + scoreClass(c.passageScore) + '">文章 ' + esc(c.passageScore ?? '—') + '</span>'
-            + '<span class="score-badge ' + scoreClass(c.questionScore) + '">题目/选项 ' + esc(c.questionScore ?? '—') + '</span></div></div>'
+            + '<div class="score-row"><span class="score-badge ' + scoreClass(c.passageScore) + '">参考·文章 ' + esc(c.passageScore ?? '—') + '</span>'
+            + '<span class="score-badge ' + scoreClass(c.questionScore) + '">参考·题目/选项 ' + esc(c.questionScore ?? '—') + '</span></div></div>'
             + (c.notes ? '<p class="match-note">' + esc(c.notes) + '</p>' : '')
             + '<div class="match-actions"><button class="btn sm primary" data-compare-key="' + esc(p.index) + ':' + ci + '">比较差异</button>'
             + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">打开来源 ↗</a>' : '')
@@ -1105,7 +1404,8 @@ async function findOnlineMatches() {
     setStatus('正在联网检索剑桥雅思相似原文…', 5);
     const data = await uploadAndRun('ai.findOnlineMatches', { passages, meta: currentMatchMeta() }, 8, 96);
     renderMatchResults(data);
-    setStatus('联网比对完成。', 100);
+    if (state.quality) await runQualityCheck(true);
+    setStatus('联网比对完成；结果已同步到质量报告的参考项。', 100);
     toast('已完成联网比对');
   } catch (e) {
     setStatus('联网检索失败：' + e.message, 0);
@@ -1120,6 +1420,7 @@ function clearMatches() {
   document.getElementById('matchResults').innerHTML = '';
   document.getElementById('matchSummary').textContent = '尚未检索。';
   document.getElementById('matchEngineStatus').textContent = '检索源：Bing / DuckDuckGo / Brave';
+  if (state.quality) runQualityCheck(true);
 }
 
 function splitDiffTokens(text) {
@@ -1885,9 +2186,11 @@ async function convert() {
     const { pages, images, fileMeta } = await readPdfs(files);
     state.pages = pages; state.images = images; state.answers = {};
     setStatus('已解析 ' + files.length + ' 个 PDF，共 ' + pages.length + ' 页、' + images.length + ' 张图片；正在让 AI 转成 HTML…', 50);
-    const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta }, 52, 90);
+    const r = await uploadAndRun('ai.parsePdfHtml', { pages, files: fileMeta, returnSource: true }, 52, 90);
     let html = String(r.html || '').trim();
     if (!html) throw new Error('AI 未返回 HTML 内容');
+    state.sourceText = String(r.sourceText || pages.map(p => p.text || '').join('\n') || '').slice(0, 160000);
+    state.sourceEngine = r.sourceEngine || 'pdf-text-layer';
     // 按 PDF 原生坐标算出的锚点，程序化把图片放到正文正确位置（AI 放对的不动）
     const place = placeImagesByAnchor(html, images);
     html = place.html;
@@ -1896,8 +2199,10 @@ async function convert() {
     renderImageStrip(); renderPreview();
     document.getElementById('result').style.display = 'block';
     const imgMsg = images.length ? '；图片归位：AI 正确 ' + place.stats.kept + ' / 自动归位 ' + place.stats.placed + ' / 兜底 ' + place.stats.fallback : '';
-    setStatus('完成：已生成 HTML（' + html.length + ' 字符），可直接作答、编辑、复制或下载。' + imgMsg, 100);
+    setStatus('完成：已生成 HTML（' + html.length + ' 字符），正在做保真检查…' + imgMsg, 96);
     toast('AI 已生成 HTML' + imgMsg);
+    await runQualityCheck(true);
+    setStatus('完成：已生成 HTML，并给出质量报告。' + imgMsg, 100);
   } catch (e) {
     setStatus('转换失败：' + e.message, 0);
     toast(e.message, true);
@@ -1913,7 +2218,8 @@ function clearAll() {
   clearMatches();
   document.getElementById('status').style.display = 'none';
   document.getElementById('progress').style.width = '0%';
-  state.images = []; state.pages = []; state.answers = {}; state.history = []; updateHistoryUI();
+  state.images = []; state.pages = []; state.answers = {}; state.history = []; state.sourceText = ''; state.sourceEngine = ''; updateHistoryUI();
+  resetQualityUI();
   renderPreview();
 }
 
@@ -1999,9 +2305,11 @@ async function loadHtml() {
     if (!confirm('加载会替换当前源码与识别出的图片标记，确定继续？')) return;
     pushHistory(document.getElementById('htmlSource').value, '加载前');
     document.getElementById('htmlSource').value = r.html;
-    state.images = []; renderImageStrip(); renderPreview();
+    state.images = []; state.sourceText = ''; state.sourceEngine = '题库 HTML'; renderImageStrip(); renderPreview();
     document.getElementById('result').style.display = 'block';
-    toast(`已加载 ${t.title} 的 HTML`);
+    resetQualityUI();
+    await runQualityCheck(true);
+    toast(`已加载 ${t.title} 的 HTML，并更新质量报告`);
   } catch (e) { toast('读取失败：' + e.message, true); }
 }
 async function clearHtml() {
@@ -2069,6 +2377,7 @@ async function manageCatalogClick(e) {
     toast(act === 'rename' ? '已更新' : '已删除');
   } catch (err) { toast(err.message, true); }
 }
+document.getElementById('runQualityCheckBtn').onclick = () => runQualityCheck();
 document.getElementById('findMatchesBtn').onclick = findOnlineMatches;
 document.getElementById('clearMatchesBtn').onclick = clearMatches;
 document.getElementById('matchResults').addEventListener('click', e => {
