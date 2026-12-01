@@ -420,6 +420,11 @@ function sanitizeSourceText(text) {
 
     s = s.replace(/^Page\s*\d+\s*(?:of\s*\d+)?\s*/i, '');
 
+    // 雅思文章正文不应出现中文；中文占绝对多数的行直接丢弃，混在英文里的中文碎片剔除。
+    if (/[\u3400-\u9fff]/.test(s) && (s.match(/[A-Za-z]/g) || []).length < 12) return '';
+
+    s = s.replace(/[\u3400-\u9fff\u3000-\u303f\uff01-\uff65]+/g, ' ').replace(/\s+/g, ' ').trim();
+
     if (!s || noiseLineRe.test(s)) return '';
 
     return s;
@@ -441,6 +446,8 @@ function scoreBodyHtml(h) {
   const badWords = (plain.match(/\b(classify|choose|write|match|which of|true|false|not given|yes|no|select|identify|table|wave number)\b/gi) || []).length;
   s -= badWords * 150;
   if (/READING PASSAGE\s*[123]/i.test(plain)) s -= 600;
+  if (/[\u3400-\u9fff]/.test(plain)) s -= 400;
+  if (/\b(?:IELTS\s+(?:Academic\s+)?Reading\s+Test|Test\s*[123])\b/i.test(plain)) s -= 400;
   if (/&lt;\/?[a-z]/i.test(String(h || '')) || /<\/?(?:table|tr|td|div|span)\b/i.test(String(h || ''))) s -= 300;
   if (/^[a-z]/.test(plain)) s -= 250; // 正文从半句开始 = 起始位置错了
   return s;
@@ -1657,6 +1664,9 @@ async function aiParsePdfHtml(pages, files = [], opts = {}) {
 
   }
 
+  // 最终硬清洗：无论正文来自 PDF 文字层、OCR 还是视觉模型，都不允许中文/Test 标签留在正文。
+  html = cleanPassageBodyNoiseHtml(html);
+
   if (opts && opts.returnSource) {
     return {
       html,
@@ -1817,6 +1827,66 @@ function restoreHtmlBlocks(skeleton, blocks) {
 }
 
 
+
+// 正文保真清洗：雅思文章正文不应出现中文，也不应出现 Test 1/2/3 等册次标签。
+// 只在 passage-body 内操作；题目、选项和答题要求不动，避免误删真正的题干。
+function cleanPassageBodyInner(inner) {
+  let out = String(inner || '');
+
+  // 整段/整行都是中文或册次标签时，直接删掉整个块。
+  out = out.replace(/<(p|h[1-6]|li|blockquote|figcaption)\b[^>]*>([\s\S]*?)<\/\1>/gi, (all, _tag, content) => {
+    const text = String(content || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&[a-z]+;/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const zh = (text.match(/[\u3400-\u9fff]/g) || []).length;
+    const en = (text.match(/[A-Za-z]/g) || []).length;
+    if (zh && en < zh * 2) return ''; // 中文占多数的整块直接删；英文为主时只删中文碎片
+    if (/^(?:IELTS\s+)?(?:Academic\s+)?Reading\s+Test\s*\d*\s*$/i.test(text)) return '';
+    if (/^Test\s*\d+\s*$/i.test(text)) return '';
+    return all;
+  });
+
+  // 英文段落里夹的中文注释/翻译：只删中文及中文标点，保留英文原句。
+  out = out.replace(/[\u3400-\u9fff\u3000-\u303f\uff01-\uff65]+/g, ' ');
+
+  // 行首或标签后的册次标签剥离；正文里正常的 test 动词/名词不受影响。
+  out = out.replace(/(^|>|\n)\s*(?:IELTS\s+)?(?:Academic\s+)?Reading\s+Test\s*\d*\s*(?:[:：\-–—]\s*)?/gi, (all, prefix) => prefix);
+  out = out.replace(/(^|>|\n)\s*Test\s*\d+\s*(?:[:：\-–—]\s*)?/gi, (all, prefix) => prefix);
+
+  return out
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+function cleanPassageBodyNoiseHtml(html) {
+  let result = String(html || '');
+  const bodyRe = /<div\b[^>]*\bclass\s*=\s*(["'])[^"']*\bpassage-body\b[^"']*\1[^>]*>/gi;
+  const edits = [];
+  let m;
+
+  while ((m = bodyRe.exec(result))) {
+    const start = m.index + m[0].length;
+    const tagRe = /<\/?div\b[^>]*>/gi;
+    tagRe.lastIndex = start;
+    let depth = 1, t = null, end = -1;
+
+    while ((t = tagRe.exec(result))) {
+      if (/^<div\b/i.test(t[0])) depth++;
+      else { depth--; if (!depth) { end = t.index; break; } }
+    }
+    if (end < 0) continue;
+    edits.push({ start, end, inner: cleanPassageBodyInner(result.slice(start, end)) });
+  }
+
+  for (let i = edits.length - 1; i >= 0; i--) {
+    const e = edits[i];
+    result = result.slice(0, e.start) + e.inner + result.slice(e.end);
+  }
+  return result;
+}
 
 // 把各篇文章的正文原文强制写回 AI 返回的 HTML：即使 AI 改写/漏写占位符，正文也不会丢失
 
@@ -2146,6 +2216,7 @@ async function aiEditHtml(html, instruction) {
   // 强制写回正文原文，并清掉 AI 可能遗留/重复的占位符——不再因占位符变化而报错
 
   out = restorePassageBodies(out, blocks).replace(/\[\[BLOCK:\d+\]\]/g, '');
+  out = cleanPassageBodyNoiseHtml(out);
 
   if (!/<section[\s>]/i.test(out)) throw new Error('AI 未返回有效 HTML，请重试或换个说法');
 
