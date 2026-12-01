@@ -1037,13 +1037,22 @@ async function generateAnswers() {
     renderAnswerTable();
     const src = document.getElementById('answerSource');
     if (src) {
-      src.textContent = '答案来源：' + (d.source || 'AI 生成')
-        + (d.sourceUrl ? '  ·  ' : '');
+      let text = '答案来源：' + (d.source || 'AI 生成');
+      src.textContent = text + (d.sourceUrl ? '  ·  ' : '');
       if (d.sourceUrl) {
         const a = document.createElement('a');
         a.href = d.sourceUrl; a.target = '_blank'; a.rel = 'noopener noreferrer';
         a.textContent = '查看来源页面';
         src.appendChild(a);
+      }
+      if (d.crossChecked) {
+        const badge = document.createElement('span');
+        badge.style.cssText = 'margin-left:10px;padding:2px 7px;border-radius:5px;'
+          + (d.conflicts && d.conflicts.length ? 'background:#fff3cd;color:#8a6100' : 'background:#e6f7e9;color:#1a7a2e');
+        badge.textContent = d.conflicts && d.conflicts.length
+          ? '⚠ ' + d.conflicts.length + ' 题两来源不一致，已用主源，请人工核对'
+          : '✓ ' + (d.agreeCount || 0) + ' 题双来源核对一致';
+        src.appendChild(badge);
       }
     }
     notice('msg', '已生成 ' + Object.keys(d.answers || {}).length + ' 个答案，请检查后保存。', 'ok');
