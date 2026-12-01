@@ -49,7 +49,6 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
 .format-row .fmt-sep{width:1px;height:18px;background:#b9d1f2;margin:0 3px}
 .format-row .fmt-label{font-size:12px;color:#5c7089;white-space:nowrap}
 .option-bank[data-mcq-consumed="1"]{display:none}
-.net-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%;padding-top:7px}
 .inserting #preview .passage-body,.inserting #preview .questions{outline:1px dashed #9db8e8;outline-offset:2px;min-height:24px}
 .inserting #preview .passage-body *,.inserting #preview .questions *{cursor:text}
 .inserting #preview img.manual-img{max-width:100%;height:auto;border:1px solid #2d7ff9;border-radius:4px;margin:8px 0;box-shadow:0 0 0 2px #dceaff}
@@ -208,12 +207,6 @@ a{color:var(--blue);text-decoration:none}h1,h2,h3{margin:0 0 10px}
           <span class="fmt-label" id="fontSizeLabel">字号</span>
           <button type="button" class="fmt-btn" data-fmt="bigger" title="放大所选文字字号">A＋</button>
           <span class="fmt-label">（先选中文字，再点按钮；可重复点击）</span>
-        </div>
-        <div class="net-row" id="netRow">
-          <span class="fmt-label">联网核对：</span>
-          <button type="button" class="btn sm" id="netTextSearchBtn">搜正文来源</button>
-          <button type="button" class="btn sm" id="netImageSearchBtn">搜配图 URL</button>
-          <span class="small muted">用当前文章标题+首句搜索；找到正文后复制，选中预览正文按 Ctrl+V 替换；找到图片 URL 后用上方输入框插入。</span>
         </div>
       </div>
       <div id="preview"></div>
@@ -1281,31 +1274,6 @@ function applyEditFormat(fmt) {
   else applyEditAlignment(fmt);
   refreshFormatButtons();
 }
-// 联网核对：用当前文章的标题 + 首句打开搜索，便于找到剑桥雅思原题来源和配图 URL。
-function currentPassageInfo() {
-  const host = document.getElementById('preview');
-  const body = host.querySelector('.exam-page.active [data-edit-part="body"]')
-    || host.querySelector('[data-edit-part="body"]');
-  if (!body) return null;
-  const sec = body.closest('.passage') || body.parentElement;
-  const title = sec?.querySelector('.passage-title')?.textContent.trim() || '';
-  const art = body.querySelector('.passage-article-title')?.textContent.trim()
-    || sec?.querySelector('.passage-article-title')?.textContent.trim() || '';
-  const firstP = [...body.querySelectorAll('p')].find(p => (p.textContent || '').trim().length > 40);
-  const first = (firstP?.textContent || body.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 140);
-  return { title, art, first };
-}
-function openPassageSearch(kind) {
-  const info = currentPassageInfo();
-  if (!info || !info.first) return toast('请先生成/粘贴 HTML，再进入编辑模式', true);
-  const q = [info.title, info.art, info.first].filter(Boolean).join(' ')
-    + (kind === 'text' ? ' IELTS Cambridge reading passage' : '');
-  const base = kind === 'image' ? 'https://www.bing.com/images/search?q=' : 'https://www.bing.com/search?q=';
-  window.open(base + encodeURIComponent(q), '_blank', 'noopener,noreferrer');
-  document.getElementById('insertImgHint').textContent = kind === 'image'
-    ? '已打开图片搜索。找到图片 URL 后粘贴到上方输入框，点「插入图片」。'
-    : '已打开正文搜索。核对来源后复制正文，选中预览正文按 Ctrl+V 替换，再点「确定写回」。';
-}
 function setInsertMode(on) {
   insertState.active = on; insertState.range = null;
   document.body.classList.toggle('inserting', on);
@@ -1883,11 +1851,6 @@ document.querySelectorAll('#formatRow .fmt-btn[data-fmt]').forEach(b => {
   // 防止按钮抢走焦点导致选区丢失
   b.addEventListener('mousedown', e => e.preventDefault());
   b.onclick = () => applyEditFormat(b.dataset.fmt);
-});
-['netTextSearchBtn', 'netImageSearchBtn'].forEach(id => {
-  const el = document.getElementById(id);
-  el.addEventListener('mousedown', e => e.preventDefault());
-  el.onclick = () => openPassageSearch(id === 'netImageSearchBtn' ? 'image' : 'text');
 });
 document.getElementById('insertImgCancelBtn').onclick = () => { setInsertMode(false); toast('已取消插入，源码未改动'); };
 document.getElementById('insertImgUrl').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); insertImageFromInput(); } };
