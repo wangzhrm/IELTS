@@ -994,7 +994,7 @@ async function loadState() {
       return;
     }
     await startExam(attempt);
-  } catch (e) { notice('msg', e.message, 'error'); }
+  } catch (e) { notice('msg', e.message, 'error'); toast('加载考试状态失败：' + e.message, true); }
 }
 async function startExam(ex) {
   try {
@@ -1018,13 +1018,24 @@ async function startExam(ex) {
       el.classList.toggle('danger', ms < 5 * 60000);
     }, 1000);
     autosave = setInterval(() => { api('exam.saveToken', { token, sessionToken, attemptId: ex.id, answers: answersByNumber(questions), highlights: state.highlights }).catch(() => {}); }, 15000);
-  } catch (e) { notice('msg', e.message, 'error'); }
+  } catch (e) { notice('msg', e.message, 'error'); toast('加载试卷失败：' + e.message, true); throw e; }
 }
 async function beginExam() {
   try {
+    const btn = document.getElementById('beginBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '正在进入考试…'; }
     const d = await api('exam.startToken', { token, sessionToken });
+    attempt = d.attempt;
+    // 关键：必须先切换到考试布局，否则试卷渲染在隐藏的 examCard 里，页面看起来“没有反应”
+    document.getElementById('introCard').style.display = 'none';
+    document.getElementById('examCard').style.display = 'flex';
     await startExam({ id: d.attempt.id, deadlineAt: d.attempt.deadlineAt, answers: d.attempt.answers, highlights: d.attempt.highlights });
-  } catch (e) { notice('msg', e.message, 'error'); }
+  } catch (e) {
+    notice('msg', e.message, 'error');
+    toast('开始考试失败：' + e.message, true);
+    const btn = document.getElementById('beginBtn');
+    if (btn) { btn.disabled = false; btn.textContent = '开始考试'; }
+  }
 }
 async function submitExam(auto = false) {
   try {
