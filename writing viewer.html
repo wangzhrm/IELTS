@@ -87,6 +87,16 @@
   .slide-item.active { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
   .slide-item.disabled { opacity: .62; cursor: default; }
   .slide-note { padding: 9px 14px; background: #fffbeb; border-bottom: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.5; }
+  .stu-card { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 14px 15px; color: var(--ink); }
+  .stu-card:hover:not(:disabled) { background: #f8fafc; }
+  .stu-card.active { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+  .stu-card:disabled { opacity: .62; cursor: default; }
+  .stu-card .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .stu-card .name { font-weight: 700; font-size: 15px; }
+  .stu-card .info { display: grid; grid-template-columns: 62px 1fr; column-gap: 8px; row-gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .stu-card .info b { color: var(--muted); font-weight: 600; }
+  .stu-card .info span { color: var(--ink); }
+  .stu-card .view-hint { color: var(--accent); font-weight: 700; font-size: 12px; margin-top: 7px; display: block; }
   .slide-item .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .slide-item .name { font-weight: 700; }
   .slide-item .meta { color: var(--muted); font-size: 12.5px; display: block; margin-top: 3px; }
@@ -283,7 +293,7 @@
       idSet.has(String(s.id)) || nameSet.has(normName(s.name)) || nameSet.has(normName(s.username))
     );
   }
-  // 旧 paper 是开放链接：只有真正提交过的学生才代表这份试卷被谁使用过。
+  // 旧 paper 是开放链接：所有学生都可能拿到链接，右栏仍列出全体学生。
   function submittedStudentEntries(pid) {
     const doneMap = subsByPaperStudent[pid] || {};
     return Object.keys(doneMap).map(k => {
@@ -295,13 +305,43 @@
       return s ? { id: s.id, name: s.name, username: s.username, unknown: false, sub } : null;
     }).filter(Boolean).sort((a, b) => String(b.sub.submitted_at || '').localeCompare(String(a.sub.submitted_at || '')));
   }
-  // 右栏实际要展示的学生：有分发名单用名单；旧 paper 用真实提交记录。
+  // 右栏展示分发对象：有名单用名单；旧 paper 是开放链接，列出全体学生 + 匿名提交。
   function displayStudentsFor(paper) {
     if (!paper) return [];
     if (hasDistributionRecord(paper)) {
       return assignedStudentsFor(paper).map(s => ({ id: s.id, name: s.name, username: s.username, unknown: false, sub: null }));
     }
-    return submittedStudentEntries(String(paper.id));
+    const all = students.map(s => ({ id: s.id, name: s.name, username: s.username, unknown: false, sub: null }));
+    submittedStudentEntries(String(paper.id)).forEach(e => {
+      if (e.unknown && !all.some(x => String(x.id) === String(e.id))) all.push(e);
+    });
+    return all;
+  }
+  // 按钮上显示的提交时间 / 用时：优先用 ielts_submission_times，其次用 answers 内元数据。
+  function timingFor(sub, student) {
+    if (!sub) return { submittedText: '—', durationText: '—' };
+    const answers = sub.answers || {};
+    let row = subTimes.find(x => String(x.paper_id) === String(sub.paper_id)
+      && String(x.submitted_at) === String(sub.submitted_at));
+    if (!row && student) {
+      const n1 = normName(student.name || student.username);
+      row = subTimes.find(x => String(x.paper_id) === String(sub.paper_id) && normName(x.student_name) === n1);
+    }
+    const submittedIso = (row && row.submitted_at) || sub.submitted_at;
+    const submittedText = submittedIso
+      ? new Date(submittedIso).toLocaleString('zh-CN', { hour12: false })
+      : '未记录时间';
+    let durationText = '未记录用时';
+    if (row && row.time_spent_formatted) {
+      durationText = row.time_spent_formatted;
+    } else if (answers.__time_spent_formatted) {
+      durationText = answers.__time_spent_formatted;
+    } else if (row && Number.isFinite(Number(row.time_spent_seconds))) {
+      durationText = formatDuration(row.time_spent_seconds);
+    } else if (Number.isFinite(Number(answers.__time_spent_seconds))) {
+      durationText = formatDuration(answers.__time_spent_seconds);
+    }
+    return { submittedText, durationText };
   }
   function submissionName(sub) {
     const answers = sub.answers || {};
@@ -1103,11 +1143,11 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       const secs = Array.isArray(p.sections_snapshot) ? p.sections_snapshot : [];
       const when = p.created_at ? new Date(p.created_at).toLocaleDateString() : '';
       const status = legacy
-        ? (done ? `<span class="status done">${done} 已交</span>` : '<span class="status todo">开放链接</span>')
+        ? `<span class="status ${done ? 'done' : 'todo'}">${done}/${shown.length} 已交</span>`
         : `<span class="status ${done ? 'done' : 'todo'}">${done}/${shown.length} 已交</span>`;
       return `<button type="button" class="slide-item ${String(p.id) === String(activePaperId) ? 'active' : ''}" data-paper="${esc(pid)}">
         <span class="row1"><span class="name">${esc(p.title || 'Untitled paper')}</span>${status}</span>
-        <span class="meta">${esc(secs.length)} section(s) · ${esc(when)} · ${esc(pid)}${legacy ? ' · 分发未记录' : ''}</span>
+        <span class="meta">${esc(secs.length)} section(s) · ${esc(when)} · ${esc(pid)}${legacy ? ' · 开放链接' : ''}</span>
       </button>`;
     }).join('') : '<div class="empty">还没有生成 question paper。</div>';
     paperList.querySelectorAll('[data-paper]').forEach(b => {
@@ -1121,11 +1161,9 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     const submitted = shown.filter(s => doneMap[String(s.id)]).length;
     $('studentSub').textContent = !activePaperId
       ? 'Select a paper on the left'
-      : legacy
-        ? submitted + ' submitted · distribution not recorded'
-        : shown.length + ' assigned · ' + submitted + ' submitted';
+      : (legacy ? 'Open link · ' : '') + shown.length + ' student(s) · ' + submitted + ' submitted';
     const note = legacy
-      ? '<div class="slide-note">这份旧试卷创建时没有保存分发名单，任何拿到链接的学生都能打开。下面只列出实际提交过的学生，点击可查看其完整作答。</div>'
+      ? '<div class="slide-note">这份旧试卷创建时没有保存分发名单，任何拿到链接的学生都能打开，所以下面列出全部学生。点击「已提交」的按钮可查看完整试卷与作答。</div>'
       : '';
     studentList.innerHTML = !activePaperId
       ? '<div class="empty">请先在左侧选择一份 question paper。</div>'
@@ -1133,12 +1171,18 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
           const sid = String(s.id);
           const sub = doneMap[sid] || s.sub || null;
           const active = sub && subKey(sub) === activeId;
-          return `<button type="button" class="slide-item ${sub ? '' : 'disabled'} ${active ? 'active' : ''}" data-stu="${esc(sid)}" ${sub ? '' : 'disabled'}>
+          const timing = timingFor(sub, s);
+          return `<button type="button" class="stu-card ${sub ? '' : 'disabled'} ${active ? 'active' : ''}" data-stu="${esc(sid)}" ${sub ? '' : 'disabled'}>
             <span class="row1"><span class="name">${esc(s.name || s.username || s.id)}</span>
               <span class="status ${sub ? 'done' : 'todo'}">${sub ? '✓ 已提交' : '未提交'}</span></span>
-            <span class="meta">${esc(s.username || '')}${sub ? ' · ' + esc(new Date(sub.submitted_at).toLocaleString()) : ''}</span>
+            <span class="meta">${esc(s.username || '')}</span>
+            <span class="info">
+              <b>提交时间</b><span>${esc(timing.submittedText)}</span>
+              <b>用时</b><span>${esc(timing.durationText)}</span>
+            </span>
+            ${sub ? '<span class="view-hint">点击此处查看已提交的试卷 →</span>' : ''}
           </button>`;
-        }).join('') : '<div class="empty">' + (legacy ? '这份试卷没有提交记录。' : '这份 paper 没有分发给学生。') + '</div>');
+        }).join('') : '<div class="empty">' + (legacy ? '还没有学生账号。' : '这份 paper 没有分发给学生。') + '</div>');
     studentList.querySelectorAll('[data-stu]').forEach(b => {
       if (b.disabled) return;
       b.onclick = () => { const sub = doneMap[b.getAttribute('data-stu')]; if (sub) showSubmission(sub); };
@@ -1155,7 +1199,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         db('ielts_reading_submissions?select=*&order=submitted_at.desc'),
         db('ielts_reading_answer_key?select=*').catch(() => []),
         db('ielts_lab_students?select=id,name,username').catch(() => []),
-        db('ielts_submission_times?select=paper_id,student_name,submitted_at').catch(() => [])
+        db('ielts_submission_times?select=paper_id,student_name,submitted_at,started_at,time_spent_seconds,time_spent_formatted,end_reason').catch(() => [])
       ]);
       papers = {}; (paperRows || []).forEach(p => papers[p.id] = p);
       keys = {};
