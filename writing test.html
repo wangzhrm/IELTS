@@ -591,14 +591,14 @@
 
   <!-- BUILDER MODE -->
   <section id="builderSection" class="card" style="display:none;margin-top:16px;">
-    <h2 style="margin-top:0;">Create IELTS Test Paper &amp; Shareable Student Link</h2>
+    <h2 style="margin-top:0;">Create IELTS Writing Paper &amp; Shareable Student Link</h2>
     <p class="reminder" style="margin-bottom:14px;">
-      Select passages/sections from your database to include in this test paper, save the paper, and send the generated URL to students.
+      Choose Category / Volume / Test, click <strong>Add to Paper</strong> to add that test's writing section(s), then save and send the generated URL to students.
     </p>
 
     <div style="margin-bottom:14px;">
       <label for="paperTitleInput" style="display:block;font-weight:700;margin-bottom:4px;">Test Paper Title</label>
-      <input id="paperTitleInput" type="text" placeholder="e.g. IELTS Writing / Reading Practice" style="width:100%;max-width:480px;">
+      <input id="paperTitleInput" type="text" placeholder="e.g. IELTS Writing Practice" style="width:100%;max-width:480px;">
     </div>
 
     <div class="picker-row">
@@ -617,7 +617,10 @@
     </div>
     <div id="pickerCompletionNote" class="completion-note">加载完成情况中…</div>
 
-    <div id="availableSectionsBox"></div>
+    <div class="row" style="margin-top:10px;">
+      <button id="addTestBtn" type="button" class="secondary">Add to Paper</button>
+      <span id="addTestInfo" class="small muted">Select a test above, then click to add its writing section(s).</span>
+    </div>
 
     <div style="margin-top:16px;">
       <strong>Selected Sections in This Paper:</strong>
@@ -1101,11 +1104,22 @@
     return selectedStudentIds.length > 0 && doneCountForTest(testId) > 0;
   }
 
+  function updateAddTestInfo() {
+    const info = document.getElementById('addTestInfo');
+    if (!info) return;
+    const selTest = document.getElementById('selTest');
+    const t = catalogCache.tests.find(x => String(x.id) === String(selTest && selTest.value));
+    info.textContent = t
+      ? 'Ready to add: ' + (t.name || ('Test ' + t.number)) + '（只加入 Writing 部分）'
+      : 'Select a test above, then click to add its writing section(s).';
+  }
+
   function refreshCompletionUI() {
     if (!completionRaw.loaded) return;
     if (typeof completionRaw.recomputeUnmatched === 'function') completionRaw.recomputeUnmatched();
     renderVolumeOptions();
     renderTestOptions();
+    updateAddTestInfo();
     const note = document.getElementById('pickerCompletionNote');
     if (!note) return;
     const bits = [];
@@ -1161,7 +1175,7 @@
     const selCat = document.getElementById('selCategory');
     const selVol = document.getElementById('selVolume');
     const selTest = document.getElementById('selTest');
-    const secBox = document.getElementById('availableSectionsBox');
+    const addTestInfo = document.getElementById('addTestInfo');
 
     const [cats, vols, tests, completions] = await Promise.all([
       dbRequest('ielts_categories?select=*&order=created_at.asc'),
@@ -1178,49 +1192,54 @@
 
     selCat.onchange = () => {
       selTest.innerHTML = '<option value="">Select test...</option>';
-      secBox.innerHTML = '';
       renderVolumeOptions();
+      updateAddTestInfo();
     };
 
     selVol.onchange = () => {
-      secBox.innerHTML = '';
       renderTestOptions();
+      updateAddTestInfo();
     };
 
-    selTest.onchange = async () => {
-      secBox.innerHTML = '';
-      if (!selTest.value) return;
-      let secs = catalogCache.sections[selTest.value];
-      if (!secs) {
-        secs = await dbRequest(`ielts_sections?select=*&test_id=eq.${encodeURIComponent(selTest.value)}&order=created_at.asc`) || [];
-        catalogCache.sections[selTest.value] = secs;
-      }
-      if (!secs.length) {
-        secBox.innerHTML = '<p style="color:var(--muted);">No sections found in this test.</p>';
+    selTest.onchange = updateAddTestInfo;
+
+    document.getElementById('addTestBtn').onclick = async () => {
+      if (!selTest.value) {
+        addTestInfo.textContent = '请先选择 Category / Volume / Test。';
         return;
       }
-      secBox.innerHTML = '<strong>Sections in this test:</strong><div class="section-list">' +
-        secs.map(s => `
-          <div class="section-row">
-            <span><strong>${esc(s.name || s.type)}</strong> (${esc(s.type || '')})</span>
-            <button type="button" class="secondary add-sec-btn" data-sec='${esc(JSON.stringify(s))}'>Add to Paper</button>
-          </div>
-        `).join('') + '</div>';
-
-      secBox.querySelectorAll('.add-sec-btn').forEach(btn => {
-        btn.onclick = () => {
-          const sec = JSON.parse(btn.getAttribute('data-sec'));
-          if (!selectedSections.some(x => x.id === sec.id)) {
-            selectedSections.push(sec);
-            renderSelectedSections();
-            renderTestSections(selectedSections);
+      addTestInfo.textContent = 'Loading sections…';
+      try {
+        let secs = catalogCache.sections[selTest.value];
+        if (!secs) {
+          secs = await dbRequest(`ielts_sections?select=*&test_id=eq.${encodeURIComponent(selTest.value)}&order=created_at.asc`) || [];
+          catalogCache.sections[selTest.value] = secs;
+        }
+        const writing = secs.filter(s => /writ/i.test(String(s.type || '')) || /writ/i.test(String(s.name || '')));
+        if (!writing.length) {
+          addTestInfo.textContent = '这个 Test 里没有 Writing section，请换一个 Test。';
+          return;
+        }
+        let added = 0;
+        writing.forEach(s => {
+          if (!selectedSections.some(x => String(x.id) === String(s.id))) {
+            selectedSections.push(s);
+            added++;
           }
-        };
-      });
+        });
+        renderSelectedSections();
+        renderTestSections(selectedSections);
+        addTestInfo.textContent = added
+          ? '已加入 ' + added + ' 个 Writing section。'
+          : '这个 Test 的 Writing section 已经在试卷里了。';
+      } catch (err) {
+        addTestInfo.textContent = '读取 section 失败：' + err.message;
+      }
     };
 
     renderVolumeOptions();
     renderTestOptions();
+    updateAddTestInfo();
     refreshCompletionUI();
 
     document.getElementById('createPaperBtn').onclick = async () => {
@@ -1232,7 +1251,7 @@
       document.getElementById('builderStatus').textContent = 'Saving paper...';
       const newId = 'paper_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
       try {
-        await dbRequest(PAPERS_TABLE, 'POST', {
+        await teacherApi('paper.save', {
           id: newId,
           title,
           section_ids: selectedSections.map(s => s.id),
