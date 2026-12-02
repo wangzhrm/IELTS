@@ -1094,7 +1094,9 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     $('studentSub').textContent = activePaperId
       ? assigned.length + ' assigned · ' + submitted + ' submitted'
       : 'Select a paper on the left';
-    const unknown = Object.keys(doneMap).filter(k => k.indexOf('unknown:') === 0);
+    // 新 paper 已明确分发对象，不再把姓名未记录的提交混进学生列表；旧 paper 仍兼容显示。
+    const hasAssignmentList = !!parseListValue(paper.assigned_student_ids) || !!parseListValue(paper.assigned_student_names);
+    const unknown = hasAssignmentList ? [] : Object.keys(doneMap).filter(k => k.indexOf('unknown:') === 0);
     studentList.innerHTML = !activePaperId
       ? '<div class="empty">请先在左侧选择一份 question paper。</div>'
       : (assigned.length ? assigned.map(s => {
