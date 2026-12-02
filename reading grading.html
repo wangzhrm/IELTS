@@ -56,6 +56,10 @@ table.data tr.ans-right{background:#f2fbf6}
 .q-correct{border-left:3px solid var(--green);padding-left:8px}
 .q-wrong{border-left:3px solid var(--red);padding-left:8px}
 .student-filled{color:#1769aa!important}
+.filled-correct{background:#e9f8ee!important;border-color:#1a8b4a!important;color:#006400!important;font-weight:700}
+.filled-wrong{background:#ffeceb!important;border-color:#d9362a!important;color:#b3261e!important;font-weight:700}
+.q-choice.picked-wrong{color:#b3261e!important;font-weight:700;background:#ffeceb;border-radius:3px;padding:0 4px}
+.q-choice.picked-right{color:#006400!important;font-weight:700}
 .timer{font-size:20px;font-weight:700;color:var(--blue)}
 .timer.danger{color:var(--red)}
 @media(max-width:1100px){.split{grid-template-columns:1fr}.cols-3,.cols-2{grid-template-columns:1fr}#preview,#previewStudent,#previewGrading{height:620px}}
@@ -345,7 +349,7 @@ function applyCorrections(report) {
     if (r) {
       const note = document.createElement('div');
       note.className = 'ans-note';
-      note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer)) + '</span>'
+      note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
         + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
       q.appendChild(note);
     }
@@ -357,12 +361,75 @@ function applyCorrections(report) {
     if (!r) return;
     const note = document.createElement('div');
     note.className = 'ans-note';
-    note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer)) + '</span>'
+    note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
       + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
     el.insertAdjacentElement('afterend', note);
     el.classList.add(r.correct ? 'q-correct' : 'q-wrong');
   });
   host.querySelectorAll('.q-input, select.q-select').forEach(el => el.classList.add('student-filled'));
+}
+/* 把学生答案真正写回试卷：选择题勾选、下拉框选中、填空/配对写进输入框或横线 */
+function fillAnswersInPaper(report) {
+  const host = document.getElementById('previewGrading') || document.getElementById('previewStudent');
+  if (!host) return;
+  const map = {};
+  (report || []).forEach(r => { const n = String(r?.number ?? '').trim(); if (n) map[n] = r; });
+  const same = (a, b) => normAnswer(a) === normAnswer(b);
+  const asValues = v => Array.isArray(v) ? v : (v === undefined || v === null || v === '' ? [] : [v]);
+  const lookup = n => map[String(n ?? '')];
+  const putIntoInput = (el, r, i) => {
+    let v = r ? r.studentAnswer : '';
+    if (Array.isArray(v)) v = v[i] ?? '';
+    el.value = v === undefined || v === null ? '' : String(v);
+    el.disabled = true;
+    el.classList.add(r && r.correct ? 'filled-correct' : 'filled-wrong');
+  };
+  host.querySelectorAll('.q').forEach(q => {
+    if (q.classList.contains('q-example')) return;
+    const inputs = [...q.querySelectorAll('input.q-input[data-number], select.q-select[data-number]')];
+    const num = q.dataset.number || inputs[0]?.dataset.number || '';
+    const r = lookup(num);
+    if (r) {
+      const studentValues = asValues(r.studentAnswer);
+      q.querySelectorAll('input[type="radio"][data-qid]').forEach(inp => {
+        inp.checked = studentValues.some(v => same(v, inp.value));
+        inp.disabled = true;
+        inp.closest('label')?.classList.toggle('picked-wrong', inp.checked && !r.correct);
+        inp.closest('label')?.classList.toggle('picked-right', inp.checked && !!r.correct);
+      });
+      q.querySelectorAll('input[type="checkbox"][data-qid]').forEach(inp => {
+        inp.checked = studentValues.some(v => same(v, inp.value));
+        inp.disabled = true;
+      });
+      q.querySelectorAll('select.q-select').forEach(sel => {
+        const v = studentValues[0];
+        sel.value = v === undefined ? '' : String(v);
+        if (v !== undefined && sel.value !== String(v)) {
+          const hit = [...sel.options].find(o => same(o.value, v));
+          if (hit) sel.value = hit.value;
+        }
+        sel.disabled = true;
+        sel.classList.add(r.correct ? 'filled-correct' : 'filled-wrong');
+      });
+    }
+    inputs.forEach((inp, i) => {
+      const rr = lookup(inp.dataset.number) || r;
+      putIntoInput(inp, rr, i);
+    });
+    q.querySelectorAll('.q-blank').forEach((sp, i) => {
+      const rr = lookup(sp.dataset.number) || r;
+      if (!rr) return;
+      let v = rr.studentAnswer;
+      if (Array.isArray(v)) v = v[i] ?? '';
+      if (v !== undefined && v !== null && v !== '') sp.textContent = String(v);
+      sp.classList.add(rr.correct ? 'filled-correct' : 'filled-wrong');
+    });
+  });
+  // 表格、摘要里的空格不在 .q 内
+  host.querySelectorAll('input.q-input[data-number], select.q-select[data-number]').forEach(el => {
+    if (el.closest('.q')) return;
+    putIntoInput(el, lookup(el.dataset.number), Number(el.dataset.blank || 0));
+  });
 }
 
 function sanitizeHtml(html) {
@@ -835,6 +902,7 @@ async function selectAttempt(attemptId) {
     renderPaper(d.html, 'previewGrading');
     report = d.attempt.report && d.attempt.report.length ? d.attempt.report : buildReport(questions, d.answerKey || {}, d.attempt.answers || {});
     applyCorrections(report);
+    fillAnswersInPaper(report);
     renderAnswerTable(report);
     updateScore();
     document.getElementById('gradingPanel').style.display = 'block';
