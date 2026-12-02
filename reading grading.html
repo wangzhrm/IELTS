@@ -96,6 +96,13 @@ table.data tr.ans-right{background:#f2fbf6}
 .ielts-paper .passage-body h3{font-size:14px;font-weight:700}
 .ielts-paper .figure{margin:14px 0;text-align:center}
 .ielts-paper .figure img,.ielts-paper img{max-width:100%;height:auto;border:1px solid var(--line);margin:8px 0}
+/* 图片缩放：鼠标移到图片上显示 − / ＋ / ↺ */
+.img-zoom-wrap{position:relative;display:inline-block;max-width:100%}
+.img-zoom-wrap img{zoom:1}
+.img-zoom-bar{position:absolute;right:4px;top:4px;display:none;gap:3px;background:rgba(255,255,255,.94);border:1px solid #cbd5e1;border-radius:4px;padding:2px;z-index:5;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.img-zoom-wrap:hover .img-zoom-bar,.img-zoom-wrap:focus-within .img-zoom-bar{display:flex}
+.img-zoom-bar button{border:0;background:#f1f5f9;color:#174ea6;border-radius:3px;width:20px;height:20px;line-height:18px;text-align:center;font-size:14px;cursor:pointer;padding:0}
+.img-zoom-bar button:hover{background:#dbeafe}
 /* 题目栏 */
 .ielts-paper .questions{margin:0 0 22px}
 .ielts-paper .questions-label{font-size:14px;font-weight:700;color:#000;margin:0 0 3px;font-family:Arial,sans-serif}
@@ -221,7 +228,24 @@ function notice(id, msg, kind = '') {
   el.style.display = msg ? 'block' : 'none'; el.textContent = msg || '';
   el.className = 'notice' + (kind ? ' ' + kind : '');
 }
+/* 图片缩放控件：老师预览学生答卷时同样可缩小/放大插图 */
+function setupImageZoom(host) {
+  host.querySelectorAll('img').forEach(img => {
+    if (img.closest('.img-zoom-wrap')) return;
+    const wrap = document.createElement('span');
+    wrap.className = 'img-zoom-wrap';
+    img.parentNode.insertBefore(wrap, img);
+    wrap.appendChild(img);
+    const bar = document.createElement('span');
+    bar.className = 'img-zoom-bar';
+    bar.innerHTML = '<button type="button" data-imgzoom="out" title="缩小图片">−</button>'
+      + '<button type="button" data-imgzoom="in" title="放大图片">＋</button>'
+      + '<button type="button" data-imgzoom="reset" title="恢复原始大小">↺</button>';
+    wrap.appendChild(bar);
+  });
+}
 function attachPaperNav(host) {
+  setupImageZoom(host);
   const paper = host.querySelector('.ielts-paper');
   const pagesAll = [...host.querySelectorAll('.exam-page')];
   const navsAll = [...host.querySelectorAll('.exam-qnav')];
@@ -235,6 +259,21 @@ function attachPaperNav(host) {
   showPage(0);
   host.onclick = e => {
     if (!paper) return;
+    const zoomBtn = e.target.closest('[data-imgzoom]');
+    if (zoomBtn) {
+      e.preventDefault(); e.stopPropagation();
+      const img = zoomBtn.closest('.img-zoom-wrap')?.querySelector('img');
+      if (img) {
+        let z = Number(img.dataset.zoom || 100);
+        const act = zoomBtn.dataset.imgzoom;
+        if (act === 'in') z = Math.min(250, z + 15);
+        else if (act === 'out') z = Math.max(30, z - 15);
+        else z = 100;
+        img.dataset.zoom = String(z);
+        img.style.zoom = String(z / 100);
+      }
+      return;
+    }
     const idx = Number(paper.dataset.page || 0);
     const qbtn = e.target.closest('button[data-qid]');
     if (qbtn) {
