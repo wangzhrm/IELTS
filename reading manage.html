@@ -229,18 +229,30 @@ const params = new URLSearchParams(location.search);
 const storedApi = localStorage.getItem('ielts_api');
 let API_URL = params.get('api') || (storedApi && storedApi !== '/ielts-api' ? storedApi : DEFAULT_API_URL);
 if (params.get('api')) localStorage.setItem('ielts_api', API_URL);
-async function api(action, payload = {}) {
+async function api(action, payload = {}, retries = 2) {
   const body = Object.assign({ action }, payload);
-  let res;
-  try {
-    res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now(), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-    });
-  } catch (e) { throw new Error('无法连接云函数：' + e.message); }
-  const text = await res.text();
-  let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
-  if (!res.ok || json.ok === false) throw new Error(json.error || '请求失败 (' + res.status + ')');
-  return json.data;
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    let res;
+    try {
+      res = await fetch(API_URL + (API_URL.includes('?') ? '&' : '?') + '_t=' + Date.now() + '_r=' + attempt, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+      });
+    } catch (e) {
+      lastErr = new Error('无法连接云函数：' + e.message);
+      if (attempt < retries) { await new Promise(r => setTimeout(r, 400 * (attempt + 1))); continue; }
+      throw lastErr;
+    }
+    if (res.status >= 500 && attempt < retries) {
+      await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+      continue;
+    }
+    const text = await res.text();
+    let json; try { json = JSON.parse(text); } catch (_) { throw new Error('云函数返回格式错误：' + text.slice(0, 160)); }
+    if (!res.ok || json.ok === false) throw new Error(json.error || '请求失败 (' + res.status + ')');
+    return json.data;
+  }
+  throw lastErr || new Error('请求失败');
 }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const state = { answers: {}, images: [], catalog: null };
@@ -1167,7 +1179,12 @@ const markDirty = e => {
 };
 document.getElementById('pmTable').onchange = markDirty;
 document.getElementById('pmTable').oninput = markDirty;
-IELTSAuth.require(() => { loadCatalog(); loadStudents(); loadProgress(); });
+// 顺序加载，避免页面刚打开时三个并发 POST 触发网关偶发连接中断
+IELTSAuth.require(async () => {
+  await loadCatalog();
+  await loadStudents();
+  await loadProgress();
+});
 
 </script>
 </body>
