@@ -452,6 +452,7 @@ function answersByNumber(questions) {
   questions.forEach(q => {
     const v = state.answers[q.qid];
     if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v) && !v.some(x => String(x ?? '').trim() !== '')) return;
     out[q.number] = v;
   });
   return out;
@@ -495,6 +496,18 @@ function applyCorrections(report) {
         + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
       q.appendChild(note);
     }
+  });
+  // 笔记 / 摘要 / 表格里的空格不在 .q 内，单独标注学生答案与正确答案
+  host.querySelectorAll('.q-input[data-number], select.q-select[data-number]').forEach(el => {
+    if (el.closest('.q')) return;
+    const r = map[String(el.dataset.number || '')];
+    if (!r) return;
+    const note = document.createElement('div');
+    note.className = 'ans-note';
+    note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer)) + '</span>'
+      + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
+    el.insertAdjacentElement('afterend', note);
+    el.classList.add(r.correct ? 'q-correct' : 'q-wrong');
   });
   host.querySelectorAll('.q-input, select.q-select').forEach(el => el.classList.add('student-filled'));
 }
@@ -884,11 +897,15 @@ function handleAnswer(e) {
   const el = e.target.closest('[data-qid]');
   if (!el) return;
   const qid = el.dataset.qid;
+  // 必须在当前试卷容器内查找：学生页是 #previewStudent，之前写死的 #preview 会导致
+  // 填空/配对题保存成空数组、多选题永远为空。
+  const paper = el.closest('.ielts-paper') || document;
+  const sel = '[data-qid="' + CSS.escape(qid) + '"]';
   if (el.classList.contains('q-input')) {
-    const inputs = [...document.querySelectorAll('#preview .q-input[data-qid="' + qid + '"]')];
-    state.answers[qid] = inputs.map(x => x.value);
+    const inputs = [...paper.querySelectorAll('.q-input' + sel)];
+    state.answers[qid] = inputs.length ? inputs.map(x => x.value) : el.value;
   } else if (el.type === 'checkbox') {
-    state.answers[qid] = [...document.querySelectorAll('#preview input[type="checkbox"][data-qid="' + qid + '"]:checked')].map(x => x.value);
+    state.answers[qid] = [...paper.querySelectorAll('input[type="checkbox"]' + sel + ':checked')].map(x => x.value);
   } else {
     state.answers[qid] = el.value;
   }
@@ -1086,10 +1103,10 @@ async function showResult(ex) { return showSubmitted(ex); }
 async function submitExam(auto = false) {
   try {
     clearInterval(timer); clearInterval(autosave);
-    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions), highlights: state.highlights });
-    attempt = Object.assign({}, attempt, { status: 'submitted', submittedAt: d.submittedAt, published: false });
-    await showSubmitted(attempt, auto ? 'auto' : true);
-    toast('已提交，可继续查看自己的答案');
+    await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions), highlights: state.highlights });
+    // 重新拉取状态：提交即出分，直接展示分数、正确答案与自己的答案（只读）
+    await loadState();
+    toast('已提交，成绩与答案已显示');
   } catch (e) { notice('msg', e.message, 'error'); toast('提交失败：' + e.message, true); }
 }
 document.getElementById('loginBtn').onclick = login;

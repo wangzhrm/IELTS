@@ -4388,16 +4388,17 @@ async function handleApi(action, e) {
 
     if (!attempt) return { attempt: null, name: student?.name || student?.username || '', exam: examInfo };
 
-    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published: !!attempt.published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
+    // 提交即出分：所有已提交答卷都视为已发布，学生用原链接即可查看分数、正确答案与自己的答案，试卷只读。
 
-    // 已提交也回传学生自己的答案：学生可随时用原链接只读查看答案；
-    // 但在老师发布成绩之前，绝不返回得分、批改报告和正确答案。
+    const published = !!attempt.published || !!attempt.submittedAt;
+
+    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
 
     view.answers = attempt.answers || {};
 
-    if (attempt.published) {
+    if (attempt.submittedAt) {
 
-      view.answers = attempt.answers || {}; view.report = attempt.report || [];
+      view.report = attempt.report || [];
 
       view.score = attempt.score; view.band = attempt.band; view.answerKey = await getAnswerKey(exam.testId);
 
@@ -4469,6 +4470,10 @@ async function handleApi(action, e) {
 
       attempt.score = scored.score; attempt.total = scored.total; attempt.band = scored.band; attempt.report = scored.report;
 
+      // 提交即出分，不再需要老师手动发布
+
+      attempt.published = true;
+
     }
 
     await saveAttempt(attempt);
@@ -4535,7 +4540,7 @@ async function handleApi(action, e) {
 
         return { id: String(id), name: st?.name || st?.username || id, username: st?.username || '',
 
-          submittedAt: a?.submittedAt || null, attemptId: a?.id || null, score: a?.score ?? null, band: a?.band ?? null, published: !!a?.published };
+          submittedAt: a?.submittedAt || null, attemptId: a?.id || null, score: a?.score ?? null, band: a?.band ?? null, published: !!a?.published || !!a?.submittedAt };
 
       })
 
@@ -4563,7 +4568,7 @@ async function handleApi(action, e) {
 
       student: { name: student?.name || student?.username || '', username: student?.username || '' },
 
-      attempt: { id: attempt.id, answers: attempt.answers || {}, report: attempt.report || [], submittedAt: attempt.submittedAt, score: attempt.score, band: attempt.band, published: !!attempt.published },
+      attempt: { id: attempt.id, answers: attempt.answers || {}, report: attempt.report || [], submittedAt: attempt.submittedAt, score: attempt.score, band: attempt.band, published: !!attempt.published || !!attempt.submittedAt },
 
       html: test?.html || '', answerKey: await getAnswerKey(exam.testId)
 

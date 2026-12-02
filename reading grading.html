@@ -31,6 +31,9 @@ table.data{width:100%;border-collapse:collapse;font-size:12.5px}
 table.data th,table.data td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:middle}
 table.data th{background:#f3f7fa;font-weight:700}
 table.data tr.current{background:#eef6ff}
+table.data tr.ans-wrong{background:#fff1f0;color:#c0392b}
+table.data tr.ans-wrong .correct-answer{color:#006400!important}
+table.data tr.ans-right{background:#f2fbf6}
 .checkbox{width:auto;margin:0}
 #preview,#previewStudent,#previewGrading{height:820px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:#fff}
 #preview .ielts-paper,#previewStudent .ielts-paper,#previewGrading .ielts-paper{display:flex;flex-direction:column;height:100%}
@@ -164,8 +167,12 @@ table.data tr.current{background:#eef6ff}
         <table class="data"><thead><tr><th>学生</th><th>用户名</th><th>提交时间</th><th>得分</th><th>状态</th></tr></thead><tbody id="studentBody"></tbody></table>
       </div>
       <div id="gradingPanel" style="display:none">
-        <div class="panel-title"><h3 id="studentTitle"></h3><div class="actions"><label class="small"><input type="checkbox" id="publishCheck" class="checkbox" checked> 发布给学生</label><button class="btn green" id="saveGradeBtn">确认并保存分数</button><button class="btn" id="publishBtn" title="按当前批改结果保存，并立即让学生通过原链接查看分数与答案">发布给学生</button><button class="btn" id="exportPdfBtn" title="导出含学生答案、正确答案与批改结果的 PDF">导出 PDF</button></div></div>
+        <div class="panel-title"><h3 id="studentTitle"></h3><div class="actions"><button class="btn" id="exportPdfBtn" title="导出含学生答案、正确答案与批改结果的 PDF">导出 PDF</button></div></div>
         <div class="score-box"><span>得分：<strong class="big" id="liveScore">—</strong></span><span>正确率：<strong id="liveRate">—</strong></span><span>雅思阅读分数：<strong class="band" id="liveBand">—</strong></span></div>
+        <div class="card" id="answerTableBox" style="display:none">
+          <h3>答案对照（学生答案 / 正确答案）</h3>
+          <table class="data"><thead><tr><th style="width:60px">题号</th><th>学生答案</th><th>正确答案</th><th style="width:90px">结果</th></tr></thead><tbody id="answerTableBody"></tbody></table>
+        </div>
         <div id="previewGrading"></div>
       </div>
     </div>
@@ -332,6 +339,18 @@ function applyCorrections(report) {
         + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
       q.appendChild(note);
     }
+  });
+  // 表格 / 摘要里的空格不在 .q 内，也要显示学生答案与正确答案
+  host.querySelectorAll('.q-input[data-number], select.q-select[data-number]').forEach(el => {
+    if (el.closest('.q')) return;
+    const r = map[String(el.dataset.number || '')];
+    if (!r) return;
+    const note = document.createElement('div');
+    note.className = 'ans-note';
+    note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer)) + '</span>'
+      + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
+    el.insertAdjacentElement('afterend', note);
+    el.classList.add(r.correct ? 'q-correct' : 'q-wrong');
   });
   host.querySelectorAll('.q-input, select.q-select').forEach(el => el.classList.add('student-filled'));
 }
@@ -789,7 +808,7 @@ async function selectExam(token) {
       + '<td>' + (s.submittedAt ? esc(new Date(s.submittedAt).toLocaleString()) : '<span class="muted">未提交</span>') + '</td>'
       + '<td>' + (s.score == null ? '—' : esc(s.score) + ' / ' + esc(examDetail.exam.questionCount))
         + (s.submittedAt ? ' <button class="btn sm reactivate" data-reactivate="1" title="清空提交与得分，学生可用原考试链接重新开始">Reactivate</button>' : '') + '</td>'
-      + '<td>' + (s.published ? '<button class="btn sm" data-unpublish="1">已发布</button>' : '<span class="muted small">未发布</span>') + '</td></tr>').join('')
+      + '<td>' + (s.submittedAt ? '<span style="color:#126b43;font-weight:700">已出分</span>' : '<span class="muted small">未提交</span>') + '</td></tr>').join('')
       || '<tr><td colspan="5" class="muted">该试卷没有学生。</td></tr>';
     document.getElementById('gradingPanel').style.display = 'none';
   } catch (e) { notice('msg', e.message, 'error'); }
@@ -806,34 +825,39 @@ async function selectAttempt(attemptId) {
     renderPaper(d.html, 'previewGrading');
     report = d.attempt.report && d.attempt.report.length ? d.attempt.report : buildReport(questions, d.answerKey || {}, d.attempt.answers || {});
     applyCorrections(report);
-    addScoreToggles();
+    renderAnswerTable(report);
     updateScore();
     document.getElementById('gradingPanel').style.display = 'block';
     document.getElementById('studentTitle').textContent = d.student.name + ' · ' + d.exam.categoryName + ' › ' + d.exam.volumeTitle + ' › ' + d.exam.testTitle;
-    document.getElementById('publishCheck').checked = !!d.attempt.published;
     notice('msg', '');
   } catch (e) { notice('msg', e.message, 'error'); }
 }
-function addScoreToggles() {
-  const host = document.getElementById('previewGrading');
-  const map = {}; report.forEach(r => { map[String(r.number)] = r; });
-  host.querySelectorAll('.q').forEach(q => {
-    if (q.classList.contains('q-example')) return;
-    const inp = q.querySelector('[data-number]');
-    const num = q.dataset.number || inp?.dataset.number || '';
-    const r = map[String(num)];
-    const label = document.createElement('label');
-    label.className = 'score-toggle';
-    label.innerHTML = '<input type="checkbox" class="score-check checkbox" data-number="' + esc(num) + '"' + (r && r.correct ? ' checked' : '') + '> 得分';
-    q.appendChild(label);
-  });
+/* 答案对照表：覆盖所有题目，未作答也显示正确答案；错题整行红色 */
+function renderAnswerTable(rows) {
+  const body = document.getElementById('answerTableBody');
+  if (!body) return;
+  const key = detail?.answerKey || {};
+  const answers = detail?.attempt?.answers || {};
+  const map = {};
+  (rows || []).forEach(r => { map[String(r.number)] = r; });
+  const nums = [...new Set([...Object.keys(key), ...Object.keys(answers), ...Object.keys(map)])]
+    .filter(n => /^\d+$/.test(n)).sort((a, b) => Number(a) - Number(b));
+  body.innerHTML = nums.map(num => {
+    const r = map[num] || {};
+    const student = r.studentAnswer ?? answers[num] ?? '';
+    const correct = r.correctAnswer ?? key[num] ?? '';
+    const answered = student !== '' && student !== null && student !== undefined && !(Array.isArray(student) && !student.length);
+    const ok = r.correct !== undefined ? !!r.correct : (answered && ansEqual(student, correct));
+    return '<tr class="' + (ok ? 'ans-right' : 'ans-wrong') + '">'
+      + '<td>' + esc(num) + '</td>'
+      + '<td class="student-answer">' + (answered ? esc(answerDisplay(student)) : '<span class="muted">（未作答）</span>') + '</td>'
+      + '<td class="correct-answer">' + esc(answerDisplay(correct)) + '</td>'
+      + '<td>' + (ok ? '<b style="color:#126b43">✔ 正确</b>' : '<b style="color:#c0392b">✘ 错误</b>') + '</td></tr>';
+  }).join('') || '<tr><td colspan="4" class="muted">暂无答案数据</td></tr>';
+  document.getElementById('answerTableBox').style.display = 'block';
 }
 function currentReport() {
-  const map = {}; report.forEach(r => { map[String(r.number)] = r; });
-  return Object.keys(map).map(num => {
-    const inp = document.querySelector('#previewGrading .score-check[data-number="' + CSS.escape(num) + '"]');
-    return Object.assign({}, map[num], { number: num, correct: !!(inp && inp.checked) });
-  });
+  return (report || []).map(r => Object.assign({}, r, { number: String(r.number) }));
 }
 function updateScore() {
   const r = currentReport();
@@ -845,15 +869,6 @@ function updateScore() {
   document.getElementById('liveScore').textContent = score + ' / ' + total;
   document.getElementById('liveBand').textContent = band;
   document.getElementById('liveRate').textContent = Math.round(score / (total || 1) * 100) + '%';
-}
-async function saveGrade() {
-  try {
-    if (!selectedExam || !selectedAttempt) throw new Error('请先选择答卷');
-    const r = currentReport();
-    const d = await api('grading.saveToken', { token: selectedExam.token, attemptId: selectedAttempt, report: r, publish: document.getElementById('publishCheck').checked });
-    toast('已保存：' + d.score + '/' + d.total + '，Band ' + d.band);
-    await loadExams(); await selectExam(selectedExam.token);
-  } catch (e) { toast(e.message, true); }
 }
 /* ============ 导出学生答卷 PDF（纯前端生成，无外部依赖） ============ */
 function pdfWrap(ctx, text, maxWidth) {
@@ -1001,13 +1016,7 @@ document.getElementById('studentBody').onclick = e => {
     return;
   }
   const tr = e.target.closest('tr[data-attempt]'); if (tr) { selectedAttempt = tr.dataset.attempt; selectAttempt(selectedAttempt); }
-  else { const u = e.target.closest('[data-unpublish]'); if (u) toast('如需重新发布，请在批改页取消勾选并保存'); }
-};
-document.getElementById('previewGrading').onchange = e => { if (e.target.classList.contains('score-check')) updateScore(); };
-document.getElementById('saveGradeBtn').onclick = saveGrade;
-document.getElementById('publishBtn').onclick = () => {
-  document.getElementById('publishCheck').checked = true;
-  saveGrade();
+  // 提交即出分，不再需要手动发布/取消发布
 };
 document.getElementById('exportPdfBtn').onclick = exportAttemptPdf;
 document.getElementById('reloadBtn').onclick = loadExams;
