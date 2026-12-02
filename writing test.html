@@ -571,7 +571,7 @@
   <!-- STUDENT ADMIN (放在选 test 上方) -->
   <section id="studentAdminSection" class="card" style="display:none;">
     <h2 style="margin-top:0;">Student Accounts (Shared with Reading)</h2>
-    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system. Tick the students you want to check below; the Volume / Test menus will then show which tests those students have already done.</p>
+    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system. Tick the students below: the Volume / Test menus show which tests they have already done, and any paper you save below will be recorded as distributed only to these ticked students. Older papers without a distribution list remain visible to all students.</p>
     <div class="stu-admin-field">
       <div><label for="wStuName">Name</label><input id="wStuName" type="text" placeholder="e.g. Zhang San"></div>
       <div><label for="wStuUser">Username</label><input id="wStuUser" type="text" placeholder="Login username"></div>
@@ -593,7 +593,7 @@
   <section id="builderSection" class="card" style="display:none;margin-top:16px;">
     <h2 style="margin-top:0;">Create IELTS Writing Paper &amp; Shareable Student Link</h2>
     <p class="reminder" style="margin-bottom:14px;">
-      Choose Category / Volume / Test, click <strong>Add to Paper</strong> to add that test's writing section(s), then save and send the generated URL to students.
+      Choose Category / Volume / Test, click <strong>Add to Paper</strong> to add that test's writing section(s), then save and send the generated URL to students. The saved paper will be distributed only to the students ticked in <strong>Student Accounts</strong> above.
     </p>
 
     <div style="margin-bottom:14px;">
@@ -1248,14 +1248,23 @@
         document.getElementById('builderStatus').textContent = 'Please add at least one section first.';
         return;
       }
+      if (!selectedStudentIds.length) {
+        document.getElementById('builderStatus').textContent = '请先在上方的 Student Accounts 中勾选至少一名学生，再保存试卷。';
+        return;
+      }
       document.getElementById('builderStatus').textContent = 'Saving paper...';
       const newId = 'paper_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const assignedNames = selectedStudentIds
+        .map(id => (writingStudents.find(s => String(s.id) === String(id)) || {}).name)
+        .filter(Boolean);
       try {
         await teacherApi('paper.save', {
           id: newId,
           title,
           section_ids: selectedSections.map(s => s.id),
           sections_snapshot: selectedSections,
+          assigned_student_ids: selectedStudentIds.slice(),
+          assigned_student_names: assignedNames,
           created_at: new Date().toISOString()
         });
         const url = `${window.location.origin}${window.location.pathname}?paper=${encodeURIComponent(newId)}`;
@@ -1594,7 +1603,7 @@
     }
     wStuBody.innerHTML = students.map(s => `
       <tr>
-        <td class="stu-pick-col"><input type="checkbox" class="student-check" value="${esc(s.id)}" ${selectedStudentIds.includes(String(s.id)) ? 'checked' : ''} title="勾选以查看该学生的做题情况"></td>
+        <td class="stu-pick-col"><input type="checkbox" class="student-check" value="${esc(s.id)}" ${selectedStudentIds.includes(String(s.id)) ? 'checked' : ''} title="勾选：保存试卷时只分发给这些学生，同时可查看其做题情况"></td>
         <td>${esc(s.name || '')}</td>
         <td>${esc(s.username || '')}</td>
         <td>${esc(s.password || '(not stored)')}</td>
