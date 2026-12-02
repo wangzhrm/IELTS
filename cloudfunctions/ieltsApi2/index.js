@@ -218,9 +218,9 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'grading.attempts', 'grading.detail', 'grading.save',
 
-  'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate', 'grading.deleteExam',
+  'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate',
 
-  'progress.data', 'progress.save'
+  'progress.data', 'progress.save', 'paper.save'
 
 ]);
 
@@ -3205,6 +3205,27 @@ async function handleApi(action, e) {
 
   if (action === 'ping') return { ok: true, model: process.env.DEEPSEEK_MODEL || DEFAULT_MODEL, htmlModel: HTML_MODEL, keySet: !!process.env.DEEPSEEK_API_KEY, ocrModel: 'deepseek-ocr (/v1/tools/ocr)', ocrEnabled: !!process.env.DEEPSEEK_API_KEY, textin: !!(process.env.TEXTIN_APP_ID && process.env.TEXTIN_SECRET_CODE), onlineAnswers: 'langujet.com + ieltsprogress.com (dual-source cross-check)', onlineMatch: 'web search + deepseek semantic scoring' };
 
+  if (action === 'paper.save') {
+    // 老师服务端写入 paper：绕过客户端 RLS（公开角色只有 SELECT 权限）
+    const id = String(e.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) throw new Error('paper id 无效');
+    const title = String(e.title || 'IELTS Test Paper').slice(0, 300);
+    const sectionIds = Array.isArray(e.section_ids) ? e.section_ids.map(String).slice(0, 200) : [];
+    const snapshot = Array.isArray(e.sections_snapshot) ? e.sections_snapshot.slice(0, 200) : [];
+    if (!sectionIds.length) throw new Error('试卷至少需要一个 section');
+    const row = {
+      id,
+      title,
+      section_ids: JSON.stringify(sectionIds),
+      sections_snapshot: JSON.stringify(snapshot),
+      created_at: String(e.created_at || new Date().toISOString()).slice(0, 40)
+    };
+    await dbAdd('ielts_papers', row);
+    return { ok: true, paper: {
+      id, title, section_ids: sectionIds, sections_snapshot: snapshot, created_at: row.created_at
+    } };
+  }
+
   if (action === 'seed.demo') {
 
     const seed = require('./seed.js');
@@ -4388,17 +4409,15 @@ async function handleApi(action, e) {
 
     if (!attempt) return { attempt: null, name: student?.name || student?.username || '', exam: examInfo };
 
-    // 提交即出分：所有已提交答卷都视为已发布，学生用原链接即可查看分数、正确答案与自己的答案，试卷只读。
+    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published: !!attempt.published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
 
-    const published = !!attempt.published || !!attempt.submittedAt;
+    // 进行中的答卷回传答案，保证刷新页面或老师重新激活后能从原进度继续
 
-    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
+    if (!attempt.submittedAt) view.answers = attempt.answers || {};
 
-    view.answers = attempt.answers || {};
+    if (attempt.published) {
 
-    if (attempt.submittedAt) {
-
-      view.report = attempt.report || [];
+      view.answers = attempt.answers || {}; view.report = attempt.report || [];
 
       view.score = attempt.score; view.band = attempt.band; view.answerKey = await getAnswerKey(exam.testId);
 
@@ -4470,10 +4489,6 @@ async function handleApi(action, e) {
 
       attempt.score = scored.score; attempt.total = scored.total; attempt.band = scored.band; attempt.report = scored.report;
 
-      // 提交即出分，不再需要老师手动发布
-
-      attempt.published = true;
-
     }
 
     await saveAttempt(attempt);
@@ -4518,33 +4533,6 @@ async function handleApi(action, e) {
 
   }
 
-  if (action === 'grading.deleteExam') {
-
-    const exam = await getExam(e.token);
-
-    // 同时清理该试卷的答卷与学生登录态，避免留下失效链接/脏数据
-    for (const r of await listSettings('attempt:')) {
-
-      let a; try { a = JSON.parse(r.value); } catch (_) { continue; }
-
-      if (a && a.examToken === exam.token) await store.removeBy('ielts_lab_settings', { key: r.key });
-
-    }
-
-    for (const r of await listSettings('session:')) {
-
-      let s; try { s = JSON.parse(r.value); } catch (_) { continue; }
-
-      if (s && s.examToken === exam.token) await store.removeBy('ielts_lab_settings', { key: r.key });
-
-    }
-
-    await store.removeBy('ielts_lab_settings', { key: 'exam:' + exam.token });
-
-    return { ok: true };
-
-  }
-
   if (action === 'grading.examDetail') {
 
     const exam = await getExam(e.token);
@@ -4567,7 +4555,7 @@ async function handleApi(action, e) {
 
         return { id: String(id), name: st?.name || st?.username || id, username: st?.username || '',
 
-          submittedAt: a?.submittedAt || null, attemptId: a?.id || null, score: a?.score ?? null, band: a?.band ?? null, published: !!a?.published || !!a?.submittedAt };
+          submittedAt: a?.submittedAt || null, attemptId: a?.id || null, score: a?.score ?? null, band: a?.band ?? null, published: !!a?.published };
 
       })
 
@@ -4595,7 +4583,7 @@ async function handleApi(action, e) {
 
       student: { name: student?.name || student?.username || '', username: student?.username || '' },
 
-      attempt: { id: attempt.id, answers: attempt.answers || {}, report: attempt.report || [], submittedAt: attempt.submittedAt, score: attempt.score, band: attempt.band, published: !!attempt.published || !!attempt.submittedAt },
+      attempt: { id: attempt.id, answers: attempt.answers || {}, report: attempt.report || [], submittedAt: attempt.submittedAt, score: attempt.score, band: attempt.band, published: !!attempt.published },
 
       html: test?.html || '', answerKey: await getAnswerKey(exam.testId)
 
@@ -4623,17 +4611,13 @@ async function handleApi(action, e) {
 
     let score = 0;
 
-    // 覆盖全部题目（含未作答）：发布后学生能看到每道题的正确答案与自己的作答
-
-    const allNumbers = [...new Set([...Object.keys(answerKey), ...Object.keys(attempt.answers || {})])];
-
-    const finalReport = allNumbers.map(num => {
+    const finalReport = Object.keys(attempt.answers || {}).map(num => {
 
       const correct = map.has(String(num)) ? map.get(String(num)) : false;
 
       if (correct) score++;
 
-      return { number: String(num), studentAnswer: attempt.answers?.[num] ?? '', correctAnswer: answerKey[num] ?? '', correct, decidedBy: 'teacher' };
+      return { number: String(num), studentAnswer: attempt.answers[num], correctAnswer: answerKey[num], correct, decidedBy: 'teacher' };
 
     });
 
