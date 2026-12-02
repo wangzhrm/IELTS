@@ -4390,9 +4390,10 @@ async function handleApi(action, e) {
 
     const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published: !!attempt.published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
 
-    // 进行中的答卷回传答案，保证刷新页面或老师重新激活后能从原进度继续
+    // 已提交也回传学生自己的答案：学生可随时用原链接只读查看答案；
+    // 但在老师发布成绩之前，绝不返回得分、批改报告和正确答案。
 
-    if (!attempt.submittedAt) view.answers = attempt.answers || {};
+    view.answers = attempt.answers || {};
 
     if (attempt.published) {
 

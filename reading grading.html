@@ -164,7 +164,7 @@ table.data tr.current{background:#eef6ff}
         <table class="data"><thead><tr><th>学生</th><th>用户名</th><th>提交时间</th><th>得分</th><th>状态</th></tr></thead><tbody id="studentBody"></tbody></table>
       </div>
       <div id="gradingPanel" style="display:none">
-        <div class="panel-title"><h3 id="studentTitle"></h3><div class="actions"><label class="small"><input type="checkbox" id="publishCheck" class="checkbox" checked> 发布给学生</label><button class="btn green" id="saveGradeBtn">确认并保存分数</button></div></div>
+        <div class="panel-title"><h3 id="studentTitle"></h3><div class="actions"><label class="small"><input type="checkbox" id="publishCheck" class="checkbox" checked> 发布给学生</label><button class="btn green" id="saveGradeBtn">确认并保存分数</button><button class="btn" id="publishBtn" title="按当前批改结果保存，并立即让学生通过原链接查看分数与答案">发布给学生</button><button class="btn" id="exportPdfBtn" title="导出含学生答案、正确答案与批改结果的 PDF">导出 PDF</button></div></div>
         <div class="score-box"><span>得分：<strong class="big" id="liveScore">—</strong></span><span>正确率：<strong id="liveRate">—</strong></span><span>雅思阅读分数：<strong class="band" id="liveBand">—</strong></span></div>
         <div id="previewGrading"></div>
       </div>
@@ -855,6 +855,130 @@ async function saveGrade() {
     await loadExams(); await selectExam(selectedExam.token);
   } catch (e) { toast(e.message, true); }
 }
+/* ============ 导出学生答卷 PDF（纯前端生成，无外部依赖） ============ */
+function pdfWrap(ctx, text, maxWidth) {
+  const lines = []; let cur = '';
+  for (const ch of String(text ?? '').replace(/\s+/g, ' ').trim()) {
+    if (!cur) { cur = ch; continue; }
+    if (ctx.measureText(cur + ch).width > maxWidth) { lines.push(cur); cur = ch; }
+    else cur += ch;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+function pdfBase64Bytes(b64) {
+  const bin = atob(b64), out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function pdfBlobFromCanvases(canvases) {
+  const enc = new TextEncoder(), chunks = []; let length = 0;
+  const push = v => { const b = typeof v === 'string' ? enc.encode(v) : v; chunks.push(b); length += b.length; };
+  const offsets = [];
+  const obj = (num, body) => { offsets[num] = length; push(num + ' 0 obj\n' + body + '\nendobj\n'); };
+  const n = canvases.length;
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  const kids = canvases.map((_, i) => (3 + i * 3) + ' 0 R').join(' ');
+  obj(2, '<< /Type /Pages /Kids [' + kids + '] /Count ' + n + ' >>');
+  canvases.forEach((cv, i) => {
+    const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2;
+    obj(pid, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '
+      + '/Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>');
+    const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q\n';
+    obj(cid, '<< /Length ' + content.length + ' >>\nstream\n' + content + 'endstream');
+    const jpg = pdfBase64Bytes(cv.toDataURL('image/jpeg', 0.9).split(',')[1]);
+    offsets[iid] = length;
+    push(iid + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + cv.width + ' /Height ' + cv.height
+      + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+    push(jpg); push('\nendstream\nendobj\n');
+  });
+  const total = 3 * n + 3;
+  const xref = length;
+  let table = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) table += String(offsets[i] || 0).padStart(10, '0') + ' 00000 n \n';
+  push(table);
+  push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+function pdfRows() {
+  const key = detail?.answerKey || {};
+  const verdict = {};
+  currentReport().forEach(r => { verdict[String(r.number)] = r; });
+  const answers = answersByNumber(questions);
+  const prompts = {}; questions.forEach(q => { prompts[String(q.number)] = q.prompt || ''; });
+  const nums = [...new Set([...questions.map(q => String(q.number)), ...Object.keys(key), ...Object.keys(answers), ...Object.keys(verdict)])]
+    .filter(v => /^\d+$/.test(v)).sort((a, b) => Number(a) - Number(b));
+  return nums.map(num => {
+    const r = verdict[num] || {};
+    const student = answers[num] ?? r.studentAnswer ?? '';
+    const correct = key[num] ?? r.correctAnswer ?? '';
+    const answered = student !== '' && student !== null && student !== undefined;
+    const ok = r.correct !== undefined ? !!r.correct : (answered && ansEqual(student, correct));
+    return { number: num, prompt: prompts[num] || r.prompt || '', student, correct, answered, correctFlag: ok };
+  });
+}
+function exportAttemptPdf() {
+  try {
+    if (!detail || !selectedAttempt) throw new Error('请先点击学生姓名打开答卷');
+    notice('msg', '正在生成 PDF…');
+    const rows = pdfRows();
+    const W = 1240, H = 1754, M = 80, CW = W - 2 * M;
+    const FONT = '"Microsoft YaHei", "PingFang SC", Arial, sans-serif';
+    const pages = []; let cv, ctx, y;
+    const newPage = () => {
+      cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
+      ctx.font = '22px ' + FONT; ctx.fillStyle = '#7b8898';
+      ctx.fillText('IELTS Reading · 学生答卷与答案对照', M, 34);
+      ctx.strokeStyle = '#dfe6ee'; ctx.beginPath(); ctx.moveTo(M, 72); ctx.lineTo(W - M, 72); ctx.stroke();
+      y = 104;
+    };
+    const ensure = need => { if (y + need > H - M) { pages.push(cv); newPage(); } };
+    const put = (text, font, color, x = M) => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(String(text), x, y); };
+    const putWrapped = (label, value, color, bold = false, maxLines = 8) => {
+      ctx.font = (bold ? 'bold ' : '') + '25px ' + FONT;
+      const lines = pdfWrap(ctx, label + String(value ?? ''), CW - 20).slice(0, maxLines);
+      lines.forEach((t, i) => { ctx.fillStyle = color; ctx.fillText(t, M + 10, y + i * 33); });
+      y += lines.length * 33 + 4;
+    };
+    newPage();
+    put('学生答卷与答案对照', 'bold 44px ' + FONT, '#16212e'); y += 62;
+    const ex = detail.exam || examDetail?.exam || {};
+    const st = detail.student || {};
+    putWrapped('学生：' + (st.name || ''), '', '#16212e', true, 1);
+    putWrapped('试卷：' + [ex.categoryName, ex.volumeTitle, ex.testTitle].filter(Boolean).join(' › '), '', '#16212e', false, 2);
+    putWrapped('提交时间：' + (detail.attempt?.submittedAt ? new Date(detail.attempt.submittedAt).toLocaleString() : '—'), '', '#5c6b7d', false, 1);
+    putWrapped('得分：' + (document.getElementById('liveScore').textContent || '—')
+      + '    正确率：' + (document.getElementById('liveRate').textContent || '—')
+      + '    雅思阅读分数：' + (document.getElementById('liveBand').textContent || '—'), '', '#16212e', true, 2);
+    putWrapped('发布状态：' + (detail.attempt?.published ? '已发布给学生' : '未发布给学生'), '', '#5c6b7d', false, 1);
+    y += 10;
+    ctx.strokeStyle = '#c9d3dd'; ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke(); y += 26;
+    rows.forEach(r => {
+      ensure(420);
+      put('Q' + r.number + '   ' + (!r.answered ? '— 未作答' : (r.correctFlag ? '✔ 正确' : '✘ 错误')),
+        'bold 29px ' + FONT, !r.answered ? '#7b8898' : (r.correctFlag ? '#006400' : '#c0392b'));
+      y += 42;
+      putWrapped('题目：' + (r.prompt || '（无题干）'), '', '#4a5a6d', false, 8);
+      putWrapped('学生答案：' + (r.answered ? answerDisplay(r.student) : '（未作答）'), '', '#1769aa', true, 4);
+      putWrapped('正确答案：' + answerDisplay(r.correct), '', '#006400', true, 4);
+      y += 4;
+      ctx.strokeStyle = '#e6ebf0'; ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke(); y += 20;
+    });
+    putWrapped('说明：本 PDF 由批改页导出，学生答案与教师批改结果以本页为准。', '', '#7b8898', false, 2);
+    pages.push(cv);
+    const blob = pdfBlobFromCanvases(pages);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safe = name => String(name || '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
+    a.href = url;
+    a.download = '答卷_' + safe(st.name || '学生') + '_' + safe(ex.testTitle || '') + '_' + new Date().toISOString().slice(0, 10) + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    notice('msg', ''); toast('已生成 PDF，共 ' + rows.length + ' 题');
+  } catch (e) { notice('msg', ''); toast('导出失败：' + e.message, true); }
+}
 async function reactivateAttempt(studentId, attemptId) {
   if (!selectedExam || !attemptId) return;
   if (!window.confirm('确定重新激活这位学生的考试吗？\n\n· 提交时间变为「未提交」，得分清空\n· 保留之前的作答，重新获得 60 分钟\n· 学生再次打开原链接即可继续考试')) return;
@@ -881,6 +1005,11 @@ document.getElementById('studentBody').onclick = e => {
 };
 document.getElementById('previewGrading').onchange = e => { if (e.target.classList.contains('score-check')) updateScore(); };
 document.getElementById('saveGradeBtn').onclick = saveGrade;
+document.getElementById('publishBtn').onclick = () => {
+  document.getElementById('publishCheck').checked = true;
+  saveGrade();
+};
+document.getElementById('exportPdfBtn').onclick = exportAttemptPdf;
 document.getElementById('reloadBtn').onclick = loadExams;
 IELTSAuth.require(loadExams);
 

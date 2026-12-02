@@ -54,6 +54,10 @@ table.data tr.current{background:#eef6ff}
 .student-filled{color:#1769aa!important}
 .timer{font-size:20px;font-weight:700;color:var(--blue)}
 .timer.danger{color:var(--red)}
+/* 已提交后的只读答卷：保留学生答案的可读性，但禁止任何修改 */
+.ielts-paper.readonly .q-choice,.ielts-paper.readonly .bank-item{cursor:default}
+.ielts-paper.readonly input:disabled,.ielts-paper.readonly select:disabled{opacity:1;color:#1769aa;background:#fff;border-color:#c9d3dd;-webkit-text-fill-color:#1769aa}
+.ielts-paper.readonly .q-choice input:disabled{accent-color:#1769aa}
 @media(max-width:1100px){.split{grid-template-columns:1fr}.cols-3,.cols-2{grid-template-columns:1fr}#preview,#previewStudent,#previewGrading{height:620px}}
 </style>
 <style id="paperStyle">
@@ -199,6 +203,7 @@ body.exam-active .exam-left,body.exam-active .exam-right{height:100%;overflow:au
     <h2>试卷</h2>
     <div class="actions" id="timerBox" style="display:none"><span class="timer" id="timer">60:00</span><button class="btn primary" id="submitBtn">提交试卷</button></div>
   </div>
+  <div id="statusNotice" class="notice" style="display:none"></div>
   <div id="resultBox" class="score-box" style="display:none"><span>得分：<strong class="big" id="resultScore">—</strong></span><span>雅思阅读分数：<strong class="band" id="resultBand">—</strong></span></div>
   <div class="hl-toolbar" id="hlToolbar" style="display:none">
     <button class="btn sm primary" id="hlAddBtn" title="高亮选中的文字（Ctrl/⌘+H）">🖍 高亮选中</button>
@@ -985,12 +990,9 @@ async function loadState() {
     document.getElementById('introCard').style.display = 'none';
     document.getElementById('examCard').style.display = 'flex';
     if (attempt.status === 'submitted') {
-      if (attempt.published) await showResult(attempt);
-      else {
-        document.getElementById('timerBox').style.display = 'none';
-        document.getElementById('hlToolbar').style.display = 'none';
-        document.getElementById('examBody').innerHTML = '<div class="notice ok">试卷已提交（' + esc(new Date(attempt.submittedAt).toLocaleString()) + '），请等待老师确认成绩。</div>';
-      }
+      // 提交后不再隐藏试卷：学生仍可用原链接查看自己的答案（只读）；
+      // 老师发布成绩后，同一页面追加分数、正确答案与批改结果。
+      await showSubmitted(attempt);
       return;
     }
     await startExam(attempt);
@@ -1037,17 +1039,17 @@ async function beginExam() {
     if (btn) { btn.disabled = false; btn.textContent = '开始考试'; }
   }
 }
-async function submitExam(auto = false) {
-  try {
-    clearInterval(timer); clearInterval(autosave);
-    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions), highlights: state.highlights });
-    document.getElementById('examBody').innerHTML = '<div class="notice ok">' + (auto ? '考试时间结束，已自动提交。' : '试卷已提交。') + ' 提交时间：' + esc(new Date(d.submittedAt).toLocaleString()) + '</div>';
-    document.getElementById('timerBox').style.display = 'none';
-    document.getElementById('hlToolbar').style.display = 'none';
-    toast('已提交');
-  } catch (e) { notice('msg', e.message, 'error'); }
+/* 已提交答卷统一为只读视图：可翻页、可高亮查看，但不能改动任何答案 */
+function disablePaperEditing(host) {
+  if (!host) return;
+  const paper = host.querySelector('.ielts-paper');
+  if (paper) paper.classList.add('readonly');
+  host.querySelectorAll('input,select,textarea').forEach(el => { el.disabled = true; });
+  host.querySelectorAll('.bank-item').forEach(el => { el.draggable = false; el.style.cursor = 'default'; });
+  host.onchange = null; host.oninput = null;
+  host.ondragstart = null; host.ondragover = null; host.ondrop = null;
 }
-async function showResult(ex) {
+async function showSubmitted(ex, justSubmitted = false) {
   try {
     const hd = await api('exam.html', { token, sessionToken });
     html = hd.html;
@@ -1056,15 +1058,39 @@ async function showResult(ex) {
     setAnswersFromByNumber(questions, ex.answers || {});
     state.highlights = Array.isArray(ex.highlights) ? ex.highlights : [];
     renderPaper(html, 'previewStudent');
+    disablePaperEditing(document.getElementById('previewStudent'));
+    document.getElementById('timerBox').style.display = 'none';
     // 成绩页只展示已保存的高亮，不再提供编辑（批改信息会改变文本偏移）
     document.getElementById('hlToolbar').style.display = 'none';
-    const report = ex.report && ex.report.length ? ex.report : buildReport(questions, ex.answerKey || {}, ex.answers || {});
-    applyCorrections(report);
-    document.getElementById('timerBox').style.display = 'none';
-    document.getElementById('resultBox').style.display = 'flex';
-    document.getElementById('resultScore').textContent = ex.score + ' / ' + (examInfo?.questionCount || questions.length);
-    document.getElementById('resultBand').textContent = ex.band;
+    const published = !!ex.published;
+    const total = examInfo?.questionCount || questions.length;
+    const scoreText = (ex.score == null ? '—' : ex.score) + ' / ' + total;
+    if (published) {
+      const report = ex.report && ex.report.length ? ex.report : buildReport(questions, ex.answerKey || {}, ex.answers || {});
+      applyCorrections(report);
+      document.getElementById('resultBox').style.display = 'flex';
+      document.getElementById('resultScore').textContent = scoreText;
+      document.getElementById('resultBand').textContent = ex.band == null ? '—' : ex.band;
+      notice('statusNotice', '成绩已发布：' + scoreText + '，Band ' + (ex.band == null ? '—' : ex.band)
+        + '。下方显示你的答案、正确答案与批改结果，试卷为只读。', 'ok');
+    } else {
+      document.getElementById('resultBox').style.display = 'none';
+      notice('statusNotice', (justSubmitted
+        ? (justSubmitted === 'auto' ? '考试时间结束，试卷已自动提交。' : '试卷已提交。')
+        : '试卷已提交（' + esc(new Date(ex.submittedAt).toLocaleString()) + '）。')
+        + ' 你的答案已保存，可查看但不可修改。老师发布成绩后，这里会显示分数、正确答案和批改结果。');
+    }
   } catch (e) { notice('msg', e.message, 'error'); }
+}
+async function showResult(ex) { return showSubmitted(ex); }
+async function submitExam(auto = false) {
+  try {
+    clearInterval(timer); clearInterval(autosave);
+    const d = await api('exam.submitToken', { token, sessionToken, attemptId: attempt.id, answers: answersByNumber(questions), highlights: state.highlights });
+    attempt = Object.assign({}, attempt, { status: 'submitted', submittedAt: d.submittedAt, published: false });
+    await showSubmitted(attempt, auto ? 'auto' : true);
+    toast('已提交，可继续查看自己的答案');
+  } catch (e) { notice('msg', e.message, 'error'); toast('提交失败：' + e.message, true); }
 }
 document.getElementById('loginBtn').onclick = login;
 document.getElementById('beginBtn').onclick = beginExam;
