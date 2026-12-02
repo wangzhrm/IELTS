@@ -4591,13 +4591,17 @@ async function handleApi(action, e) {
 
     let score = 0;
 
-    const finalReport = Object.keys(attempt.answers || {}).map(num => {
+    // 覆盖全部题目（含未作答）：发布后学生能看到每道题的正确答案与自己的作答
+
+    const allNumbers = [...new Set([...Object.keys(answerKey), ...Object.keys(attempt.answers || {})])];
+
+    const finalReport = allNumbers.map(num => {
 
       const correct = map.has(String(num)) ? map.get(String(num)) : false;
 
       if (correct) score++;
 
-      return { number: String(num), studentAnswer: attempt.answers[num], correctAnswer: answerKey[num], correct, decidedBy: 'teacher' };
+      return { number: String(num), studentAnswer: attempt.answers?.[num] ?? '', correctAnswer: answerKey[num] ?? '', correct, decidedBy: 'teacher' };
 
     });
 
