@@ -54,9 +54,47 @@
   table.raw td { border: 1px solid var(--line); padding: 10px 12px; vertical-align: top; line-height: 2; }
   table.raw td:first-child { width: 35%; font-weight: 700; line-height: 1.5; }
   td.ans { color: var(--student); white-space: pre-wrap; line-height: 2; }
+
+  /* ---- hover-out paper / student panel ---- */
+  .side-hit { position: fixed; left: 0; top: 0; bottom: 0; width: 18px; z-index: 60; }
+  .edge-tab {
+    position: fixed; left: 0; top: 42%; z-index: 59; cursor: pointer;
+    writing-mode: vertical-rl; background: var(--accent); color: #fff;
+    font-size: 12px; font-weight: 700; letter-spacing: 1px; padding: 14px 6px;
+    border-radius: 0 7px 7px 0; box-shadow: 2px 2px 8px rgba(15,23,42,.18);
+    transition: opacity .18s ease;
+  }
+  .edge-tab:hover { background: #0b3a63; }
+  .slide-panel {
+    position: fixed; left: 0; top: 0; bottom: 0; z-index: 61;
+    width: 400px; max-width: 92vw; background: var(--paper);
+    border-right: 1px solid var(--line); box-shadow: 7px 0 26px rgba(15,23,42,.16);
+    transform: translateX(-103%); transition: transform .22s ease;
+    display: flex; flex-direction: column;
+  }
+  .slide-panel.open { transform: translateX(0); }
+  .slide-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .slide-title { font-size: 18px; font-weight: 800; line-height: 1.3; }
+  .slide-sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .slide-list { flex: 1; overflow-y: auto; }
+  .slide-list .list-head { position: sticky; top: 0; background: var(--paper); z-index: 1; }
+  .slide-item { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 11px 14px; color: var(--ink); }
+  .slide-item:hover { background: #f8fafc; }
+  .slide-item.active { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+  .slide-item.disabled { opacity: .62; cursor: default; }
+  .slide-item .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .slide-item .name { font-weight: 700; }
+  .slide-item .meta { color: var(--muted); font-size: 12.5px; display: block; margin-top: 3px; }
+  .status { font-size: 12px; font-weight: 800; white-space: nowrap; padding: 1px 7px; border-radius: 10px; }
+  .status.done { background: var(--okbg); color: var(--ok); }
+  .status.todo { background: #f1f5f9; color: var(--muted); }
+  .layout { grid-template-columns: minmax(0, 1fr) !important; }
   @media (max-width: 1000px) {
     .layout { grid-template-columns: 1fr; }
     .list { position: static; max-height: 300px; }
+  }
+  @media print {
+    .side-hit, .edge-tab, .slide-panel { display: none !important; }
   }
 
   /* ---- AI marking (screen only, never printed) ---- */
@@ -141,18 +179,28 @@
 <div id="ieltsNav"></div>
 <header>
   <h1>IELTS Submissions Viewer</h1>
-  <label>Paper: <select id="paperFilter"><option value="">All papers</option></select></label>
+  <span class="muted" style="font-size:13px;">鼠标移到页面最左侧可打开试卷 / 学生面板</span>
   <button id="refreshBtn" class="secondary" type="button">Refresh</button>
 </header>
 
 <div id="gate" class="empty">Loading…</div>
 
+<div id="sideHit" class="side-hit" aria-hidden="true"></div>
+<div id="edgeTab" class="edge-tab" title="打开试卷 / 学生列表">试卷 / 学生 ‹</div>
+<aside id="slidePanel" class="slide-panel" aria-label="Papers and students">
+  <div class="slide-head">
+    <div>
+      <div class="slide-title" id="slideTitle">Papers</div>
+      <div class="slide-sub" id="slideSub">Loading…</div>
+    </div>
+    <button id="slideBackBtn" type="button" class="secondary" style="display:none;">← Back</button>
+  </div>
+  <div class="list-head" id="listHead"></div>
+  <div id="subList" class="slide-list"></div>
+</aside>
+
 <div class="layout" id="app" style="display:none;">
-  <aside class="list">
-    <div class="list-head" id="listHead"></div>
-    <div id="subList"></div>
-  </aside>
-  <main class="detail" id="detail"><div class="card empty no-print">Select a submission on the left to see the questions and the student's answers.</div></main>
+  <main class="detail" id="detail"><div class="card empty no-print">鼠标移到页面最左侧，选择一份试卷，再点已提交的学生，即可在这里查看作业要求与学生的文章。</div></main>
 </div>
 
 <script src="ielts-common.js?v=20261129e"></script>
@@ -165,11 +213,59 @@
   let papers = {};      // id -> paper row
   let keys = {};        // paper_id -> answers object
   let subs = [];        // submissions, newest first
+  let students = [];    // ielts_lab_students
+  let subTimes = [];    // ielts_submission_times (name fallback)
+  let subsByPaperStudent = {}; // paper_id -> student_id -> latest submission
   let timeCache = {};   // submission key -> timing record from DB
   let activeId = null;
+  let slideView = 'papers';
+  let activePaperId = null;
+  let panelOpen = false;
+  let lastOpenAt = 0;
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  const normName = v => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  function nameMatchesStudent(rawName, student) {
+    const k = normName(rawName);
+    if (!k) return false;
+    if ([student.name, student.username].map(normName).filter(Boolean).includes(k)) return true;
+    const initials = String(student.username || '').replace(/[^A-Za-z]/g, '').toLowerCase();
+    if (initials.length < 2) return false;
+    let i = 0;
+    for (const ch of k) {
+      if (ch === initials[i]) i++;
+      if (i === initials.length) return true;
+    }
+    return false;
+  }
+  function findStudentByName(rawName) {
+    return students.find(s => nameMatchesStudent(rawName, s)) || null;
+  }
+  function submissionName(sub) {
+    const answers = sub.answers || {};
+    let raw = answers.__student_name || '';
+    if (!raw && sub.paper_id && sub.submitted_at) {
+      const t = subTimes.find(x => String(x.paper_id) === String(sub.paper_id) && String(x.submitted_at) === String(sub.submitted_at));
+      raw = t ? t.student_name : '';
+    }
+    return raw || '';
+  }
+  function buildSubmissionIndex() {
+    subsByPaperStudent = {};
+    subs.forEach(sub => {
+      const stu = findStudentByName(submissionName(sub));
+      const pid = String(sub.paper_id || '');
+      if (!pid) return;
+      if (!subsByPaperStudent[pid]) subsByPaperStudent[pid] = {};
+      const sid = stu ? String(stu.id) : ('unknown:' + subKey(sub));
+      const prev = subsByPaperStudent[pid][sid];
+      if (!prev || String(sub.submitted_at || '').localeCompare(String(prev.submitted_at || '')) > 0) {
+        subsByPaperStudent[pid][sid] = sub;
+      }
+    });
+  }
 
   async function db(path) {
     const res = await fetch(`${DB_BASE}/${path}`, { headers: { 'Content-Type': 'application/json', ...(await IELTSDBAuth.authHeader()) } });
@@ -824,7 +920,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     const currentKey = subKey(sub);
     activeId = currentKey;
     currentSub = sub;
-    renderList();
+    renderSlidePanel();
 
     const paper = papers[sub.paper_id];
     const answers = sub.answers || {};
@@ -916,24 +1012,75 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     loadSavedReports(sub);
   }
 
-  /* ---- list ---- */
-  function renderList() {
-    const filter = $('paperFilter').value;
-    const rows = subs.filter(s => !filter || s.paper_id === filter);
-    $('listHead').textContent = `${rows.length} submission${rows.length === 1 ? '' : 's'}, newest first`;
+  /* ---- hover-out paper / student panel ---- */
+  function openPanel() {
+    panelOpen = true;
+    lastOpenAt = Date.now();
+    $('slidePanel').classList.add('open');
+    $('edgeTab').style.opacity = '0';
+    renderSlidePanel();
+  }
+  function closePanel() {
+    panelOpen = false;
+    $('slidePanel').classList.remove('open');
+    $('edgeTab').style.opacity = '1';
+  }
+  function renderSlidePanel() {
     const list = $('subList');
-    list.innerHTML = '';
-    if (!rows.length) { list.innerHTML = '<div class="empty">No submissions yet.</div>'; return; }
-    rows.forEach(s => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'sub' + (subKey(s) === activeId ? ' active' : '');
-      const p = papers[s.paper_id];
-      const stu = (s.answers && s.answers.__student_name) ? `${s.answers.__student_name} · ` : '';
-      b.innerHTML = `<span class="when">${esc(stu)}${esc(new Date(s.submitted_at).toLocaleString())}</span>
-        <span class="meta">${esc(p ? p.title : s.paper_id)}</span>`;
-      b.onclick = () => showSubmission(s);
-      list.appendChild(b);
+    const back = $('slideBackBtn');
+    back.style.display = slideView === 'students' ? '' : 'none';
+    if (slideView === 'papers') {
+      const rows = Object.values(papers).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+      $('slideTitle').textContent = 'Papers';
+      $('slideSub').textContent = rows.length + ' paper(s) · ' + students.length + ' student(s)';
+      $('listHead').textContent = '点击一份试卷，查看学生提交情况';
+      list.innerHTML = rows.length ? rows.map(p => {
+        const pid = String(p.id);
+        const done = Object.keys(subsByPaperStudent[pid] || {}).length;
+        const secs = Array.isArray(p.sections_snapshot) ? p.sections_snapshot : [];
+        const when = p.created_at ? new Date(p.created_at).toLocaleDateString() : '';
+        return `<button type="button" class="slide-item" data-paper="${esc(pid)}">
+          <span class="row1"><span class="name">${esc(p.title || 'Untitled paper')}</span>
+            <span class="status ${done ? 'done' : 'todo'}">${done}/${students.length} 已交</span></span>
+          <span class="meta">${esc(secs.length)} section(s) · ${esc(when)} · ${esc(pid)}</span>
+        </button>`;
+      }).join('') : '<div class="empty">还没有生成 paper。</div>';
+      list.querySelectorAll('[data-paper]').forEach(b => {
+        b.onclick = () => { activePaperId = b.getAttribute('data-paper'); slideView = 'students'; renderSlidePanel(); };
+      });
+      return;
+    }
+
+    const paper = papers[activePaperId] || {};
+    const doneMap = subsByPaperStudent[activePaperId] || {};
+    $('slideTitle').textContent = paper.title || 'Paper';
+    $('slideSub').textContent = Object.keys(doneMap).length + '/' + students.length + ' 已提交';
+    $('listHead').textContent = '点击已提交的学生查看文章（作业要求会同时显示）';
+    const unknown = Object.keys(doneMap).filter(k => k.indexOf('unknown:') === 0);
+    list.innerHTML = (students.length ? students.map(s => {
+      const sid = String(s.id);
+      const sub = doneMap[sid];
+      const active = sub && subKey(sub) === activeId;
+      return `<button type="button" class="slide-item ${sub ? '' : 'disabled'} ${active ? 'active' : ''}" data-stu="${esc(sid)}" ${sub ? '' : 'disabled'}>
+        <span class="row1"><span class="name">${esc(s.name || s.username || s.id)}</span>
+          <span class="status ${sub ? 'done' : 'todo'}">${sub ? '✓ 已提交' : '未提交'}</span></span>
+        <span class="meta">${esc(s.username || '')}${sub ? ' · ' + esc(new Date(sub.submitted_at).toLocaleString()) : ''}</span>
+      </button>`;
+    }).join('') : '<div class="empty">还没有学生账号。</div>')
+      + unknown.map(k => {
+        const sub = doneMap[k];
+        const active = subKey(sub) === activeId;
+        return `<button type="button" class="slide-item ${active ? 'active' : ''}" data-sub="${esc(subKey(sub))}">
+          <span class="row1"><span class="name">（姓名未记录的提交）</span><span class="status done">✓ 已提交</span></span>
+          <span class="meta">${esc(new Date(sub.submitted_at).toLocaleString())}</span>
+        </button>`;
+      }).join('');
+    list.querySelectorAll('[data-stu]').forEach(b => {
+      if (b.disabled) return;
+      b.onclick = () => { const sub = doneMap[b.getAttribute('data-stu')]; if (sub) showSubmission(sub); };
+    });
+    list.querySelectorAll('[data-sub]').forEach(b => {
+      b.onclick = () => { const sub = subs.find(x => subKey(x) === b.getAttribute('data-sub')); if (sub) showSubmission(sub); };
     });
   }
 
@@ -941,29 +1088,43 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     $('listHead').textContent = 'Loading…';
     timeCache = {};
     try {
-      const [paperRows, subRows, keyRows] = await Promise.all([
+      const [paperRows, subRows, keyRows, studentRows, timeRows] = await Promise.all([
         db('ielts_papers?select=*'),
         db('ielts_reading_submissions?select=*&order=submitted_at.desc'),
-        db('ielts_reading_answer_key?select=*').catch(() => [])
+        db('ielts_reading_answer_key?select=*').catch(() => []),
+        db('ielts_lab_students?select=id,name,username').catch(() => []),
+        db('ielts_submission_times?select=paper_id,student_name,submitted_at').catch(() => [])
       ]);
       papers = {}; (paperRows || []).forEach(p => papers[p.id] = p);
       keys = {};
       (keyRows || []).slice().sort((a, b) => String(a.updated_at || '').localeCompare(String(b.updated_at || '')))
         .forEach(r => { if (r.answers) keys[r.paper_id] = r.answers; });
       subs = (subRows || []).slice().sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
-
-      const sel = $('paperFilter'), cur = sel.value;
-      const ids = [...new Set(subs.map(s => s.paper_id))];
-      sel.innerHTML = '<option value="">All papers</option>' +
-        ids.map(id => `<option value="${esc(id)}">${esc(papers[id] ? papers[id].title : id)}</option>`).join('');
-      sel.value = ids.includes(cur) ? cur : '';
-      renderList();
+      students = (studentRows || []).filter(s => s && s.id !== undefined && s.id !== null);
+      subTimes = timeRows || [];
+      buildSubmissionIndex();
+      if (slideView === 'students' && !papers[activePaperId]) { slideView = 'papers'; activePaperId = null; }
+      renderSlidePanel();
     } catch (err) {
       $('listHead').textContent = 'Could not load: ' + err.message;
     }
   }
 
-  $('paperFilter').onchange = renderList;
+  $('slideBackBtn').onclick = () => { slideView = 'papers'; activePaperId = null; renderSlidePanel(); };
+  $('edgeTab').onmouseenter = openPanel;
+  $('edgeTab').onclick = () => { if (panelOpen) closePanel(); else openPanel(); };
+  $('sideHit').onmouseenter = openPanel;
+  $('slidePanel').onmouseleave = closePanel;
+  document.addEventListener('mousemove', e => {
+    if (!panelOpen) {
+      if (e.clientX <= 18) openPanel();
+      return;
+    }
+    // 面板滑入动画期间 its bounding rect is still off-screen; don't close on that.
+    if (Date.now() - lastOpenAt < 350) return;
+    const panelWidth = Math.min(400, window.innerWidth * 0.92);
+    if (e.clientX > panelWidth + 14) closePanel();
+  });
   $('refreshBtn').onclick = load;
 
   IELTSAuth.require(() => {
