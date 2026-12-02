@@ -869,6 +869,9 @@ function allTestsDone(node) {
   const ts = testsOfNode(node);
   return ts.length > 0 && ts.every(t => doneBySelected(t.id));
 }
+function remainingTests(node) {
+  return testsOfNode(node).filter(t => !doneBySelected(t.id)).length;
+}
 function refreshSelectedStudents() {
   selectedStudentIds = [...document.querySelectorAll('.student-check:checked')].map(x => String(x.value));
   const psSel = document.getElementById('psStudentSelect');
@@ -892,7 +895,11 @@ function renderCatalogSelects() {
   catSel.innerHTML = cats.map(c => '<option value="' + esc(c.id) + '" style="color:' + optColor(allTestsDone(c)) + '">' + esc(c.name) + (allTestsDone(c) ? ' ✓全部' : '') + '</option>').join('');
   if (prevCat && cats.some(x => x.id === prevCat)) catSel.value = prevCat;
   const c = cats.find(x => x.id === catSel.value) || cats[0];
-  volSel.innerHTML = c ? c.volumes.map(v => '<option value="' + esc(v.id) + '" style="color:' + optColor(allTestsDone(v)) + '">' + esc(v.title) + (allTestsDone(v) ? ' ✓全部' : '') + '</option>').join('') : '';
+  volSel.innerHTML = c ? c.volumes.map(v => {
+    const all = allTestsDone(v), left = remainingTests(v);
+    return '<option value="' + esc(v.id) + '" style="color:' + optColor(all) + '">'
+      + esc(v.title) + (all ? '（全部已做）' : '（还有 ' + left + ' 个 Test 未做）') + '</option>';
+  }).join('') : '';
   if (prevVol && c?.volumes.some(x => x.id === prevVol)) volSel.value = prevVol;
   const v = c?.volumes.find(x => x.id === volSel.value) || c?.volumes[0];
   testSel.innerHTML = v ? v.tests.map(t => {
@@ -1140,8 +1147,9 @@ async function generateUrls() {
     loadProgress();
   } catch (e) { toast(e.message, true); }
 }
-document.getElementById('catSelect').onchange = () => { const cats = catalog.categories || []; const c = cats.find(x => x.id === document.getElementById('catSelect').value); document.getElementById('volSelect').innerHTML = c ? c.volumes.map(v => '<option value="' + esc(v.id) + '">' + esc(v.title) + '</option>').join('') : ''; document.getElementById('volSelect').onchange(); };
-document.getElementById('volSelect').onchange = () => { const c = (catalog.categories || []).find(x => x.id === document.getElementById('catSelect').value); const v = c?.volumes.find(x => x.id === document.getElementById('volSelect').value); document.getElementById('testSelect').innerHTML = v ? v.tests.map(t => '<option value="' + esc(t.id) + '">' + esc(t.title) + (t.hasHtml ? ' ●' : '') + '</option>').join('') : ''; updateTarget(); };
+// 目录/Volume 切换都走完整渲染，保证 Volume 的剩余 Test 数与 Test 的已做人数同步刷新
+document.getElementById('catSelect').onchange = renderCatalogSelects;
+document.getElementById('volSelect').onchange = renderCatalogSelects;
 document.getElementById('testSelect').onchange = updateTarget;
 document.getElementById('loadTestBtn').onclick = loadTest;
 document.getElementById('aiAnswersBtn').onclick = generateAnswers;
