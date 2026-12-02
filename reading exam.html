@@ -627,7 +627,8 @@ function sanitizeHtml(html) {
     if (!allowed.has(child.tagName)) { child.replaceWith(...child.childNodes); return; }
     [...child.attributes].forEach(a => {
       const n = a.name.toLowerCase();
-      const ok = (n === 'src' && child.tagName === 'IMG' && /^data:image\//.test(a.value)) || safeAttrs.has(n) || n.startsWith('data-');
+      // 图片 src 允许 data / http(s) / 协议相对 / 站点相对 / blob，兼容老师在转换页插入的外部图片
+      const ok = (n === 'src' && child.tagName === 'IMG' && /^(data:image\/|https?:\/\/|\/\/|\.?\/|blob:)/i.test(a.value.trim())) || safeAttrs.has(n) || n.startsWith('data-');
       if (!ok) child.removeAttribute(a.name);
     });
     clean(child);
