@@ -523,6 +523,11 @@
   .stu-admin-field { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)); gap: 10px; align-items: end; }
   .stu-admin-field label { display: block; font-weight: 700; margin-bottom: 4px; }
   .stu-admin-field input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; }
+  .stu-pick-col { width: 46px; text-align: center; }
+  .student-check { width: 18px; height: 18px; cursor: pointer; accent-color: var(--student-blue); }
+  .completion-note { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fbfdff; font-size: 13px; }
+  .test-done-option { color: #c0392b !important; font-weight: 700; }
+  .vol-none-option { color: #c0392b !important; font-weight: 700; }
 </style>
 <link rel="stylesheet" href="ielts-common.css?v=20261129e">
 </head>
@@ -563,8 +568,29 @@
     <button id="pdfBtn" type="button" class="secondary" style="display:none;">Print / Save as PDF</button>
   </div>
 
+  <!-- STUDENT ADMIN (放在选 test 上方) -->
+  <section id="studentAdminSection" class="card" style="display:none;">
+    <h2 style="margin-top:0;">Student Accounts (Shared with Reading)</h2>
+    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system. Tick the students you want to check below; the Volume / Test menus will then show which tests those students have already done.</p>
+    <div class="stu-admin-field">
+      <div><label for="wStuName">Name</label><input id="wStuName" type="text" placeholder="e.g. Zhang San"></div>
+      <div><label for="wStuUser">Username</label><input id="wStuUser" type="text" placeholder="Login username"></div>
+      <div><label for="wStuPwd">Password</label><input id="wStuPwd" type="text" placeholder="Login password"></div>
+    </div>
+    <div style="margin-top:12px;">
+      <button id="wStuAddBtn" type="button">Add Student</button>
+      <button id="wStuSelectAllBtn" type="button" class="secondary">Select All</button>
+      <button id="wStuClearBtn" type="button" class="secondary">Clear Selection</button>
+      <span id="wStuStatus" style="color:var(--muted);"></span>
+    </div>
+    <table class="stu-admin-table">
+      <thead><tr><th class="stu-pick-col"><input type="checkbox" id="wStuHeadCheck" title="Select / deselect all"></th><th>Name</th><th>Username</th><th>Password</th><th style="width:180px;">Action</th></tr></thead>
+      <tbody id="wStuBody"></tbody>
+    </table>
+  </section>
+
   <!-- BUILDER MODE -->
-  <section id="builderSection" class="card" style="display:none;">
+  <section id="builderSection" class="card" style="display:none;margin-top:16px;">
     <h2 style="margin-top:0;">Create IELTS Test Paper &amp; Shareable Student Link</h2>
     <p class="reminder" style="margin-bottom:14px;">
       Select passages/sections from your database to include in this test paper, save the paper, and send the generated URL to students.
@@ -589,6 +615,7 @@
         <select id="selTest" style="width:100%;"><option value="">Select test...</option></select>
       </div>
     </div>
+    <div id="pickerCompletionNote" class="completion-note">加载完成情况中…</div>
 
     <div id="availableSectionsBox"></div>
 
@@ -607,21 +634,6 @@
       <button id="copyShareUrlBtn" type="button" class="secondary">Copy Student Link</button>
       <a id="openStudentLink" href="#" target="_blank"><button type="button" class="secondary">Open Student View</button></a>
     </div>
-  </section>
-
-  <section id="studentAdminSection" class="card" style="display:none;margin-top:16px;">
-    <h2 style="margin-top:0;">Student Accounts (Shared with Reading)</h2>
-    <p class="reminder">These usernames, passwords and names are the same accounts used by the Reading system. Add or edit students here and they can immediately log in through either system. The password is shown in the table for your reference.</p>
-    <div class="stu-admin-field">
-      <div><label for="wStuName">Name</label><input id="wStuName" type="text" placeholder="e.g. Zhang San"></div>
-      <div><label for="wStuUser">Username</label><input id="wStuUser" type="text" placeholder="Login username"></div>
-      <div><label for="wStuPwd">Password</label><input id="wStuPwd" type="text" placeholder="Login password"></div>
-    </div>
-    <div style="margin-top:12px;"><button id="wStuAddBtn" type="button">Add Student</button> <span id="wStuStatus" style="color:var(--muted);"></span></div>
-    <table class="stu-admin-table">
-      <thead><tr><th>Name</th><th>Username</th><th>Password</th><th style="width:180px;">Action</th></tr></thead>
-      <tbody id="wStuBody"></tbody>
-    </table>
   </section>
 
   <!-- STUDENT TEST MODE -->
@@ -671,6 +683,11 @@
   let testSubmitted = false;
   let adminUnlocked = false;
   let selectedSections = [];
+  let writingStudents = [];
+  let selectedStudentIds = [];
+  let catalogCache = { categories: [], volumes: [], tests: [], sections: {} };
+  // nameTests: 归一化姓名/用户名 -> { display, tests:Set(testId) }
+  let completionRaw = { nameTests: {}, unmatched: [], submissionCount: 0, loaded: false };
   let savedAnswerKey = {};
   let studentName = '';
   let startedAtMs = null;
@@ -974,6 +991,171 @@
     });
   }
 
+  /* ============ 按学生的完成情况：volume / test 下拉提示 ============ */
+  function normName(v) {
+    return String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+  }
+
+  function studentKeyVariants(student) {
+    const out = [];
+    [student.name, student.username].forEach(v => {
+      const k = normName(v);
+      if (k) out.push(k);
+    });
+    return [...new Set(out)];
+  }
+
+  // 兼容旧提交：例如 "Luoxilin" 对应学生 LXL2026 / 罗熙琳
+  function nameMatchesStudent(rawName, student) {
+    const k = normName(rawName);
+    if (!k) return false;
+    if (studentKeyVariants(student).includes(k)) return true;
+    const initials = String(student.username || '').replace(/[^A-Za-z]/g, '').toLowerCase();
+    if (initials.length < 2) return false;
+    let i = 0;
+    for (const ch of k) {
+      if (ch === initials[i]) i++;
+      if (i === initials.length) return true;
+    }
+    return false;
+  }
+
+  function findStudentByName(rawName) {
+    return writingStudents.find(s => nameMatchesStudent(rawName, s)) || null;
+  }
+
+  // 一条提交记录 -> 测试 id 集合（paper 的 sections_snapshot 里带 test_id）
+  async function loadCompletionRaw() {
+    const [papers, subs, times] = await Promise.all([
+      dbRequest('ielts_papers?select=id,sections_snapshot'),
+      dbRequest('ielts_reading_submissions?select=paper_id,answers,submitted_at'),
+      dbRequest('ielts_submission_times?select=paper_id,student_name,submitted_at')
+    ]);
+    const paperTests = {};
+    (papers || []).forEach(p => {
+      const ids = new Set();
+      (p.sections_snapshot || []).forEach(s => { if (s.test_id) ids.add(String(s.test_id)); });
+      paperTests[String(p.id)] = [...ids];
+    });
+
+    const timeNames = {};
+    (times || []).forEach(t => {
+      const pid = String(t.paper_id || '');
+      const name = String(t.student_name || '').trim();
+      if (!pid || !name) return;
+      (timeNames[pid] || (timeNames[pid] = new Set())).add(name);
+    });
+
+    const nameTests = {};
+    const unmatched = new Set();
+    let submissionCount = 0;
+    (subs || []).forEach(s => {
+      const pid = String(s.paper_id || '');
+      const ids = paperTests[pid] || [];
+      if (!ids.length) return;
+      submissionCount++;
+      const names = new Set();
+      const n = (s.answers || {}).__student_name;
+      if (n) names.add(String(n).trim());
+      (timeNames[pid] || []).forEach(x => names.add(String(x).trim()));
+      names.forEach(name => {
+        if (!name) return;
+        const k = normName(name);
+        const row = nameTests[k] || (nameTests[k] = { display: name, tests: new Set(), matched: false });
+        ids.forEach(id => row.tests.add(id));
+        // 是否能在学生列表里找到（加载顺序无关，后续再复核）
+        if (!findStudentByName(name)) unmatched.add(name);
+      });
+    });
+
+    completionRaw = {
+      nameTests, unmatched: [...unmatched], submissionCount, loaded: true,
+      recomputeUnmatched() {
+        const left = [];
+        Object.keys(nameTests).forEach(k => {
+          if (!findStudentByName(nameTests[k].display)) left.push(nameTests[k].display);
+        });
+        completionRaw.unmatched = [...new Set(left)];
+      }
+    };
+  }
+
+  function doneTestIdsForStudent(student) {
+    const set = new Set();
+    Object.keys(completionRaw.nameTests).forEach(k => {
+      const row = completionRaw.nameTests[k];
+      if (nameMatchesStudent(row.display, student)) row.tests.forEach(t => set.add(t));
+    });
+    return set;
+  }
+
+  function doneCountForTest(testId) {
+    const tid = String(testId);
+    return selectedStudentIds.reduce((n, id) => {
+      const st = writingStudents.find(s => String(s.id) === String(id));
+      return n + (st && doneTestIdsForStudent(st).has(tid) ? 1 : 0);
+    }, 0);
+  }
+
+  function doneBySelected(testId) {
+    return selectedStudentIds.length > 0 && doneCountForTest(testId) > 0;
+  }
+
+  function refreshCompletionUI() {
+    if (!completionRaw.loaded) return;
+    if (typeof completionRaw.recomputeUnmatched === 'function') completionRaw.recomputeUnmatched();
+    renderVolumeOptions();
+    renderTestOptions();
+    const note = document.getElementById('pickerCompletionNote');
+    if (!note) return;
+    const bits = [];
+    bits.push('已选 <strong>' + selectedStudentIds.length + '</strong> 名学生');
+    bits.push('提交记录 <strong>' + completionRaw.submissionCount + '</strong> 条');
+    if (selectedStudentIds.length) {
+      const doneTotal = catalogCache.tests.filter(t => doneBySelected(t.id)).length;
+      bits.push('所选学生做过的 test 共 <strong>' + doneTotal + '</strong> 个');
+    }
+    if (completionRaw.unmatched.length) {
+      bits.push('<span style="color:#c0392b;">' + completionRaw.unmatched.length + ' 条提交姓名无法匹配学生（' + esc(completionRaw.unmatched.join('、')) + '）</span>');
+    }
+    note.innerHTML = bits.join(' · ') + '。红色 = 所选学生中有人已做过。';
+  }
+
+  function renderVolumeOptions() {
+    const selCat = document.getElementById('selCategory');
+    const selVol = document.getElementById('selVolume');
+    const prev = selVol.value;
+    const cat = catalogCache.categories.find(c => String(c.id) === String(selCat.value));
+    const vols = cat ? catalogCache.volumes.filter(v => String(v.category_id) === String(cat.id)) : [];
+    selVol.innerHTML = '<option value="">Select volume...</option>' + vols.map(v => {
+      const tests = catalogCache.tests.filter(t => String(t.volume_id) === String(v.id));
+      const untouched = tests.filter(t => !doneBySelected(t.id)).length;
+      const label = selectedStudentIds.length
+        ? v.name + ' — ' + untouched + '/' + tests.length + ' 个 test 所选学生都没做过'
+        : v.name + ' (' + tests.length + ' tests)';
+      const cls = selectedStudentIds.length && untouched === 0 && tests.length ? ' class="vol-none-option"' : '';
+      return '<option value="' + esc(v.id) + '"' + cls + '>' + esc(label) + '</option>';
+    }).join('');
+    if (prev && vols.some(v => String(v.id) === String(prev))) selVol.value = prev;
+    else selVol.value = '';
+  }
+
+  function renderTestOptions() {
+    const selVol = document.getElementById('selVolume');
+    const selTest = document.getElementById('selTest');
+    const prev = selTest.value;
+    const tests = catalogCache.tests.filter(t => String(t.volume_id) === String(selVol.value));
+    selTest.innerHTML = '<option value="">Select test...</option>' + tests.map(t => {
+      const n = doneCountForTest(t.id);
+      const label = selectedStudentIds.length
+        ? t.name + ' — ' + n + '/' + selectedStudentIds.length + ' 名所选学生已做' + (n ? ' ✓已做' : '')
+        : t.name;
+      return '<option value="' + esc(t.id) + '"' + (n ? ' class="test-done-option"' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+    if (prev && tests.some(t => String(t.id) === String(prev))) selTest.value = prev;
+    else selTest.value = '';
+  }
+
   async function initBuilder() {
     builderSection.style.display = 'block';
     const selCat = document.getElementById('selCategory');
@@ -981,33 +1163,38 @@
     const selTest = document.getElementById('selTest');
     const secBox = document.getElementById('availableSectionsBox');
 
-    const cats = await dbRequest('ielts_categories?select=*&order=created_at.asc') || [];
+    const [cats, vols, tests, completions] = await Promise.all([
+      dbRequest('ielts_categories?select=*&order=created_at.asc'),
+      dbRequest('ielts_volumes?select=*&order=created_at.asc'),
+      dbRequest('ielts_tests?select=*&order=created_at.asc'),
+      loadCompletionRaw()
+    ]);
+    catalogCache = {
+      categories: cats || [], volumes: vols || [], tests: tests || [], sections: {}
+    };
     selCat.innerHTML = '<option value="">Select category...</option>' +
-      cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+      catalogCache.categories.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+    if (catalogCache.categories.length) selCat.value = catalogCache.categories[0].id;
 
-    selCat.onchange = async () => {
-      selVol.innerHTML = '<option value="">Select volume...</option>';
+    selCat.onchange = () => {
       selTest.innerHTML = '<option value="">Select test...</option>';
       secBox.innerHTML = '';
-      if (!selCat.value) return;
-      const vols = await dbRequest(`ielts_volumes?select=*&category_id=eq.${encodeURIComponent(selCat.value)}&order=created_at.asc`) || [];
-      selVol.innerHTML = '<option value="">Select volume...</option>' +
-        vols.map(v => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+      renderVolumeOptions();
     };
 
-    selVol.onchange = async () => {
-      selTest.innerHTML = '<option value="">Select test...</option>';
+    selVol.onchange = () => {
       secBox.innerHTML = '';
-      if (!selVol.value) return;
-      const tests = await dbRequest(`ielts_tests?select=*&volume_id=eq.${encodeURIComponent(selVol.value)}&order=created_at.asc`) || [];
-      selTest.innerHTML = '<option value="">Select test...</option>' +
-        tests.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+      renderTestOptions();
     };
 
     selTest.onchange = async () => {
       secBox.innerHTML = '';
       if (!selTest.value) return;
-      const secs = await dbRequest(`ielts_sections?select=*&test_id=eq.${encodeURIComponent(selTest.value)}&order=created_at.asc`) || [];
+      let secs = catalogCache.sections[selTest.value];
+      if (!secs) {
+        secs = await dbRequest(`ielts_sections?select=*&test_id=eq.${encodeURIComponent(selTest.value)}&order=created_at.asc`) || [];
+        catalogCache.sections[selTest.value] = secs;
+      }
       if (!secs.length) {
         secBox.innerHTML = '<p style="color:var(--muted);">No sections found in this test.</p>';
         return;
@@ -1031,6 +1218,10 @@
         };
       });
     };
+
+    renderVolumeOptions();
+    renderTestOptions();
+    refreshCompletionUI();
 
     document.getElementById('createPaperBtn').onclick = async () => {
       const title = document.getElementById('paperTitleInput').value.trim() || 'IELTS Test Paper';
@@ -1379,11 +1570,12 @@
 
   function renderWritingStudents(students) {
     if (!students.length) {
-      wStuBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No students yet.</td></tr>';
+      wStuBody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No students yet.</td></tr>';
       return;
     }
     wStuBody.innerHTML = students.map(s => `
       <tr>
+        <td class="stu-pick-col"><input type="checkbox" class="student-check" value="${esc(s.id)}" ${selectedStudentIds.includes(String(s.id)) ? 'checked' : ''} title="勾选以查看该学生的做题情况"></td>
         <td>${esc(s.name || '')}</td>
         <td>${esc(s.username || '')}</td>
         <td>${esc(s.password || '(not stored)')}</td>
@@ -1393,13 +1585,26 @@
         </td>
       </tr>
     `).join('');
+    const head = document.getElementById('wStuHeadCheck');
+    if (head) head.checked = students.length > 0 && selectedStudentIds.length === students.length;
+  }
+
+  function onStudentSelectionChange() {
+    selectedStudentIds = [...document.querySelectorAll('.student-check:checked')].map(x => String(x.value));
+    const head = document.getElementById('wStuHeadCheck');
+    const all = document.querySelectorAll('.student-check');
+    if (head) head.checked = all.length > 0 && selectedStudentIds.length === all.length;
+    refreshCompletionUI();
   }
 
   async function loadWritingStudents() {
     try {
       const data = await teacherApi('students.list');
-      renderWritingStudents(data.students || []);
+      writingStudents = data.students || [];
+      selectedStudentIds = selectedStudentIds.filter(id => writingStudents.some(s => String(s.id) === String(id)));
+      renderWritingStudents(writingStudents);
       wStuStatus.textContent = '';
+      refreshCompletionUI();
     } catch (err) {
       wStuStatus.textContent = err.message;
     }
@@ -1431,6 +1636,22 @@
   function bindStudentAdmin() {
     studentAdminSection.style.display = 'block';
     document.getElementById('wStuAddBtn').onclick = saveWritingStudent;
+    document.getElementById('wStuSelectAllBtn').onclick = () => {
+      document.querySelectorAll('.student-check').forEach(x => { x.checked = true; });
+      onStudentSelectionChange();
+    };
+    document.getElementById('wStuClearBtn').onclick = () => {
+      document.querySelectorAll('.student-check').forEach(x => { x.checked = false; });
+      onStudentSelectionChange();
+    };
+    const head = document.getElementById('wStuHeadCheck');
+    if (head) head.onchange = () => {
+      document.querySelectorAll('.student-check').forEach(x => { x.checked = head.checked; });
+      onStudentSelectionChange();
+    };
+    wStuBody.onchange = e => {
+      if (e.target && e.target.classList.contains('student-check')) onStudentSelectionChange();
+    };
     wStuBody.onclick = async e => {
       const edit = e.target.closest('[data-edit]');
       const del = e.target.closest('[data-del]');
