@@ -47,7 +47,8 @@ table.data tr.ans-right{background:#f2fbf6}
 .exam-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff}
 .exam-item:hover{border-color:var(--blue);background:#f8fbff}.exam-item.active{border-color:var(--blue);background:#eef6ff}
 .exam-item .title{font-weight:700;font-size:13px}.exam-item .meta{font-size:11px;color:var(--muted);margin-top:3px}
-.exam-item .exam-url{position:absolute;right:10px;top:10px}.exam-item{position:relative;padding-right:64px}
+.exam-item .exam-actions{position:absolute;right:10px;top:10px;display:flex;gap:6px}.exam-item{position:relative;padding-right:116px}
+.exam-item .btn.danger{color:#b3261e;border-color:#e2a9a3}
 .score-box{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f8fafc;margin-bottom:12px}
 .score-box .big{font-size:22px;font-weight:700;color:var(--blue)}
 .score-box .band{font-size:22px;font-weight:700;color:var(--darkgreen)}
@@ -870,7 +871,8 @@ async function loadExams() {
     box.innerHTML = exams.map((x, i) => {
       const url = new URL('reading exam.html', location.href).href + '?exam=' + encodeURIComponent(x.token) + '&v=20261129full';
       return '<div class="exam-item" data-token="' + esc(x.token) + '">'
-        + '<button class="btn sm exam-url" data-url="' + esc(url) + '" title="复制该试卷的学生链接">URL</button>'
+        + '<div class="exam-actions"><button class="btn sm exam-url" data-url="' + esc(url) + '" title="复制该试卷的学生链接">URL</button>'
+        + '<button class="btn sm danger exam-delete" data-delete-exam="' + esc(x.token) + '" title="删除该试卷及其所有答卷">删除</button></div>'
         + '<div class="title">' + esc(x.categoryName + ' › ' + x.volumeTitle + ' › ' + x.testTitle) + '</div>'
         + '<div class="meta">' + esc(new Date(x.createdAt).toLocaleString()) + ' · ' + esc(x.submittedCount) + '/' + esc(x.studentCount) + ' 已提交 · ' + esc(x.questionCount) + ' 题</div>'
         + '<div class="meta">' + esc((x.studentNames || []).join('、')) + '</div></div>';
@@ -1098,7 +1100,22 @@ async function copyText(text) {
     document.body.removeChild(ta); return ok;
   }
 }
+async function deleteExam(token) {
+  try {
+    if (!window.confirm('确定删除这套试卷吗？该试卷的所有学生答卷也会一并删除，且无法恢复。')) return;
+    await api('grading.deleteExam', { token });
+    toast('试卷已删除');
+    if (selectedExam && selectedExam.token === token) {
+      selectedExam = null; selectedAttempt = null;
+      document.getElementById('studentPanel').style.display = 'none';
+      document.getElementById('gradingPanel').style.display = 'none';
+    }
+    await loadExams();
+  } catch (e) { toast(e.message, true); }
+}
 document.getElementById('examList').onclick = async e => {
+  const delBtn = e.target.closest('.exam-delete');
+  if (delBtn) { e.stopPropagation(); await deleteExam(delBtn.dataset.deleteExam); return; }
   const urlBtn = e.target.closest('.exam-url');
   if (urlBtn) {
     e.stopPropagation();

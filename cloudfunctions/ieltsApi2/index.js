@@ -218,7 +218,7 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'grading.attempts', 'grading.detail', 'grading.save',
 
-  'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate',
+  'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate', 'grading.deleteExam',
 
   'progress.data', 'progress.save'
 
@@ -4515,6 +4515,33 @@ async function handleApi(action, e) {
     }).filter(Boolean).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     return { exams };
+
+  }
+
+  if (action === 'grading.deleteExam') {
+
+    const exam = await getExam(e.token);
+
+    // 同时清理该试卷的答卷与学生登录态，避免留下失效链接/脏数据
+    for (const r of await listSettings('attempt:')) {
+
+      let a; try { a = JSON.parse(r.value); } catch (_) { continue; }
+
+      if (a && a.examToken === exam.token) await store.removeBy('ielts_lab_settings', { key: r.key });
+
+    }
+
+    for (const r of await listSettings('session:')) {
+
+      let s; try { s = JSON.parse(r.value); } catch (_) { continue; }
+
+      if (s && s.examToken === exam.token) await store.removeBy('ielts_lab_settings', { key: r.key });
+
+    }
+
+    await store.removeBy('ielts_lab_settings', { key: 'exam:' + exam.token });
+
+    return { ok: true };
 
   }
 
