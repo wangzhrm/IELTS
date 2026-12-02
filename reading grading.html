@@ -47,6 +47,7 @@ table.data tr.ans-right{background:#f2fbf6}
 .exam-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;background:#fff}
 .exam-item:hover{border-color:var(--blue);background:#f8fbff}.exam-item.active{border-color:var(--blue);background:#eef6ff}
 .exam-item .title{font-weight:700;font-size:13px}.exam-item .meta{font-size:11px;color:var(--muted);margin-top:3px}
+.exam-item .exam-url{position:absolute;right:10px;top:10px}.exam-item{position:relative;padding-right:64px}
 .score-box{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px;border:1px solid var(--line);border-radius:8px;background:#f8fafc;margin-bottom:12px}
 .score-box .big{font-size:22px;font-weight:700;color:var(--blue)}
 .score-box .band{font-size:22px;font-weight:700;color:var(--darkgreen)}
@@ -866,10 +867,14 @@ async function loadExams() {
     const d = await api('grading.exams');
     exams = d.exams || [];
     const box = document.getElementById('examList');
-    box.innerHTML = exams.map((x, i) => '<div class="exam-item" data-token="' + esc(x.token) + '">'
-      + '<div class="title">' + esc(x.categoryName + ' › ' + x.volumeTitle + ' › ' + x.testTitle) + '</div>'
-      + '<div class="meta">' + esc(new Date(x.createdAt).toLocaleString()) + ' · ' + esc(x.submittedCount) + '/' + esc(x.studentCount) + ' 已提交 · ' + esc(x.questionCount) + ' 题</div>'
-      + '<div class="meta">' + esc((x.studentNames || []).join('、')) + '</div></div>').join('')
+    box.innerHTML = exams.map((x, i) => {
+      const url = new URL('reading exam.html', location.href).href + '?exam=' + encodeURIComponent(x.token) + '&v=20261129full';
+      return '<div class="exam-item" data-token="' + esc(x.token) + '">'
+        + '<button class="btn sm exam-url" data-url="' + esc(url) + '" title="复制该试卷的学生链接">URL</button>'
+        + '<div class="title">' + esc(x.categoryName + ' › ' + x.volumeTitle + ' › ' + x.testTitle) + '</div>'
+        + '<div class="meta">' + esc(new Date(x.createdAt).toLocaleString()) + ' · ' + esc(x.submittedCount) + '/' + esc(x.studentCount) + ' 已提交 · ' + esc(x.questionCount) + ' 题</div>'
+        + '<div class="meta">' + esc((x.studentNames || []).join('、')) + '</div></div>';
+    }).join('')
       || '<div class="muted small">还没有生成任何试卷链接。</div>';
   } catch (e) { notice('msg', e.message, 'error'); }
 }
@@ -1083,7 +1088,24 @@ async function reactivateAttempt(studentId, attemptId) {
     await selectExam(selectedExam.token);
   } catch (e) { toast(e.message, true); }
 }
-document.getElementById('examList').onclick = e => {
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+    document.body.removeChild(ta); return ok;
+  }
+}
+document.getElementById('examList').onclick = async e => {
+  const urlBtn = e.target.closest('.exam-url');
+  if (urlBtn) {
+    e.stopPropagation();
+    const ok = await copyText(urlBtn.dataset.url);
+    toast(ok ? '试卷 URL 已复制' : '复制失败，请手动复制链接', !ok);
+    return;
+  }
   const item = e.target.closest('.exam-item'); if (item) selectExam(item.dataset.token);
 };
 document.getElementById('studentBody').onclick = e => {

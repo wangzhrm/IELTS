@@ -451,6 +451,34 @@ function extractQuestions(rendered) {
   });
   return out.filter(q => q.number && q.qid).sort((a, b) => Number(a.number) - Number(b.number));
 }
+/* 提交前直接从试卷 DOM 再采集一次，避免遗漏任何 input/select 的答案 */
+function collectAnswersFromDom(questions) {
+  const host = document.getElementById('previewStudent') || document.getElementById('previewGrading');
+  if (!host) return {};
+  const numByQid = {};
+  (questions || []).forEach(q => { if (q.qid && q.number) numByQid[q.qid] = String(q.number); });
+  const numOf = el => String(el.dataset.number || numByQid[el.dataset.qid] || '').trim();
+  const out = {};
+  host.querySelectorAll('input[data-qid], select[data-qid]').forEach(el => {
+    const num = numOf(el);
+    if (!/^\d+$/.test(num)) return;
+    if (el.type === 'radio') {
+      if (el.checked) out[num] = el.value;
+    } else if (el.type === 'checkbox') {
+      if (el.checked) { if (!Array.isArray(out[num])) out[num] = []; out[num].push(el.value); }
+      else if (out[num] === undefined) out[num] = [];
+    } else if (el.tagName === 'SELECT') {
+      if (el.value) out[num] = el.value;
+    } else if (el.classList.contains('q-input')) {
+      const v = el.value;
+      if (v === undefined || v === null || String(v).trim() === '') return;
+      const k = Number(el.dataset.blank || 0);
+      if (Array.isArray(out[num])) { while (out[num].length < k) out[num].push(''); out[num][k] = v; }
+      else out[num] = v;
+    }
+  });
+  return out;
+}
 function answersByNumber(questions) {
   const out = {};
   questions.forEach(q => {
@@ -461,6 +489,8 @@ function answersByNumber(questions) {
     if (Array.isArray(v) && !v.some(x => String(x ?? '').trim() !== '')) return;
     out[q.number] = v;
   });
+  // DOM 直接采集的结果优先，确保提交时不漏答
+  Object.assign(out, collectAnswersFromDom(questions));
   return out;
 }
 function setAnswersFromByNumber(questions, byNum) {
