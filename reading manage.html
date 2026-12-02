@@ -854,6 +854,14 @@ function completionFor(studentId, testId) {
 function doneBySelected(testId) {
   return selectedStudentIds.length > 0 && selectedStudentIds.some(id => completionFor(id, testId).state === 'done');
 }
+/* 下拉菜单里的「已做人数」：勾选学生时按勾选范围统计，未勾选时按全部学生统计 */
+function takenCount(testId) {
+  const ids = selectedStudentIds.length
+    ? selectedStudentIds
+    : (progress.students || []).map(s => String(s.id));
+  const done = ids.filter(id => completionFor(id, testId).state === 'done').length;
+  return { done, total: ids.length };
+}
 function testsOfNode(node) {
   return node.tests ? [...node.tests] : (node.volumes || []).flatMap(v => v.tests || []);
 }
@@ -889,8 +897,10 @@ function renderCatalogSelects() {
   const v = c?.volumes.find(x => x.id === volSel.value) || c?.volumes[0];
   testSel.innerHTML = v ? v.tests.map(t => {
     const done = doneBySelected(t.id), warn = !(progress.answerCounts || {})[String(t.id)];
+    const cnt = takenCount(t.id);
     return '<option value="' + esc(t.id) + '" style="color:' + (done ? '#c0392b' : (warn ? '#c28a00' : '#16212e')) + '">'
-      + (warn ? '⚠ ' : '') + esc(t.title) + (t.hasHtml ? ' ●' : '') + (done ? ' ✓已做' : '') + '</option>';
+      + (warn ? '⚠ ' : '') + esc(t.title) + (t.hasHtml ? ' ●' : '')
+      + '（' + cnt.done + '/' + cnt.total + ' 人已做）' + (done ? ' ✓' : '') + '</option>';
   }).join('') : '';
   if (prevTest && v?.tests.some(x => x.id === prevTest)) testSel.value = prevTest;
   updateTarget();
