@@ -278,7 +278,7 @@ function extractQuestions(rendered) {
     const prompt = (q.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 260);
     const blanks = [...q.querySelectorAll('input.q-input[data-number]')];
     if (blanks.length > 1) {
-      blanks.forEach(inp => out.push({ qid: inp.dataset.qid, number: String(inp.dataset.number || ''), type, prompt }));
+      blanks.forEach(inp => out.push({ qid: inp.dataset.qid, number: String(inp.dataset.number || ''), type, prompt, blank: Number(inp.dataset.blank || 0) }));
       return;
     }
     const inp = q.querySelector('input.q-input[data-number], select.q-select[data-number]');
@@ -294,15 +294,25 @@ function extractQuestions(rendered) {
 function answersByNumber(questions) {
   const out = {};
   questions.forEach(q => {
-    const v = state.answers[q.qid];
+    let v = state.answers[q.qid];
+    if (q.blank !== undefined && Array.isArray(v)) v = v[q.blank];
     if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v) && !v.some(x => String(x ?? '').trim() !== '')) return;
     out[q.number] = v;
   });
   return out;
 }
 function setAnswersFromByNumber(questions, byNum) {
   state.answers = {};
-  questions.forEach(q => { if (byNum && byNum[q.number] !== undefined) state.answers[q.qid] = byNum[q.number]; });
+  questions.forEach(q => {
+    if (!byNum || byNum[q.number] === undefined) return;
+    if (q.blank !== undefined) {
+      if (!Array.isArray(state.answers[q.qid])) state.answers[q.qid] = [];
+      state.answers[q.qid][q.blank] = byNum[q.number];
+    } else {
+      state.answers[q.qid] = byNum[q.number];
+    }
+  });
 }
 function answerDisplay(v) { return Array.isArray(v) ? v.join(', ') : (v == null ? '' : String(v)); }
 function normAnswer(v) { return String(v ?? '').trim().toLowerCase().replace(/[.,;:!?"'“”‘’]/g, '').replace(/\s+/g, ' '); }
