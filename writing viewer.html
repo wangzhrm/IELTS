@@ -92,6 +92,17 @@
   .paper-actions { display: flex; gap: 6px; padding: 0 14px 10px; }
   .mini-btn { flex: 1; padding: 5px 8px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--accent); cursor: pointer; }
   .mini-btn:hover { background: var(--sel); border-color: var(--accent); }
+  .mini-btn.danger { color: var(--bad); }
+  .mini-btn.danger:hover { background: var(--badbg); border-color: var(--bad); }
+  .confirm-mask { position: fixed; inset: 0; z-index: 200; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; padding: 20px; }
+  .confirm-mask.open { display: flex; }
+  .confirm-box { background: var(--paper); border-radius: 10px; padding: 22px; max-width: 440px; width: 100%; box-shadow: 0 12px 40px rgba(15,23,42,.28); }
+  .confirm-box h3 { margin: 0 0 10px; color: var(--bad); }
+  .confirm-box p { margin: 0 0 8px; line-height: 1.6; }
+  .confirm-box .confirm-title { font-weight: 700; color: var(--ink); word-break: break-all; }
+  .confirm-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+  .confirm-actions button { padding: 8px 16px; }
+  .btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
   .stu-card { display: block; width: calc(100% - 20px); text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 13px; margin: 10px; color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,.06); }
   .stu-card:hover:not(:disabled) { background: #f8fafc; border-color: var(--accent); }
   .stu-card.active { background: var(--sel); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
@@ -212,6 +223,19 @@
 
 <div id="sideHit" class="side-hit" aria-hidden="true"></div>
 <div id="edgeTab" class="edge-tab" title="打开试卷 / 学生列表">试卷 / 学生 ‹</div>
+<div id="confirmMask" class="confirm-mask" aria-hidden="true">
+  <div class="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h3 id="confirmTitle">Delete this paper?</h3>
+    <p>You are about to permanently delete:</p>
+    <p class="confirm-title" id="confirmPaperName"></p>
+    <p class="muted" id="confirmPaperMeta"></p>
+    <p><strong>All student submissions for this paper will also be removed. This cannot be undone.</strong></p>
+    <div class="confirm-actions">
+      <button type="button" class="secondary" id="confirmCancelBtn">Cancel</button>
+      <button type="button" class="btn-danger" id="confirmDeleteBtn">Yes, delete</button>
+    </div>
+  </div>
+</div>
 <aside id="slidePanel" class="slide-panel" aria-label="Papers and students">
   <div class="slide-head">
     <div>
@@ -262,6 +286,11 @@
   }
   function builderUrlFor(pid) {
     return `${window.location.origin}${builderBase()}?edit=${encodeURIComponent(pid)}`;
+  }
+  async function teacherApi(action, payload = {}) {
+    const token = window.IELTSAuth && IELTSAuth.token;
+    if (!token) throw new Error('Please log in as teacher first.');
+    return IELTSAuth.api(action, Object.assign({ teacherToken: token }, payload));
   }
   async function copyText(text) {
     try {
@@ -1182,6 +1211,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         <div class="paper-actions">
           <button type="button" class="mini-btn" data-url="${esc(pid)}" title="复制这份试卷的学生链接">URL</button>
           <button type="button" class="mini-btn" data-modify="${esc(pid)}" title="修改试卷题目与分发学生">Modify</button>
+          <button type="button" class="mini-btn danger" data-delete="${esc(pid)}" title="删除这份试卷及其提交记录">Delete</button>
         </div>
       </div>`;
     }).join('') : '<div class="empty">还没有生成 question paper。</div>';
@@ -1202,6 +1232,9 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         e.stopPropagation();
         window.location.href = builderUrlFor(b.getAttribute('data-modify'));
       };
+    });
+    paperList.querySelectorAll('[data-delete]').forEach(b => {
+      b.onclick = e => { e.stopPropagation(); askDeletePaper(b.getAttribute('data-delete')); };
     });
 
     const paper = papers[activePaperId] || {};
@@ -1238,6 +1271,47 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       b.onclick = () => { const sub = doneMap[b.getAttribute('data-stu')]; if (sub) showSubmission(sub); };
     });
   }
+
+  let pendingDeleteId = null;
+  function askDeletePaper(pid) {
+    const p = papers[pid] || {};
+    pendingDeleteId = pid;
+    $('confirmPaperName').textContent = p.title || 'Untitled paper';
+    $('confirmPaperMeta').textContent = (p.created_at ? new Date(p.created_at).toLocaleString() + ' · ' : '') + pid;
+    $('confirmMask').classList.add('open');
+    $('confirmMask').setAttribute('aria-hidden', 'false');
+  }
+  function closeDeleteDialog() {
+    pendingDeleteId = null;
+    $('confirmMask').classList.remove('open');
+    $('confirmMask').setAttribute('aria-hidden', 'true');
+  }
+  $('confirmCancelBtn').onclick = closeDeleteDialog;
+  $('confirmMask').onclick = e => { if (e.target === $('confirmMask')) closeDeleteDialog(); };
+  $('confirmDeleteBtn').onclick = async () => {
+    const pid = pendingDeleteId;
+    if (!pid) return;
+    const btn = $('confirmDeleteBtn');
+    btn.disabled = true;
+    btn.textContent = 'Deleting…';
+    try {
+      await teacherApi('paper.delete', { id: pid });
+      if (String(activePaperId) === String(pid)) activePaperId = null;
+      if (currentSub && String(currentSub.paper_id) === String(pid)) {
+        currentSub = null;
+        activeId = null;
+        $('detail').innerHTML = '<div class="card empty no-print">试卷已删除。请选择另一份试卷与学生。</div>';
+      }
+      closeDeleteDialog();
+      await load();
+    } catch (err) {
+      btn.textContent = 'Yes, delete';
+      $('confirmPaperMeta').textContent = '删除失败：' + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Yes, delete';
+    }
+  };
 
   async function load() {
     $('slideSub').textContent = 'Loading…';
