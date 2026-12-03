@@ -220,7 +220,7 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate',
 
-  'progress.data', 'progress.save', 'paper.save'
+  'progress.data', 'progress.save', 'paper.save', 'paper.update'
 
 ]);
 
@@ -3213,6 +3213,12 @@ async function handleApi(action, e) {
     const sectionIds = Array.isArray(e.section_ids) ? e.section_ids.map(String).slice(0, 200) : [];
     const snapshot = Array.isArray(e.sections_snapshot) ? e.sections_snapshot.slice(0, 200) : [];
     if (!sectionIds.length) throw new Error('试卷至少需要一个 section');
+    const assignedIds = Array.isArray(e.assigned_student_ids)
+      ? [...new Set(e.assigned_student_ids.map(v => String(v).trim()).filter(Boolean))].slice(0, 500)
+      : [];
+    const assignedNames = Array.isArray(e.assigned_student_names)
+      ? [...new Set(e.assigned_student_names.map(v => String(v).trim()).filter(Boolean))].slice(0, 500)
+      : [];
     const row = {
       id,
       title,
@@ -3220,9 +3226,47 @@ async function handleApi(action, e) {
       sections_snapshot: JSON.stringify(snapshot),
       created_at: String(e.created_at || new Date().toISOString()).slice(0, 40)
     };
+    // 旧 paper 没有这两列，查看页会把它们当作“分发给所有学生”。
+    if (assignedIds.length) {
+      row.assigned_student_ids = JSON.stringify(assignedIds);
+      row.assigned_student_names = JSON.stringify(assignedNames);
+    }
     await dbAdd('ielts_papers', row);
     return { ok: true, paper: {
-      id, title, section_ids: sectionIds, sections_snapshot: snapshot, created_at: row.created_at
+      id, title, section_ids: sectionIds, sections_snapshot: snapshot,
+      assigned_student_ids: assignedIds, assigned_student_names: assignedNames,
+      created_at: row.created_at
+    } };
+  }
+
+  if (action === 'paper.update') {
+    // 老师修改已有 paper：更新 sections 与分发名单，保留原 id / created_at。
+    const id = String(e.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) throw new Error('paper id 无效');
+    const existing = await store.byId('ielts_papers', id);
+    if (!existing) throw new Error('paper 不存在');
+    const title = String(e.title || 'IELTS Test Paper').slice(0, 300);
+    const sectionIds = Array.isArray(e.section_ids) ? e.section_ids.map(String).slice(0, 200) : [];
+    const snapshot = Array.isArray(e.sections_snapshot) ? e.sections_snapshot.slice(0, 200) : [];
+    if (!sectionIds.length) throw new Error('试卷至少需要一个 section');
+    const assignedIds = Array.isArray(e.assigned_student_ids)
+      ? [...new Set(e.assigned_student_ids.map(v => String(v).trim()).filter(Boolean))].slice(0, 500)
+      : [];
+    const assignedNames = Array.isArray(e.assigned_student_names)
+      ? [...new Set(e.assigned_student_names.map(v => String(v).trim()).filter(Boolean))].slice(0, 500)
+      : [];
+    if (!assignedIds.length) throw new Error('请至少选择一名分发学生');
+    await dbUpdate('ielts_papers', id, {
+      title,
+      section_ids: JSON.stringify(sectionIds),
+      sections_snapshot: JSON.stringify(snapshot),
+      assigned_student_ids: JSON.stringify(assignedIds),
+      assigned_student_names: JSON.stringify(assignedNames)
+    });
+    return { ok: true, paper: {
+      id, title, section_ids: sectionIds, sections_snapshot: snapshot,
+      assigned_student_ids: assignedIds, assigned_student_names: assignedNames,
+      created_at: existing.created_at
     } };
   }
 
