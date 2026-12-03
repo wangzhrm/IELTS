@@ -679,6 +679,8 @@
 
   const params = new URLSearchParams(window.location.search);
   const paperId = params.get('paper');
+  const editPaperId = params.get('edit');
+  let editingPaperId = null;
 
   let remainingSeconds = TOTAL_SECONDS;
   let timerInterval = null;
@@ -1253,25 +1255,28 @@
         return;
       }
       document.getElementById('builderStatus').textContent = 'Saving paper...';
-      const newId = 'paper_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      const newId = editingPaperId || ('paper_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7));
       const assignedNames = selectedStudentIds
         .map(id => (writingStudents.find(s => String(s.id) === String(id)) || {}).name)
         .filter(Boolean);
       try {
-        await teacherApi('paper.save', {
+        const payload = {
           id: newId,
           title,
           section_ids: selectedSections.map(s => s.id),
           sections_snapshot: selectedSections,
           assigned_student_ids: selectedStudentIds.slice(),
-          assigned_student_names: assignedNames,
-          created_at: new Date().toISOString()
-        });
-        const url = `${window.location.origin}${window.location.pathname}?paper=${encodeURIComponent(newId)}`;
+          assigned_student_names: assignedNames
+        };
+        if (editingPaperId) await teacherApi('paper.update', payload);
+        else await teacherApi('paper.save', Object.assign({ created_at: new Date().toISOString() }, payload));
+        const url = `${window.location.origin}${window.location.pathname.split('?')[0]}?paper=${encodeURIComponent(newId)}`;
         document.getElementById('shareUrlInput').value = url;
         document.getElementById('openStudentLink').href = url;
         document.getElementById('shareResult').style.display = 'flex';
-        document.getElementById('builderStatus').textContent = 'Saved! Share the URL below with students.';
+        document.getElementById('builderStatus').textContent = editingPaperId
+          ? 'Changes saved! Share the same URL below with students.'
+          : 'Saved! Share the URL below with students.';
       } catch (err) {
         document.getElementById('builderStatus').textContent = 'Error saving paper: ' + err.message;
       }
@@ -1339,6 +1344,47 @@
       testContent.innerHTML = `<div class="card">Could not load paper: ${esc(err.message)}</div>`;
       testContent.classList.remove('locked');
       lockedNote.style.display = 'none';
+    }
+  }
+
+  async function loadPaperForEdit(id) {
+    const status = document.getElementById('builderStatus');
+    try {
+      editingPaperId = id;
+      const rows = await dbRequest(`${PAPERS_TABLE}?select=*&id=eq.${encodeURIComponent(id)}&limit=1`);
+      if (!Array.isArray(rows) || !rows.length) throw new Error('paper not found');
+      const paper = rows[0];
+      document.getElementById('paperTitleInput').value = paper.title || '';
+      let secs = Array.isArray(paper.sections_snapshot) ? paper.sections_snapshot : [];
+      if (Array.isArray(paper.section_ids) && paper.section_ids.length) {
+        const fetched = [];
+        for (const sid of paper.section_ids) {
+          const found = await dbRequest(`ielts_sections?select=*&id=eq.${encodeURIComponent(sid)}&limit=1`);
+          if (Array.isArray(found) && found[0]) fetched.push(found[0]);
+        }
+        if (fetched.length) secs = fetched;
+      }
+      selectedSections = secs;
+      renderSelectedSections();
+      renderTestSections(selectedSections);
+      await loadWritingStudents();
+      let ids = [];
+      try { const parsed = JSON.parse(paper.assigned_student_ids || '[]'); if (Array.isArray(parsed)) ids = parsed.map(String); } catch (_) {}
+      if (!ids.length) {
+        let names = [];
+        try { const parsed = JSON.parse(paper.assigned_student_names || '[]'); if (Array.isArray(parsed)) names = parsed.map(String); } catch (_) {}
+        ids = names.map(n => (writingStudents.find(s =>
+          String(s.name || '').trim().toLowerCase() === String(n).trim().toLowerCase()
+          || String(s.username || '').trim().toLowerCase() === String(n).trim().toLowerCase()
+        ) || {}).id).filter(Boolean).map(String);
+      }
+      selectedStudentIds = ids;
+      renderWritingStudents(writingStudents);
+      refreshCompletionUI();
+      document.getElementById('createPaperBtn').textContent = 'Save Changes to Paper';
+      status.textContent = 'Editing paper: ' + id;
+    } catch (err) {
+      status.textContent = 'Could not load paper for editing: ' + err.message;
     }
   }
 
@@ -1775,17 +1821,20 @@
     reviewPanel.scrollIntoView({ behavior: 'smooth' });
   };
 
-  if (paperId) {
+  if (paperId && !editPaperId) {
     document.body.classList.add('student-mode');
     startBtn.disabled = true;
     initStudentLogin();
   } else {
     nameWrap.style.display = 'none';
-    IELTSAuth.require(() => {
-      initBuilder().catch(err => {
+    IELTSAuth.require(async () => {
+      try {
+        await initBuilder();
+        bindStudentAdmin();
+        if (editPaperId) await loadPaperForEdit(editPaperId);
+      } catch (err) {
         document.getElementById('builderStatus').textContent = 'Could not load database structure: ' + err.message;
-      });
-      bindStudentAdmin();
+      }
     });
   }
 })();
