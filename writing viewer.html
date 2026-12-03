@@ -87,13 +87,18 @@
   .slide-item.active { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
   .slide-item.disabled { opacity: .62; cursor: default; }
   .slide-note { padding: 9px 14px; background: #fffbeb; border-bottom: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.5; }
-  .stu-card { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 14px 15px; color: var(--ink); }
-  .stu-card:hover:not(:disabled) { background: #f8fafc; }
-  .stu-card.active { background: var(--sel); box-shadow: inset 3px 0 0 var(--accent); }
+  .paper-row { border-bottom: 1px solid var(--line); }
+  .paper-row .slide-item { border-bottom: 0; }
+  .paper-actions { display: flex; gap: 6px; padding: 0 14px 10px; }
+  .mini-btn { flex: 1; padding: 5px 8px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 5px; background: #fff; color: var(--accent); cursor: pointer; }
+  .mini-btn:hover { background: var(--sel); border-color: var(--accent); }
+  .stu-card { display: block; width: calc(100% - 20px); text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 13px; margin: 10px; color: var(--ink); box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+  .stu-card:hover:not(:disabled) { background: #f8fafc; border-color: var(--accent); }
+  .stu-card.active { background: var(--sel); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
   .stu-card:disabled { opacity: .62; cursor: default; }
   .stu-card .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .stu-card .name { font-weight: 700; font-size: 15px; }
-  .stu-card .info { display: grid; grid-template-columns: 62px 1fr; column-gap: 8px; row-gap: 2px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .stu-card .info { display: grid; grid-template-columns: 62px 1fr; column-gap: 8px; row-gap: 2px; margin-top: 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
   .stu-card .info b { color: var(--muted); font-weight: 600; }
   .stu-card .info span { color: var(--ink); }
   .stu-card .view-hint { color: var(--accent); font-weight: 700; font-size: 12px; margin-top: 7px; display: block; }
@@ -251,6 +256,30 @@
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const builderBase = () => window.location.pathname.replace(/writing[^/]*viewer\.html/i, 'writing%20test.html');
+  function studentUrlFor(pid) {
+    return `${window.location.origin}${builderBase()}?paper=${encodeURIComponent(pid)}`;
+  }
+  function builderUrlFor(pid) {
+    return `${window.location.origin}${builderBase()}?edit=${encodeURIComponent(pid)}`;
+  }
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove();
+      return ok;
+    }
+  }
 
   const normName = v => String(v ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
   function nameMatchesStudent(rawName, student) {
@@ -1145,13 +1174,34 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       const status = legacy
         ? `<span class="status ${done ? 'done' : 'todo'}">${done}/${shown.length} 已交</span>`
         : `<span class="status ${done ? 'done' : 'todo'}">${done}/${shown.length} 已交</span>`;
-      return `<button type="button" class="slide-item ${String(p.id) === String(activePaperId) ? 'active' : ''}" data-paper="${esc(pid)}">
-        <span class="row1"><span class="name">${esc(p.title || 'Untitled paper')}</span>${status}</span>
-        <span class="meta">${esc(secs.length)} section(s) · ${esc(when)} · ${esc(pid)}${legacy ? ' · 开放链接' : ''}</span>
-      </button>`;
+      return `<div class="paper-row">
+        <button type="button" class="slide-item ${String(p.id) === String(activePaperId) ? 'active' : ''}" data-paper="${esc(pid)}">
+          <span class="row1"><span class="name">${esc(p.title || 'Untitled paper')}</span>${status}</span>
+          <span class="meta">${esc(secs.length)} section(s) · ${esc(when)} · ${esc(pid)}${legacy ? ' · 开放链接' : ''}</span>
+        </button>
+        <div class="paper-actions">
+          <button type="button" class="mini-btn" data-url="${esc(pid)}" title="复制这份试卷的学生链接">URL</button>
+          <button type="button" class="mini-btn" data-modify="${esc(pid)}" title="修改试卷题目与分发学生">Modify</button>
+        </div>
+      </div>`;
     }).join('') : '<div class="empty">还没有生成 question paper。</div>';
     paperList.querySelectorAll('[data-paper]').forEach(b => {
       b.onclick = () => { activePaperId = b.getAttribute('data-paper'); renderSlidePanel(); };
+    });
+    paperList.querySelectorAll('[data-url]').forEach(b => {
+      b.onclick = async e => {
+        e.stopPropagation();
+        const url = studentUrlFor(b.getAttribute('data-url'));
+        const ok = await copyText(url);
+        b.textContent = ok ? 'Copied ✓' : 'Copy failed';
+        setTimeout(() => { b.textContent = 'URL'; }, 1500);
+      };
+    });
+    paperList.querySelectorAll('[data-modify]').forEach(b => {
+      b.onclick = e => {
+        e.stopPropagation();
+        window.location.href = builderUrlFor(b.getAttribute('data-modify'));
+      };
     });
 
     const paper = papers[activePaperId] || {};
