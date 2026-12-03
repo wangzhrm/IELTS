@@ -220,7 +220,7 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate',
 
-  'progress.data', 'progress.save', 'paper.save', 'paper.update'
+  'progress.data', 'progress.save', 'paper.save', 'paper.update', 'paper.delete'
 
 ]);
 
@@ -3268,6 +3268,18 @@ async function handleApi(action, e) {
       assigned_student_ids: assignedIds, assigned_student_names: assignedNames,
       created_at: existing.created_at
     } };
+  }
+
+  if (action === 'paper.delete') {
+    const id = String(e.id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(id)) throw new Error('paper id 无效');
+    const existing = await store.byId('ielts_papers', id);
+    if (!existing) throw new Error('paper 不存在');
+    await store.remove('ielts_papers', id);
+    await store.removeBy('ielts_reading_submissions', { paper_id: id });
+    await store.removeBy('ielts_submission_times', { paper_id: id });
+    await store.removeBy('ielts_reading_answer_key', { paper_id: id });
+    return { ok: true, deleted: id };
   }
 
   if (action === 'seed.demo') {
