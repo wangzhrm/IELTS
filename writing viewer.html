@@ -608,6 +608,13 @@
   const aiSetLs = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
   const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
   const wordCountOf = s => { const t = String(s || '').trim(); return t ? t.split(/\s+/).length : 0; };
+  // 字数必须系统算，不能让模型自己数（实测 270 词被报成 215 词并据此扣分）。
+  const verifiedCountText = (task, explicitWc) => {
+    const n = String((task && task.n) || '');
+    const wc = Number.isFinite(explicitWc) ? explicitWc : wordCountOf(task && task.answer);
+    const min = n === '1' ? 150 : 250;
+    return `系统精确统计：${wc} 词；${wc >= min ? '已达到' : '未达到'} Task ${n} 最低 ${min} 词要求。${wc >= min ? '字数达标，不因长度扣分。' : '字数不足，按 IELTS 规则扣分。'}（字数以本行系统统计为准。）`;
+  };
   const getModel = () => ($('aiModel') ? $('aiModel').value : aiLs(LS_MODEL, AI_DEFAULT_MODEL));
   const getImgMode = () => ($('aiImgMode') ? $('aiImgMode').value : aiLs(LS_IMGMODE, 'proxy'));
   const setAiStatus = t => { const el = $('aiStatus'); if (el) el.textContent = t; };
@@ -745,7 +752,7 @@
 
 FOUR CRITERIA (each 0-9, half bands allowed): ${c1}, Coherence and Cohesion (CC), Lexical Resource (LR), Grammatical Range and Accuracy (GRA). The final band is the average of the four, rounded to the nearest 0.5 following IELTS rules.
 ${rules}
-Word count matters: state the actual word count in your analysis and apply the IELTS penalty when the answer is under length. If the answer is blank, set band to 0 and explain briefly.
+WORD COUNT — CRITICAL: the exact word count is computed by the system and supplied in the user message as "SYSTEM WORD COUNT: N words". Use that number VERBATIM everywhere in your report. NEVER recount, estimate or invent a different number — LLMs count words unreliably. Apply the IELTS underlength penalty ONLY when the supplied number is below the minimum (150 for Task 1, 250 for Task 2); if it meets or exceeds the minimum, explicitly state that the length requirement is met and do NOT penalise for length. In "word_count" start with the exact supplied number. If the answer is blank, set band to 0 and explain briefly.
 
 LANGUAGE RULE — IMPORTANT: write ALL analysis, comments, reasons, headlines and advice in SIMPLIFIED CHINESE. Only the student's quoted sentences, the rewritten English sentences, and the band-9 model essay may be in English. Never prefix Chinese text with labels like "中文：". Never write English commentary.
 
@@ -774,12 +781,20 @@ Return STRICT JSON ONLY — no markdown code fences, no text before or after —
 ROADMAP RULES: output one object for EVERY integer target band from (floor(band)+1) up to 9 inclusive, in ascending order. If band >= 9, use []. For each target, give the single most achievable change that unlocks that band, 2-4 concrete actionable steps, and 1-3 "edits" that rewrite the STUDENT'S OWN sentences. Advice must be specific and operational (name the exact grammar point, the exact data to add, the exact sentence to restructure) — never vague like "improve grammar" or "use more vocabulary". Difficulty must escalate: 5 = quickest fix, 9 = near-perfect control.`;
   }
 
-  function buildUserPrompt(task, hasImage) {
+  function buildUserPrompt(task, hasImage, wordCount) {
+    const min = task.n === '1' ? 150 : 250;
+    const wc = Number.isFinite(wordCount) ? wordCount : wordCountOf(task.answer);
+    const lenLine = wc >= min
+      ? `The answer MEETS the ${min}-word minimum. Do NOT apply any underlength penalty.`
+      : `The answer is BELOW the ${min}-word minimum. Apply the IELTS underlength penalty under ${task.n === '1' ? 'TA' : 'TR'}.`;
     return [
       'IELTS WRITING TASK ' + task.n + ' PROMPT:',
       task.prompt || '(No prompt text stored — judge from the attached chart image if present.)',
       '',
-      'STUDENT ANSWER (verbatim, do not silently correct it):',
+      'SYSTEM WORD COUNT: ' + wc + ' words. Minimum required: ' + min + '. ' + lenLine,
+      'The exact count above is authoritative — do not recount the text below.',
+      '',
+      'STUDENT ANSWER (verbatim and complete, do not truncate or silently correct it):',
       task.answer || '(blank — the student submitted nothing)',
       '',
       hasImage ? 'A chart image is attached above. Read it carefully before marking.' : 'No chart image is attached to this task.',
@@ -823,8 +838,9 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
 
   async function gradeOne(task) {
     const images = resolveImages(task);
+    const wc = wordCountOf(task.answer);
     const sys = buildSystemPrompt(task.n);
-    const usr = buildUserPrompt(task, images.length > 0);
+    const usr = buildUserPrompt(task, images.length > 0, wc);
     const build = imgs => {
       const content = imgs.map(u => ({ type: 'image_url', image_url: { url: u } }));
       content.push({ type: 'text', text: usr });
@@ -840,10 +856,10 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         else throw new Error(e.message + '\n图表下载失败。请在「AI 阅卷设置」里手动上传图表图片后重试。');
       } else throw e;
     }
-    return parseReport(text);
+    return parseReport(text, wc, task.n);
   }
 
-  function parseReport(txt) {
+  function parseReport(txt, wordCount, taskNum) {
     let s = String(txt || '').trim();
     const fence = s.match(/^```(?:json)?\s*([\s\S]*?)```/i);
     if (fence) s = fence[1].trim();
@@ -858,7 +874,14 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = strip(v[k]); return o; }
         return v;
       };
-      return strip(obj);
+      const clean = strip(obj);
+      // 字数由系统精确统计后强制覆盖：模型自己数字数经常错（例如 270 词报成 215 词），
+      // 并会据此错误地扣 TR/TA 分。此处至少保证展示的字数永远正确。
+      if (Number.isFinite(wordCount) && wordCount > 0) {
+        clean.word_count = verifiedCountText({ n: taskNum }, wordCount);
+        clean.word_count_verified = wordCount;
+      }
+      return clean;
     }
     catch (e) { throw new Error('报告解析失败（' + e.message + '），请点「重新批改」重试。'); }
   }
@@ -904,7 +927,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     const savedLabel = savedAt ? '已自动保存 ' + esc(savedAt) : '批改完成后自动保存';
     return `<summary class="ai-report-head">
       <div><h3>AI 阅卷报告 · Task ${esc(task.n)}${task.sec ? ' · Section ' + esc(task.sec) : ''}</h3>
-        <div class="ai-report-sub">IELTS Writing ${task.n === '1' ? 'Task 1' : 'Task 2'} 官方四项评分标准 · 模型 ${esc(model)} · 学生原文 ${wordCountOf(task.answer)} 词</div>
+        <div class="ai-report-sub">IELTS Writing ${task.n === '1' ? 'Task 1' : 'Task 2'} 官方四项评分标准 · 模型 ${esc(model)} · 系统精确统计 ${wordCountOf(task.answer)} 词（${wordCountOf(task.answer) >= (task.n === '1' ? 150 : 250) ? '已达标' : '未达标'}）</div>
         <div class="ai-report-sub"><span class="ai-save-tag" data-save-tag>${savedLabel}</span> · 点击标题展开 / 收起</div></div>
       <span class="band-badge ${badgeCls}">${esc(band)} 分</span>
     </summary>
@@ -916,7 +939,9 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       </div>
       <div class="ai-sec"><h4>四项评分标准</h4>${critHtml}</div>
       <div class="ai-sec"><h4>为什么只拿到 ${esc(band)} 分</h4><div class="ai-text">${esc(r.summary || '')}</div></div>
-      <div class="ai-sec"><h4>字数与硬性要求</h4><div class="ai-text">${esc(r.word_count || '')}</div></div>
+      <div class="ai-sec"><h4>字数与硬性要求</h4><div class="ai-text">${esc(r.word_count || '')}</div>
+        ${r.count_was_wrong ? '<div class="ai-hint" style="margin-top:8px;color:#92400e;">注意：这份旧报告由模型自行统计字数，数字有误；本栏已按系统精确统计更正。若正文或分数仍受错误字数影响，请点上方「AI 阅卷 · Task ' + esc(task.n) + '」重新批改。</div>' : ''}
+      </div>
       ${chartSec}
       <div class="ai-sec"><h4>做得好的地方</h4>${list(strengths)}</div>
       <div class="ai-sec"><h4>主要失分点</h4>${list(problems)}</div>
@@ -1013,6 +1038,14 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       if (!r || typeof r !== 'object') return;
       const t = domTasks.find(x => String(x.n) === String(row.task) && String(x.sec || '') === String(row.section || ''))
         || { n: String(row.task), sec: String(row.section || ''), prompt: '', imgs: [], answer: '' };
+      // 旧报告可能含模型自行统计的错误字数，展示时按系统精确统计纠正并标记。
+      if (t.answer) {
+        const wc = wordCountOf(t.answer);
+        const min = String(t.n) === '1' ? 150 : 250;
+        const nums = (String(r.word_count || '').match(/\b\d{2,3}\b/g) || []).map(Number);
+        if (nums.some(v => v !== wc && v !== min)) r.count_was_wrong = true;
+        r.word_count = verifiedCountText(t);
+      }
       const when = row.updated_at ? new Date(row.updated_at).toLocaleString() : '';
       host.appendChild(reportCard(r, t, row.model || AI_DEFAULT_MODEL, when, sub));
     });
