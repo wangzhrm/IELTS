@@ -3342,12 +3342,23 @@ async function handleApi(action, e) {
       const times = await store.list('ielts_submission_times', { paper_id: paperId });
       const trow = times.find(t => norm(t.student_name) && norm(t.student_name) === norm(studentName));
       if (!trow) {
-        await store.insert('ielts_submission_times', {
-          paper_id: paperId,
-          student_name: studentName || studentId,
-          submitted_at: submittedAt,
-          end_reason: 'teacher-entered'
-        });
+        try {
+          // ielts_submission_times 的 started_at / submitted_at / time_spent_seconds /
+          // time_spent_formatted / end_reason 全部是 NOT NULL，教师代填没有真实计时，
+          // 用提交时刻作为起止时间、0 用时和 teacher-entered 标记补齐。
+          await store.insert('ielts_submission_times', {
+            paper_id: paperId,
+            student_name: studentName || studentId,
+            started_at: submittedAt,
+            submitted_at: submittedAt,
+            time_spent_seconds: 0,
+            time_spent_formatted: '00:00',
+            end_reason: 'teacher-entered'
+          });
+        } catch (timeErr) {
+          // 计时记录失败不能阻断作答本身保存；答案里仍保留 __end_reason 标记。
+          console.warn('submission.save: failed to insert submission time', timeErr && timeErr.message);
+        }
       }
     }
     return { ok: true, submission, created: !existing };
