@@ -113,6 +113,13 @@
   .stu-card .info b { color: var(--muted); font-weight: 600; }
   .stu-card .info span { color: var(--ink); }
   .stu-card .view-hint { color: var(--accent); font-weight: 700; font-size: 12px; margin-top: 7px; display: block; }
+  .stu-card.draft { border-color: #93c5fd; background: #f8fbff; }
+  .detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-danger { background: #b91c1c; border-color: #b91c1c; }
+  .edit-mode .answer-box { padding: 0; border: 0; min-height: 0; background: transparent; }
+  .edit-mode .answer-box textarea { width: 100%; min-height: 280px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 4px; font: 16px/1.9 Arial, Helvetica, sans-serif; resize: vertical; background: #fff; color: var(--ink); }
+  .edit-mode [data-ans] { display: none; }
+  .edit-note { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 8px 12px; border-radius: 4px; font-size: 13px; margin: 10px 0; }
   .slide-item .row1 { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .slide-item .name { font-weight: 700; }
   .slide-item .meta { color: var(--muted); font-size: 12.5px; display: block; margin-top: 3px; }
@@ -592,6 +599,8 @@
   const LS_MODEL = 'ielts_ai_model', LS_IMGMODE = 'ielts_ai_img_mode';
   const AI_REPORTS_TABLE = 'ielts_ai_reports';
   let currentSub = null;   // submission currently open in the detail view
+  let editMode = false;    // teacher is editing / filling in this submission
+  let draftContext = null; // { student } for a paper with no submission yet
   const BASE_TITLE = document.title;
   let manualCharts = [];   // teacher-uploaded chart images (data URIs), fallback only
 
@@ -1100,90 +1109,35 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
   /* ================== END OF AI MARKING ================== */
 
   /* ---- detail view ---- */
-  async function showSubmission(sub) {
-    const currentKey = subKey(sub);
-    activeId = currentKey;
-    currentSub = sub;
-    if (sub.paper_id) activePaperId = String(sub.paper_id);
-    renderSlidePanel();
-
-    const paper = papers[sub.paper_id];
-    const answers = sub.answers || {};
-    const fallbackWhen = sub.submitted_at ? new Date(sub.submitted_at).toLocaleString() : '(unknown)';
-    const title = paper ? (paper.title || 'Untitled paper') : '(paper not found)';
-    const detail = $('detail');
-
-    detail.innerHTML = `<div class="card summary">
-      <div class="summary-top"><h2>${esc(title)}</h2>
-        <button id="printBtn" type="button" class="no-print">Print</button></div>
-      <p>Submitted at: <strong id="submittedTimeVal">${esc(fallbackWhen)}</strong></p>
-      <p>Time taken: <strong id="timeTakenVal">Loading from database…</strong></p>
-      <p>Paper ID: ${esc(sub.paper_id)}</p><p id="scoreLine"></p></div>` + aiPanelHtml();
-
-    const bindPrint = () => {
-      const btn = $('printBtn');
-      if (!btn) return;
-      btn.onclick = () => {
-        // 浏览器“另存为 PDF”默认使用 document.title 作为文件名。
-        document.title = printFileNameFor(currentSub || sub);
-        const restore = () => { document.title = BASE_TITLE; };
-        window.onafterprint = restore;
-        window.print();
-        // 某些浏览器不触发 afterprint，长时间兜底恢复页面标题。
-        setTimeout(restore, 60000);
-      };
-    };
-    bindPrint();
-    mountAiPanel(sub);
-
-    const timing = await fetchTimingFromDb(sub);
-    if (activeId !== currentKey) return;
-
-    const summaryEl = detail.querySelector('.summary');
-    const timingBox = document.createElement('div');
-    timingBox.className = 'timing-meta';
-    const partsMeta = [];
-    if (timing.studentName) partsMeta.push(`<p>Student: <strong>${esc(timing.studentName)}</strong></p>`);
-    partsMeta.push(`<p>Submitted at: <strong>${esc(timing.submittedAt)}</strong></p>`);
-    partsMeta.push(`<p>Time taken: <strong>${esc(timing.durationText)}</strong></p>`);
-    if (timing.startedAt) partsMeta.push(`<p>Started at: <strong>${esc(timing.startedAt)}</strong></p>`);
-    if (timing.endReason) partsMeta.push(`<p>Ended by: <strong>${esc(timing.endReason)}</strong></p>`);
-    partsMeta.push(`<p>Paper ID: ${esc(sub.paper_id)}</p>`);
-
-    summaryEl.innerHTML = `
-      <div class="summary-top"><h2>${esc(title)}</h2>
-        <button id="printBtn" type="button" class="no-print">Print</button></div>
-      <div class="timing-meta">${partsMeta.join('')}</div>
-      <p id="scoreLine"></p>`;
-    bindPrint();
-
-    if (!paper) {
-      const rawCard = document.createElement('div');
-      rawCard.className = 'card';
-      rawCard.innerHTML = `<p>The questions for this paper are not in the database, so only the raw answers are shown.</p>
-        <table class="raw">${Object.entries(answers).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="ans">${esc(v || '(blank)')}</td></tr>`).join('')}</table>`;
-      detail.appendChild(rawCard);
-      loadSavedReports(sub);
-      return;
-    }
-
-    const secs = Array.isArray(paper.sections_snapshot) ? paper.sections_snapshot : [];
-    const box = document.createElement('div');
-    box.innerHTML = secs.map(sectionHtml).join('') || '<div class="card">This paper has no sections.</div>';
-
-    // Same key rule as the test page, so answers line up with the right question
-    const key = keys[sub.paper_id] || {};
+  function answerKeyOf(el, i) {
+    return el.getAttribute('data-q') || el.name || el.id || `q_${i + 1}`;
+  }
+  function splitAnswerText(raw) {
+    const m = String(raw ?? '').match(/^([\s\S]*?)\s*\((\d+) words\)$/);
+    return m ? { text: m[1], words: m[2] } : { text: String(raw ?? ''), words: '' };
+  }
+  function renderAnswerFields(box, answers, editable) {
+    const key = keys[activePaperId] || {};
     let keyed = 0, right = 0;
     box.querySelectorAll('input, select, textarea').forEach((el, i) => {
-      const k = el.getAttribute('data-q') || el.name || el.id || `q_${i + 1}`;
+      const k = answerKeyOf(el, i);
       const raw = answers[k] ?? '';
+      el.disabled = !editable;
       if (el.tagName === 'TEXTAREA') {
-        const m = String(raw).match(/^([\s\S]*?)\s*\((\d+) words\)$/);
-        const text = m ? m[1] : raw, words = m ? m[2] : '';
+        const { text, words } = splitAnswerText(raw);
         const holder = el.parentElement;
-        holder.querySelector('[data-ans]').textContent = text.trim() ? text : '(blank)';
-        const c = holder.parentElement.querySelector('[data-count]');
-        if (c) c.textContent = words !== '' ? `${words} words` : '';
+        const span = holder.querySelector('[data-ans]');
+        const count = holder.parentElement.querySelector('[data-count]');
+        el.hidden = !editable;
+        el.value = text;
+        if (span) span.textContent = text.trim() ? text : '(blank)';
+        if (count) count.textContent = words !== '' ? `${words} words` : (editable ? `${wordCountOf(text)} words` : '');
+        if (editable) {
+          el.oninput = () => {
+            if (span) span.textContent = el.value.trim() ? el.value : '(blank)';
+            if (count) count.textContent = `${wordCountOf(el.value)} words`;
+          };
+        } else { el.oninput = null; }
         return;
       }
       if (el.type === 'radio' || el.type === 'checkbox') {
@@ -1191,7 +1145,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       } else {
         el.value = raw;
       }
-      el.disabled = true;
+      if (editable) return;
       const kv = String(key[k] ?? '').trim();
       if (kv && el.type !== 'radio' && el.type !== 'checkbox') {
         keyed++;
@@ -1203,10 +1157,206 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         el.insertAdjacentElement('afterend', tag);
       }
     });
+    return { keyed, right };
+  }
+  function collectEditedAnswers(box) {
+    const answers = {};
+    box.querySelectorAll('input, select, textarea').forEach((el, i) => {
+      const k = answerKeyOf(el, i);
+      if (el.tagName === 'TEXTAREA') {
+        const v = el.value || '';
+        answers[k] = `${v} (${wordCountOf(v)} words)`;
+      } else if (el.type === 'radio' || el.type === 'checkbox') {
+        if (el.checked) answers[k] = el.value;
+      } else {
+        answers[k] = el.value || '';
+      }
+    });
+    return answers;
+  }
 
-    detail.appendChild(box);
-    $('scoreLine').innerHTML = keyed ? `Auto-marked: <strong>${right} / ${keyed}</strong> against the saved answer key` : 'No answer key saved for this paper, so nothing is auto-marked.';
-    loadSavedReports(sub);
+  async function showSubmission(sub, opts = {}) {
+    const currentKey = subKey(sub);
+    activeId = currentKey;
+    currentSub = sub;
+    const isDraft = !!opts.draft;
+    draftContext = isDraft ? (opts.student || null) : null;
+    editMode = isDraft;
+    if (sub.paper_id) activePaperId = String(sub.paper_id);
+    renderSlidePanel();
+
+    const paper = papers[sub.paper_id];
+    const answers = sub.answers || {};
+    const studentName = answers.__student_name || (opts.student && opts.student.name) || '';
+    const title = paper ? (paper.title || 'Untitled paper') : '(paper not found)';
+    const detail = $('detail');
+
+    detail.innerHTML = `<div class="card summary">
+      <div class="summary-top"><h2>${esc(title)}</h2>
+        <div class="detail-actions no-print">
+          <button id="editBtn" type="button" style="display:none;">Edit content</button>
+          <button id="saveBtn" type="button" style="display:none;">Save</button>
+          <button id="cancelBtn" type="button" class="secondary" style="display:none;">Cancel</button>
+          <button id="printBtn" type="button" class="secondary">Print</button>
+        </div></div>
+      <div id="summaryMeta"></div><p id="scoreLine"></p></div>` + aiPanelHtml();
+
+    const bindPrint = () => {
+      const btn = $('printBtn');
+      if (!btn) return;
+      btn.onclick = () => {
+        document.title = printFileNameFor(currentSub || sub);
+        const restore = () => { document.title = BASE_TITLE; };
+        window.onafterprint = restore;
+        window.print();
+        setTimeout(restore, 60000);
+      };
+    };
+    const bindActions = () => {
+      const editBtn = $('editBtn'), saveBtn = $('saveBtn'), cancelBtn = $('cancelBtn');
+      if (editBtn) {
+        editBtn.style.display = editMode ? 'none' : '';
+        editBtn.onclick = () => {
+          editMode = true;
+          detail.classList.add('edit-mode');
+          const note = detail.querySelector('.edit-note');
+          if (note) note.style.display = '';
+          applyAnswers();
+          bindActions();
+        };
+      }
+      if (saveBtn) {
+        saveBtn.style.display = editMode ? '' : 'none';
+        saveBtn.textContent = isDraft ? 'Save for ' + (studentName || 'student') : 'Save changes';
+        saveBtn.onclick = () => saveEditedSubmission(sub, opts);
+      }
+      if (cancelBtn) {
+        cancelBtn.style.display = editMode ? '' : 'none';
+        cancelBtn.onclick = () => {
+          if (isDraft) {
+            detail.innerHTML = '<div class="card empty no-print">已取消代填。请选择另一名学生或试卷。</div>';
+            editMode = false;
+            currentSub = null;
+            draftContext = null;
+            return;
+          }
+          editMode = false;
+          detail.classList.remove('edit-mode');
+          const note = detail.querySelector('.edit-note');
+          if (note) note.style.display = 'none';
+          applyAnswers();
+          bindActions();
+        };
+      }
+    };
+    bindPrint();
+    mountAiPanel();
+
+    let timing = null;
+    if (!isDraft) timing = await fetchTimingFromDb(sub);
+    if (activeId !== currentKey) return;
+
+    const meta = $('summaryMeta');
+    if (meta) {
+      const lines = [];
+      if (studentName) lines.push(`<p>Student: <strong>${esc(studentName)}</strong></p>`);
+      lines.push(`<p>Submitted at: <strong>${esc(isDraft ? '尚未提交（教师代填）' : timing.submittedAt)}</strong></p>`);
+      if (!isDraft) lines.push(`<p>Time taken: <strong>${esc(timing.durationText)}</strong></p>`);
+      if (!isDraft && timing.startedAt) lines.push(`<p>Started at: <strong>${esc(timing.startedAt)}</strong></p>`);
+      if (!isDraft && timing.endReason) lines.push(`<p>Ended by: <strong>${esc(timing.endReason)}</strong></p>`);
+      lines.push(`<p>Paper ID: ${esc(sub.paper_id)}</p>`);
+      meta.innerHTML = '<div class="timing-meta">' + lines.join('') + '</div>';
+    }
+
+    let answerBox = null;
+    const applyAnswers = () => {
+      if (!answerBox) return;
+      const stats = renderAnswerFields(answerBox, currentSub.answers || {}, editMode);
+      const line = $('scoreLine');
+      if (line) {
+        line.innerHTML = (stats.keyed && !editMode)
+          ? `Auto-marked: <strong>${stats.right} / ${stats.keyed}</strong> against the saved answer key`
+          : (editMode ? '编辑模式：可以直接修改题目答案与学生作文，保存后即可用 AI 阅卷。' : 'No answer key saved for this paper, so nothing is auto-marked.');
+      }
+    };
+    bindActions();
+
+    if (!paper) {
+      const rawCard = document.createElement('div');
+      rawCard.className = 'card';
+      rawCard.innerHTML = `<p>The questions for this paper are not in the database, so only the raw answers are shown.</p>
+        <div class="raw-answers">${Object.entries(answers).map(([k, v]) => `<p><strong>${esc(k)}</strong>: ${esc(v || '(blank)')}</p>`).join('')}</div>`;
+      detail.appendChild(rawCard);
+      if (!isDraft) loadSavedReports(sub);
+      return;
+    }
+
+    const secs = Array.isArray(paper.sections_snapshot) ? paper.sections_snapshot : [];
+    answerBox = document.createElement('div');
+    answerBox.innerHTML = secs.map(sectionHtml).join('') || '<div class="card">This paper has no sections.</div>';
+    const note = document.createElement('div');
+    note.className = 'edit-note no-print';
+    note.textContent = isDraft
+      ? '这份试卷尚未提交。你可以直接在下面填写答案/作文，点 Save 后内容会存入系统，之后可继续用 AI 阅卷。'
+      : '编辑模式：修改后点 Save changes 保存到系统；AI 阅卷会读取这里显示的内容。';
+    note.style.display = editMode ? '' : 'none';
+    detail.insertBefore(note, answerBox);
+    detail.appendChild(answerBox);
+    if (editMode) detail.classList.add('edit-mode');
+    applyAnswers();
+    bindActions();
+    if (!isDraft) loadSavedReports(sub);
+  }
+
+  async function saveEditedSubmission(sub, opts) {
+    const box = $('detail');
+    const fields = box ? box.querySelector('.questions-pane, .split') : null;
+    const answerAreas = [];
+    if (box) {
+      box.querySelectorAll('.card').forEach(c => { if (c.querySelector('textarea, input, select')) answerAreas.push(c); });
+    }
+    const student = opts.student || draftContext || {};
+    const studentName = (sub.answers && sub.answers.__student_name) || student.name || student.username || '';
+    const answers = {};
+    answerAreas.forEach(area => area.querySelectorAll('input, select, textarea').forEach((el, i) => {
+      const k = answerKeyOf(el, i);
+      if (el.tagName === 'TEXTAREA') {
+        const v = el.value || '';
+        answers[k] = `${v} (${wordCountOf(v)} words)`;
+      } else if (el.type === 'radio' || el.type === 'checkbox') {
+        if (el.checked) answers[k] = el.value;
+      } else {
+        answers[k] = el.value || '';
+      }
+    }));
+    Object.keys(sub.answers || {}).forEach(k => {
+      if (k.indexOf('__') === 0 && answers[k] === undefined) answers[k] = sub.answers[k];
+    });
+    answers.__student_name = studentName;
+    if (student.id) answers.__student_id = String(student.id);
+    answers.__end_reason = 'teacher-entered';
+
+    const btn = $('saveBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    try {
+      const r = await teacherApi('submission.save', {
+        paper_id: sub.paper_id,
+        student_id: student.id ? String(student.id) : '',
+        student_name: studentName,
+        answers
+      });
+      await load();
+      const saved = subs.find(s => String(s.id) === String(r.submission && r.submission.id))
+        || subs.find(s => String(s.paper_id) === String(sub.paper_id)
+          && String((s.answers || {}).__student_name) === String(studentName));
+      editMode = false;
+      draftContext = null;
+      if (saved) await showSubmission(saved);
+      else $('detail').innerHTML = '<div class="card empty no-print">已保存。请重新选择该学生查看内容。</div>';
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = opts.draft ? 'Save for ' + (studentName || 'student') : 'Save changes'; }
+      alert('保存失败：' + err.message);
+    }
   }
 
   /* ---- hover-out paper / student panel ---- */
@@ -1284,8 +1434,8 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       ? 'Select a paper on the left'
       : (legacy ? 'Open link · ' : '') + shown.length + ' student(s) · ' + submitted + ' submitted';
     const note = legacy
-      ? '<div class="slide-note">这份旧试卷创建时没有保存分发名单，任何拿到链接的学生都能打开，所以下面列出全部学生。点击「已提交」的按钮可查看完整试卷与作答。</div>'
-      : '';
+      ? '<div class="slide-note">这份旧试卷创建时没有保存分发名单，任何拿到链接的学生都能打开，所以下面列出全部学生。点击「已提交」查看作答，点击「未提交」可打开空白试卷代填并保存。</div>'
+      : '<div class="slide-note">点击已提交的学生查看作答；点击未提交的学生可打开同一份试卷代填内容，保存后即可用 AI 阅卷。</div>';
     studentList.innerHTML = !activePaperId
       ? '<div class="empty">请先在左侧选择一份 question paper。</div>'
       : note + (shown.length ? shown.map(s => {
@@ -1293,20 +1443,32 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
           const sub = doneMap[sid] || s.sub || null;
           const active = sub && subKey(sub) === activeId;
           const timing = timingFor(sub, s);
-          return `<button type="button" class="stu-card ${sub ? '' : 'disabled'} ${active ? 'active' : ''}" data-stu="${esc(sid)}" ${sub ? '' : 'disabled'}>
+          return `<button type="button" class="stu-card ${sub ? '' : 'draft'} ${active ? 'active' : ''}" data-stu="${esc(sid)}">
             <span class="row1"><span class="name">${esc(s.name || s.username || s.id)}</span>
-              <span class="status ${sub ? 'done' : 'todo'}">${sub ? '✓ 已提交' : '未提交'}</span></span>
+              <span class="status ${sub ? 'done' : 'todo'}">${sub ? '✓ 已提交' : '未提交 · 可代填'}</span></span>
             <span class="meta">${esc(s.username || '')}</span>
             <span class="info">
               <b>提交时间</b><span>${esc(timing.submittedText)}</span>
               <b>用时</b><span>${esc(timing.durationText)}</span>
             </span>
-            ${sub ? '<span class="view-hint">点击此处查看已提交的试卷 →</span>' : ''}
+            <span class="view-hint">${sub ? '点击查看已提交的试卷 →' : '点击打开空白试卷并代填 →'}</span>
           </button>`;
         }).join('') : '<div class="empty">' + (legacy ? '还没有学生账号。' : '这份 paper 没有分发给学生。') + '</div>');
+    const shownById = {};
+    shown.forEach(s => { shownById[String(s.id)] = s; });
     studentList.querySelectorAll('[data-stu]').forEach(b => {
-      if (b.disabled) return;
-      b.onclick = () => { const sub = doneMap[b.getAttribute('data-stu')]; if (sub) showSubmission(sub); };
+      b.onclick = () => {
+        const sid = b.getAttribute('data-stu');
+        const sub = doneMap[sid];
+        if (sub) { showSubmission(sub); return; }
+        const stu = shownById[sid] || {};
+        showSubmission({
+          id: 'draft:' + activePaperId + ':' + sid,
+          paper_id: activePaperId,
+          submitted_at: null,
+          answers: { __student_name: stu.name || stu.username || '' }
+        }, { draft: true, student: stu });
+      };
     });
   }
 
