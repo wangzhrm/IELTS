@@ -617,9 +617,10 @@
     const sel = (v, cur) => v === cur ? ' selected' : '';
     return `<div id="aiPanel" class="ai-panel no-print">
       <div class="ai-toolbar">
-        <button id="aiMarkBtn" type="button" class="ai-mark-btn">AI 阅卷</button>
+        <button id="aiMarkTask1" type="button" class="ai-mark-btn">AI 阅卷 · Task 1</button>
+        <button id="aiMarkTask2" type="button" class="ai-mark-btn">AI 阅卷 · Task 2</button>
         <button id="aiToggleBtn" type="button" class="ai-small" style="display:none;">展开全部</button>
-        <span class="ai-status" id="aiStatus">点击后按 IELTS 官方四项标准批改本篇提交的 Task 1 / Task 2，并生成逐级提分报告。</span>
+        <span class="ai-status" id="aiStatus">只批改你点击的 Task；空白任务不会调用 AI，不消耗额度。</span>
       </div>
       <details class="ai-settings" id="aiSettings">
         <summary>AI 阅卷设置（模型 / 图表）</summary>
@@ -649,8 +650,9 @@
 
   function mountAiPanel() {
     manualCharts = [];
-    const btn = $('aiMarkBtn');
-    if (btn) btn.onclick = runAiMarking;
+    const b1 = $('aiMarkTask1'), b2 = $('aiMarkTask2');
+    if (b1) b1.onclick = () => runAiMarking('1');
+    if (b2) b2.onclick = () => runAiMarking('2');
     const toggle = $('aiToggleBtn');
     if (toggle) toggle.onclick = () => {
       const host = $('aiReports');
@@ -960,6 +962,8 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
   function reportCard(r, task, model, savedAt, sub) {
     const card = document.createElement('details');
     card.className = 'ai-report no-print';
+    card.setAttribute('data-task', String(task.n));
+    card.setAttribute('data-section', String(task.sec || ''));
     card.innerHTML = renderReport(r, task, model, savedAt);
     card.open = false;
     bindReportActions(card, r, task, model, sub);
@@ -1015,9 +1019,14 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     const n = host.querySelectorAll('details.ai-report').length;
     const toggle = $('aiToggleBtn');
     if (toggle) { toggle.style.display = n ? '' : 'none'; toggle.textContent = '展开全部'; }
-    const mark = $('aiMarkBtn');
-    if (mark) mark.textContent = n ? '重新 AI 阅卷（覆盖已保存）' : 'AI 阅卷';
-    setAiStatus(n ? `已加载 ${n} 份已保存报告（默认收起，点击标题展开）。` : '点击后按 IELTS 官方四项标准批改本篇提交的 Task 1 / Task 2，并生成逐级提分报告。');
+    // 两个按钮各自只反映对应 Task 是否已有报告，互不干扰。
+    ['1', '2'].forEach(num => {
+      const btn = $('aiMarkTask' + num);
+      if (!btn) return;
+      const has = !!host.querySelector(`details.ai-report[data-task="${num}"]`);
+      btn.textContent = (has ? '重新批改 Task ' : 'AI 阅卷 · Task ') + num;
+    });
+    setAiStatus(n ? `已加载 ${n} 份已保存报告（默认收起，点击标题展开）。` : '只批改你点击的 Task；空白任务不会调用 AI，不消耗额度。');
   }
 
   function bindReportActions(card, r, task, model, sub) {
@@ -1042,13 +1051,17 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
           document.body.appendChild(a); a.click(); a.remove();
           setTimeout(() => URL.revokeObjectURL(a.href), 3000);
         } else if (act === 'retry') {
+          if (!task.answer) {
+            setAiStatus(`Task ${task.n} 当前没有作答，已跳过，未调用 AI（不消耗额度）。`);
+            return;
+          }
           b.disabled = true; b.textContent = '重新批改中…';
           try {
             const r2 = await gradeOne(task);
             const m2 = getModel();
             card.innerHTML = renderReport(r2, task, m2, '');
             card.open = false;
-            bindReportActions(card, r2, task, m2);
+            bindReportActions(card, r2, task, m2, sub);
             const when = new Date().toLocaleString();
             markSaved(card, '正在自动保存…');
             try {
@@ -1063,24 +1076,41 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     });
   }
 
-  async function runAiMarking() {
-    const btn = $('aiMarkBtn'), host = $('aiReports');
-    if (!btn || !host) return;
+  async function runAiMarking(taskNum) {
+    const num = String(taskNum || '');
+    const btn = $('aiMarkTask' + num), host = $('aiReports');
+    if (!btn || !host || (num !== '1' && num !== '2')) return;
     if (!currentSub) { setAiStatus('请先选择一份提交。'); return; }
-    if (host.querySelector('details.ai-report') && !confirm('这份提交已有保存的批改报告。重新批改会覆盖旧报告并再次消耗 API 额度，确定继续吗？')) return;
-    const tasks = collectAiTasks();
-    if (!tasks.length) { setAiStatus('未找到写作任务，请等待试卷题目与学生文章加载完成后再试。'); return; }
+
+    const allTasks = collectAiTasks();
+    const tasks = allTasks.filter(t => String(t.n) === num);
+    if (!tasks.length) {
+      setAiStatus(`这份试卷没有 Task ${num}，未调用 AI（不消耗额度）。`);
+      return;
+    }
+    // 学生没写的那一篇绝不发请求：空白任务照样会带完整评分提示词并输出长报告。
+    if (!tasks.some(t => t.answer)) {
+      setAiStatus(`Task ${num} 未检测到作答，已跳过，未调用 AI（不消耗额度）。`);
+      return;
+    }
+    const existing = host.querySelector(`details.ai-report[data-task="${num}"]`);
+    if (existing && !confirm(`Task ${num} 已有批改报告。重新批改会覆盖它并再次消耗 API 额度，确定继续吗？`)) return;
+
     const sub = currentSub;
     btn.disabled = true;
-    host.innerHTML = '';
+    // 只移除本 Task 的旧报告，不影响另一个 Task 已保存的报告。
+    Array.from(host.querySelectorAll(`details.ai-report[data-task="${num}"]`)).forEach(c => c.remove());
     const toggle = $('aiToggleBtn');
     if (toggle) { toggle.style.display = ''; toggle.textContent = '展开全部'; }
     let done = 0;
     const total = tasks.length;
-    setAiStatus('正在批改 0/' + total + ' …（结果会自动保存并默认收起）');
+    setAiStatus(`正在批改 Task ${num} 0/${total} …（结果会自动保存并默认收起）`);
     await Promise.all(tasks.map(async (task) => {
+      if (!task.answer) { done++; return; } // 双保险：同一 Task 有多个 section 时跳过空白的
       const card = document.createElement('details');
       card.className = 'ai-report no-print';
+      card.setAttribute('data-task', String(task.n));
+      card.setAttribute('data-section', String(task.sec || ''));
       card.innerHTML = `<summary class="ai-report-head"><div><h3>正在批改 Task ${esc(task.n)}…</h3>
         <div class="ai-report-sub">请勿关闭页面，完成后报告会自动保存并默认收起。</div></div></summary>`;
       host.appendChild(card);
@@ -1100,11 +1130,10 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         card.innerHTML = '<div class="ai-body"><div class="ai-error">批改失败：' + esc(e.message) + '</div></div>';
       }
       done++;
-      setAiStatus('已完成 ' + done + '/' + total + (done === total ? ' · 报告已自动保存（默认收起，点击标题展开）' : ' …'));
+      setAiStatus(`Task ${num} 已完成 ${done}/${total}（默认收起，点击标题展开）`);
     }));
     btn.disabled = false;
-    const mark = $('aiMarkBtn');
-    if (mark) mark.textContent = '重新 AI 阅卷（覆盖已保存）';
+    btn.textContent = '重新批改 Task ' + num;
   }
   /* ================== END OF AI MARKING ================== */
 
