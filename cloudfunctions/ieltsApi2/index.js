@@ -220,7 +220,9 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'grading.exams', 'grading.examDetail', 'grading.attemptDetail', 'grading.saveToken', 'grading.reactivate',
 
-  'progress.data', 'progress.save', 'paper.save', 'paper.update', 'paper.delete'
+  'progress.data', 'progress.save', 'paper.save', 'paper.update', 'paper.delete',
+
+  'submission.save'
 
 ]);
 
@@ -3280,6 +3282,75 @@ async function handleApi(action, e) {
     await store.removeBy('ielts_submission_times', { paper_id: id });
     await store.removeBy('ielts_reading_answer_key', { paper_id: id });
     return { ok: true, deleted: id };
+  }
+
+  if (action === 'submission.save') {
+    // 老师代填/修改学生作答：直接写入数据库，绕过客户端 RLS。
+    const paperId = String(e.paper_id || '').trim();
+    if (!/^[A-Za-z0-9_-]{1,120}$/.test(paperId)) throw new Error('paper id 无效');
+    const paper = await store.byId('ielts_papers', paperId);
+    if (!paper) throw new Error('paper 不存在');
+    const studentId = String(e.student_id || '').trim();
+    const studentName = String(e.student_name || '').trim();
+    if (!studentId && !studentName) throw new Error('请指定学生');
+
+    const src = e.answers && typeof e.answers === 'object' && !Array.isArray(e.answers) ? e.answers : {};
+    const answers = {};
+    Object.keys(src).forEach(k => {
+      if (!/^[A-Za-z0-9_]+$/.test(String(k)) || String(k).length > 200) return;
+      const v = src[k];
+      answers[k] = typeof v === 'string' ? v.slice(0, 200000) : v;
+    });
+    answers.__student_name = studentName || answers.__student_name || studentId;
+    if (studentId) answers.__student_id = studentId;
+
+    const norm = v => String(v || '').trim().toLowerCase().replace(/[\s_.-]+/g, '');
+    const parseAns = r => {
+      const a = r && r.answers;
+      if (typeof a === 'string') { try { return JSON.parse(a); } catch (_) { return {}; } }
+      return a && typeof a === 'object' ? a : {};
+    };
+    const rows = await store.list('ielts_reading_submissions', { paper_id: paperId });
+    let existing = rows.find(r => {
+      const a = parseAns(r);
+      const n = norm(a.__student_name);
+      return n && n === norm(studentName);
+    });
+    if (!existing && studentId) {
+      existing = rows.find(r => {
+        const a = parseAns(r);
+        const id = norm(a.__student_id);
+        return id && id === norm(studentId);
+      });
+    }
+    if (!existing) {
+      const times = await store.list('ielts_submission_times', { paper_id: paperId });
+      const trow = times.find(t => norm(t.student_name) && norm(t.student_name) === norm(studentName));
+      if (trow) existing = rows.find(r => String(r.submitted_at) === String(trow.submitted_at));
+    }
+
+    let submission;
+    if (existing) {
+      submission = await store.update('ielts_reading_submissions', existing.id, { answers: JSON.stringify(answers) });
+    } else {
+      const submittedAt = String(e.submitted_at || new Date().toISOString()).slice(0, 40);
+      submission = await store.insert('ielts_reading_submissions', {
+        paper_id: paperId,
+        submitted_at: submittedAt,
+        answers: JSON.stringify(answers)
+      });
+      const times = await store.list('ielts_submission_times', { paper_id: paperId });
+      const trow = times.find(t => norm(t.student_name) && norm(t.student_name) === norm(studentName));
+      if (!trow) {
+        await store.insert('ielts_submission_times', {
+          paper_id: paperId,
+          student_name: studentName || studentId,
+          submitted_at: submittedAt,
+          end_reason: 'teacher-entered'
+        });
+      }
+    }
+    return { ok: true, submission, created: !existing };
   }
 
   if (action === 'seed.demo') {
