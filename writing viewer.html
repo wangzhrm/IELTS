@@ -1190,6 +1190,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     const studentName = answers.__student_name || (opts.student && opts.student.name) || '';
     const title = paper ? (paper.title || 'Untitled paper') : '(paper not found)';
     const detail = $('detail');
+    detail.classList.remove('edit-mode');
 
     detail.innerHTML = `<div class="card summary">
       <div class="summary-top"><h2>${esc(title)}</h2>
@@ -1235,6 +1236,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
         cancelBtn.onclick = () => {
           if (isDraft) {
             detail.innerHTML = '<div class="card empty no-print">已取消代填。请选择另一名学生或试卷。</div>';
+            detail.classList.remove('edit-mode');
             editMode = false;
             currentSub = null;
             draftContext = null;
@@ -1300,8 +1302,8 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       ? '这份试卷尚未提交。你可以直接在下面填写答案/作文，点 Save 后内容会存入系统，之后可继续用 AI 阅卷。'
       : '编辑模式：修改后点 Save changes 保存到系统；AI 阅卷会读取这里显示的内容。';
     note.style.display = editMode ? '' : 'none';
-    detail.insertBefore(note, answerBox);
     detail.appendChild(answerBox);
+    detail.insertBefore(note, answerBox);
     if (editMode) detail.classList.add('edit-mode');
     applyAnswers();
     bindActions();
