@@ -3297,7 +3297,9 @@ async function handleApi(action, e) {
     const src = e.answers && typeof e.answers === 'object' && !Array.isArray(e.answers) ? e.answers : {};
     const answers = {};
     Object.keys(src).forEach(k => {
-      if (!/^[A-Za-z0-9_]+$/.test(String(k)) || String(k).length > 200) return;
+      // 写作题 key 形如 writing_task1_<uuid>（含连字符），不能只放行下划线。
+      // key 只写进 JSON，不拼进 SQL，放行安全字符集即可。
+      if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(String(k))) return;
       const v = src[k];
       answers[k] = typeof v === 'string' ? v.slice(0, 200000) : v;
     });
@@ -3329,36 +3331,37 @@ async function handleApi(action, e) {
       if (trow) existing = rows.find(r => String(r.submitted_at) === String(trow.submitted_at));
     }
 
+    const submittedAt = String(e.submitted_at || (existing && existing.submitted_at) || new Date().toISOString()).slice(0, 40);
     let submission;
     if (existing) {
       submission = await store.update('ielts_reading_submissions', existing.id, { answers: JSON.stringify(answers) });
     } else {
-      const submittedAt = String(e.submitted_at || new Date().toISOString()).slice(0, 40);
       submission = await store.insert('ielts_reading_submissions', {
         paper_id: paperId,
         submitted_at: submittedAt,
         answers: JSON.stringify(answers)
       });
-      const times = await store.list('ielts_submission_times', { paper_id: paperId });
-      const trow = times.find(t => norm(t.student_name) && norm(t.student_name) === norm(studentName));
-      if (!trow) {
-        try {
-          // ielts_submission_times 的 started_at / submitted_at / time_spent_seconds /
-          // time_spent_formatted / end_reason 全部是 NOT NULL，教师代填没有真实计时，
-          // 用提交时刻作为起止时间、0 用时和 teacher-entered 标记补齐。
-          await store.insert('ielts_submission_times', {
-            paper_id: paperId,
-            student_name: studentName || studentId,
-            started_at: submittedAt,
-            submitted_at: submittedAt,
-            time_spent_seconds: 0,
-            time_spent_formatted: '00:00',
-            end_reason: 'teacher-entered'
-          });
-        } catch (timeErr) {
-          // 计时记录失败不能阻断作答本身保存；答案里仍保留 __end_reason 标记。
-          console.warn('submission.save: failed to insert submission time', timeErr && timeErr.message);
-        }
+    }
+    // 无论新建还是更新，都确保有对应的计时/状态行（历史失败保存可能只留下 submission）。
+    const times = await store.list('ielts_submission_times', { paper_id: paperId });
+    const trow = times.find(t => norm(t.student_name) && norm(t.student_name) === norm(studentName));
+    if (!trow) {
+      try {
+        // ielts_submission_times 的 started_at / submitted_at / time_spent_seconds /
+        // time_spent_formatted / end_reason 全部是 NOT NULL，教师代填没有真实计时，
+        // 用提交时刻作为起止时间、0 用时和 teacher-entered 标记补齐。
+        await store.insert('ielts_submission_times', {
+          paper_id: paperId,
+          student_name: studentName || studentId,
+          started_at: submittedAt,
+          submitted_at: submittedAt,
+          time_spent_seconds: 0,
+          time_spent_formatted: '00:00',
+          end_reason: 'teacher-entered'
+        });
+      } catch (timeErr) {
+        // 计时记录失败不能阻断作答本身保存；答案里仍保留 __end_reason 标记。
+        console.warn('submission.save: failed to insert submission time', timeErr && timeErr.message);
       }
     }
     return { ok: true, submission, created: !existing };
