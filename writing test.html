@@ -526,6 +526,16 @@
   .stu-pick-col { width: 46px; text-align: center; }
   .student-check { width: 18px; height: 18px; cursor: pointer; accent-color: var(--student-blue); }
   .completion-note { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: #fbfdff; font-size: 13px; }
+  .search-box { border: 1px solid var(--line); border-radius: 6px; background: #fbfdff; padding: 12px; margin-bottom: 16px; }
+  .search-box input[type=search] { width: 100%; max-width: 620px; }
+  .search-hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .search-results { margin-top: 10px; display: grid; gap: 8px; }
+  .search-group { font-weight: 700; font-size: 13px; margin-top: 4px; }
+  .search-result { display: block; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 5px; background: #fff; padding: 9px 11px; cursor: pointer; }
+  .search-result:hover { border-color: var(--accent); background: var(--sel, #e8f0fa); }
+  .search-result .r-title { font-weight: 700; }
+  .search-result .r-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .search-result mark { background: #fde68a; padding: 0 1px; }
   .test-done-option { color: #c0392b !important; font-weight: 700; }
   .vol-none-option { color: #c0392b !important; font-weight: 700; }
 </style>
@@ -599,6 +609,13 @@
     <div style="margin-bottom:14px;">
       <label for="paperTitleInput" style="display:block;font-weight:700;margin-bottom:4px;">Test Paper Title</label>
       <input id="paperTitleInput" type="text" placeholder="e.g. IELTS Writing Practice" style="width:100%;max-width:480px;">
+    </div>
+
+    <div class="search-box">
+      <label for="paperSearchInput" style="display:block;font-weight:700;margin-bottom:4px;">Search stored question papers by keyword</label>
+      <input id="paperSearchInput" type="search" placeholder="e.g. letter of complaint, global warming, Task 2..." autocomplete="off">
+      <div class="search-hint" id="paperSearchHint">Type a keyword to search test names and stored writing content; click a result to load it into the selector below.</div>
+      <div id="paperSearchResults" class="search-results"></div>
     </div>
 
     <div class="picker-row">
@@ -1172,6 +1189,114 @@
     else selTest.value = '';
   }
 
+  /* ---- keyword search across stored tests and saved papers ---- */
+  let searchIndex = null;
+  function stripHtml(s) {
+    return String(s || '').replace(/<[^>]*>/g, ' ')
+      .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'")
+      .replace(/\s+/g, ' ').trim();
+  }
+  function sectionSearchText(sec) {
+    return stripHtml([sec && sec.name, sec && sec.type, sec && sec.passage,
+      sec && sec.task1_text, sec && sec.task2_text].filter(Boolean).join(' '));
+  }
+  async function loadSearchIndex() {
+    if (searchIndex) return searchIndex;
+    const [tests, sections, papers] = await Promise.all([
+      dbRequest('ielts_tests?select=id,name,volume_id') || [],
+      dbRequest('ielts_sections?select=id,test_id,name,type,passage,task1_text,task2_text').catch(() => []) || [],
+      dbRequest('ielts_papers?select=id,title,sections_snapshot,created_at').catch(() => []) || []
+    ]);
+    const byTest = {};
+    sections.forEach(s => {
+      const tid = String(s.test_id || '');
+      if (tid) (byTest[tid] = byTest[tid] || []).push(sectionSearchText(s));
+    });
+    searchIndex = {
+      tests: tests.map(t => ({
+        id: String(t.id), name: String(t.name || ''), volumeId: String(t.volume_id || ''),
+        text: [String(t.name || ''), ...(byTest[String(t.id)] || [])].join(' ').toLowerCase()
+      })),
+      papers: papers.map(p => {
+        const snap = Array.isArray(p.sections_snapshot) ? p.sections_snapshot : [];
+        return {
+          id: String(p.id), title: String(p.title || ''),
+          text: [String(p.title || ''), ...snap.map(sectionSearchText)].join(' ').toLowerCase()
+        };
+      })
+    };
+    return searchIndex;
+  }
+  function highlightTerms(text, terms) {
+    let out = esc(text);
+    terms.forEach(term => {
+      const re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      out = out.replace(re, '<mark>$1</mark>');
+    });
+    return out;
+  }
+  async function runPaperSearch() {
+    const input = document.getElementById('paperSearchInput');
+    const host = document.getElementById('paperSearchResults');
+    const hint = document.getElementById('paperSearchHint');
+    if (!input || !host || !hint) return;
+    const q = (input.value || '').trim();
+    if (!q) { host.innerHTML = ''; hint.textContent = 'Type a keyword to search test names and stored writing content; click a result to load it into the selector below.'; return; }
+    hint.textContent = 'Searching…';
+    try {
+      const idx = await loadSearchIndex();
+      const terms = q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+      const match = row => terms.every(term => row.text.includes(term));
+      const foundTests = idx.tests.filter(match).slice(0, 12);
+      const foundPapers = idx.papers.filter(match).slice(0, 8);
+      const parts = [];
+      if (foundTests.length) {
+        parts.push('<div class="search-group">Tests in question bank</div>');
+        parts.push(foundTests.map(t => {
+          const vol = catalogCache.volumes.find(v => String(v.id) === String(t.volumeId));
+          const cat = vol ? catalogCache.categories.find(c => String(c.id) === String(vol.category_id)) : null;
+          const where = [cat && cat.name, vol && vol.name].filter(Boolean).join(' / ');
+          return `<button type="button" class="search-result" data-test="${esc(t.id)}">
+            <div class="r-title">${highlightTerms(t.name, terms)}</div>
+            <div class="r-meta">${esc(where || t.volumeId)} · click to select this test</div>
+          </button>`;
+        }).join(''));
+      }
+      if (foundPapers.length) {
+        parts.push('<div class="search-group">Saved papers</div>');
+        parts.push(foundPapers.map(p => `<button type="button" class="search-result" data-paper-edit="${esc(p.id)}">
+          <div class="r-title">${highlightTerms(p.title, terms)}</div>
+          <div class="r-meta">${esc(p.id)} · click to edit this paper</div>
+        </button>`).join(''));
+      }
+      host.innerHTML = parts.join('') || '<div class="empty">No matching tests or saved papers.</div>';
+      hint.textContent = foundTests.length + ' test(s), ' + foundPapers.length + ' saved paper(s) found.';
+      host.querySelectorAll('[data-test]').forEach(b => {
+        b.onclick = () => {
+          const id = b.getAttribute('data-test');
+          const test = catalogCache.tests.find(t => String(t.id) === id);
+          if (!test) return;
+          const vol = catalogCache.volumes.find(v => String(v.id) === String(test.volume_id));
+          document.getElementById('selCategory').value = vol ? String(vol.category_id || '') : '';
+          renderVolumeOptions();
+          document.getElementById('selVolume').value = String(test.volume_id || '');
+          renderTestOptions();
+          document.getElementById('selTest').value = id;
+          updateAddTestInfo();
+          document.getElementById('selTest').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+      });
+      host.querySelectorAll('[data-paper-edit]').forEach(b => {
+        b.onclick = () => {
+          window.location.href = window.location.pathname.split('?')[0] + '?edit=' + encodeURIComponent(b.getAttribute('data-paper-edit'));
+        };
+      });
+    } catch (err) {
+      hint.textContent = 'Search failed: ' + err.message;
+    }
+  }
+
   async function initBuilder() {
     builderSection.style.display = 'block';
     const selCat = document.getElementById('selCategory');
@@ -1204,6 +1329,16 @@
     };
 
     selTest.onchange = updateAddTestInfo;
+
+    const searchInput = document.getElementById('paperSearchInput');
+    if (searchInput) {
+      let searchTimer = null;
+      searchInput.oninput = () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(runPaperSearch, 220);
+      };
+      searchInput.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runPaperSearch(); } };
+    }
 
     document.getElementById('addTestBtn').onclick = async () => {
       if (!selTest.value) {
