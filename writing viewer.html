@@ -410,6 +410,30 @@
     }
     return raw || '';
   }
+  // 浏览器“另存为 PDF”的默认文件名来自 document.title：姓名 + 提交日期。
+  function safeFilePart(value, fallback) {
+    let s = String(value == null ? '' : value).trim();
+    s = s.replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, ' ').replace(/^_+|_+$/g, '');
+    return s || fallback;
+  }
+  function printFileNameFor(sub) {
+    if (!sub) return 'IELTS_Submission';
+    const answers = sub.answers || {};
+    const cached = timeCache[subKey(sub)];
+    const name = submissionName(sub) || (cached && cached.studentName) || 'Student';
+    let iso = (cached && cached.submittedAtIso) || sub.submitted_at || answers.__submitted_at;
+    let datePart = 'date-unknown';
+    if (iso) {
+      const d = new Date(iso);
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        datePart = `${y}-${m}-${day}`;
+      }
+    }
+    return safeFilePart(name, 'Student') + '_' + datePart;
+  }
   function buildSubmissionIndex() {
     subsByPaperStudent = {};
     subs.forEach(sub => {
@@ -510,6 +534,7 @@
     const timing = {
       studentName,
       submittedAt: submittedIso ? new Date(submittedIso).toLocaleString() : '(unknown)',
+      submittedAtIso: submittedIso || null,
       startedAt: startedIso ? new Date(startedIso).toLocaleString() : null,
       durationText,
       endReason: (matchedRow && matchedRow.end_reason) || answers.__end_reason || null
@@ -567,6 +592,7 @@
   const LS_MODEL = 'ielts_ai_model', LS_IMGMODE = 'ielts_ai_img_mode';
   const AI_REPORTS_TABLE = 'ielts_ai_reports';
   let currentSub = null;   // submission currently open in the detail view
+  const BASE_TITLE = document.title;
   let manualCharts = [];   // teacher-uploaded chart images (data URIs), fallback only
 
   const aiLs = (k, d) => { try { return localStorage.getItem(k) || d; } catch (_) { return d; } };
@@ -1094,7 +1120,19 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       <p>Time taken: <strong id="timeTakenVal">Loading from database…</strong></p>
       <p>Paper ID: ${esc(sub.paper_id)}</p><p id="scoreLine"></p></div>` + aiPanelHtml();
 
-    const bindPrint = () => { $('printBtn').onclick = () => window.print(); };
+    const bindPrint = () => {
+      const btn = $('printBtn');
+      if (!btn) return;
+      btn.onclick = () => {
+        // 浏览器“另存为 PDF”默认使用 document.title 作为文件名。
+        document.title = printFileNameFor(currentSub || sub);
+        const restore = () => { document.title = BASE_TITLE; };
+        window.onafterprint = restore;
+        window.print();
+        // 某些浏览器不触发 afterprint，长时间兜底恢复页面标题。
+        setTimeout(restore, 60000);
+      };
+    };
     bindPrint();
     mountAiPanel(sub);
 
