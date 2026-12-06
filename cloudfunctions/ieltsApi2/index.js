@@ -222,6 +222,8 @@ const TEACHER_ONLY_ACTIONS = new Set([
 
   'progress.data', 'progress.save', 'paper.save', 'paper.update', 'paper.delete',
 
+  'structure.save', 'structure.delete', 'structure.saveQuestions',
+
   'submission.save'
 
 ]);
@@ -3282,6 +3284,89 @@ async function handleApi(action, e) {
     await store.removeBy('ielts_submission_times', { paper_id: id });
     await store.removeBy('ielts_reading_answer_key', { paper_id: id });
     return { ok: true, deleted: id };
+  }
+
+  // 题目录入页的结构/内容写入：浏览器只有匿名只读权限，必须由老师云函数代写。
+  if (action === 'structure.save' || action === 'structure.delete' || action === 'structure.saveQuestions') {
+    const STRUCTURE_TABLES = {
+      category: 'ielts_categories', volume: 'ielts_volumes', test: 'ielts_tests',
+      section: 'ielts_sections', question: 'ielts_questions'
+    };
+    const kind = String(e.kind || e.table || '').replace(/^ielts_/, '');
+    const table = STRUCTURE_TABLES[kind];
+    if (!table) throw new Error('structure kind 无效');
+    const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+    if (action === 'structure.saveQuestions') {
+      const sectionId = String(e.sectionId || '').trim();
+      if (!UUID_RE.test(sectionId)) throw new Error('section id 无效');
+      const list = Array.isArray(e.questions) ? e.questions : [];
+      if (list.length > 300) throw new Error('题目数量过多');
+      const rows = list.map((q, i) => {
+        const number = Number(q && q.number);
+        if (!Number.isInteger(number) || number < 1) throw new Error('第 ' + (i + 1) + ' 题编号无效');
+        const qtype = String((q && q.qtype) || '').trim();
+        if (!/^[a-z0-9_]{1,40}$/.test(qtype)) throw new Error('第 ' + (i + 1) + ' 题题型无效');
+        return {
+          section_id: sectionId,
+          number,
+          qtype,
+          prompt: String((q && q.prompt) || '').slice(0, 100000),
+          options: Array.isArray(q && q.options) ? q.options.slice(0, 100).map(x => String(x).slice(0, 1000)) : [],
+          answer: String((q && q.answer) || '').slice(0, 20000),
+          explanation: String((q && q.explanation) || '').slice(0, 20000)
+        };
+      });
+      await store.removeBy('ielts_questions', { section_id: sectionId });
+      for (const row of rows) await store.insert('ielts_questions', row);
+      return { ok: true, saved: rows.length };
+    }
+
+    const id = String(e.id || '').trim();
+    if (action === 'structure.delete') {
+      if (!UUID_RE.test(id)) throw new Error('id 无效');
+      await store.remove(table, id);
+      return { ok: true, deleted: id };
+    }
+
+    const ALLOWED = {
+      ielts_categories: ['name'],
+      ielts_volumes: ['name', 'category_id'],
+      ielts_tests: ['name', 'volume_id'],
+      ielts_sections: ['name', 'test_id', 'type', 'q_from', 'q_to', 'audio_url', 'passage', 'task1_text', 'task1_images', 'task2_text'],
+      ielts_questions: ['section_id', 'number', 'qtype', 'prompt', 'options', 'answer', 'explanation']
+    };
+    const REQUIRED = {
+      ielts_categories: ['name'], ielts_volumes: ['name', 'category_id'],
+      ielts_tests: ['name', 'volume_id'], ielts_sections: ['name', 'test_id', 'type'],
+      ielts_questions: ['section_id', 'number', 'qtype']
+    };
+    const raw = e.values && typeof e.values === 'object' && !Array.isArray(e.values) ? e.values : {};
+    const values = {};
+    for (const k of Object.keys(raw)) {
+      if (!ALLOWED[table].includes(k)) continue;
+      let v = raw[k];
+      if (k === 'category_id' || k === 'volume_id' || k === 'test_id' || k === 'section_id') {
+        v = String(v || '').trim();
+        if (!UUID_RE.test(v)) throw new Error(k + ' 无效');
+      } else if (k === 'number' || k === 'q_from' || k === 'q_to') {
+        v = v === '' || v == null ? null : Number(v);
+        if (v != null && (!Number.isInteger(v) || v < 0)) throw new Error(k + ' 无效');
+      } else if (k === 'task1_images' || k === 'options') {
+        v = Array.isArray(v) ? v : [];
+      } else {
+        v = v == null ? '' : String(v).slice(0, 200000);
+      }
+      values[k] = v;
+    }
+    if (!id) {
+      for (const k of REQUIRED[table]) if (!values[k]) throw new Error(k + ' 不能为空');
+      const row = await store.insert(table, values);
+      return { ok: true, id: String((row && row.id) || '') };
+    }
+    if (!UUID_RE.test(id)) throw new Error('id 无效');
+    if (Object.keys(values).length) await store.update(table, id, values);
+    return { ok: true, id };
   }
 
   if (action === 'submission.save') {
