@@ -109,6 +109,13 @@ let db=null,sel={},data={},mTab=0,mEdit=null;
 const DEFAULT_CFG={url:'https://civil-prawn-d0gflguvzee35fad8.api.tcloudbasegateway.com'};
 const cfg=()=>{let o={};try{o=JSON.parse(localStorage.getItem('ielts_cfg2')||'{}')}catch{}return{...DEFAULT_CFG,...o}};
 const ready=()=>{if(db)return true;toast('Not connected yet. Click Connection and check the URL.',1);return false};
+// Teacher-only writes must go through the cloud function with an explicit teacherToken.
+// IELTSDBAuth's fetch wrapper only injects the anonymous DB token, not the teacher session.
+async function teacherApi(action, payload={}){
+  const token=(window.IELTSAuth && IELTSAuth.token)||'';
+  if(!token){toast('请先登录老师账号',1);throw new Error('请先登录老师账号')}
+  return IELTSAuth.api(action, Object.assign({teacherToken:token}, payload));
+}
 function makeDb(base){
   const from=t=>{
     let m='GET',body=null,qs=[];
@@ -147,7 +154,7 @@ async function load(i,retried){
     const miss=ORDER.filter(t=>!rows.some(r=>r.type===t));
     if(miss.length&&!retried){
       for(const t of miss){
-        try{await IELTSAuth.api('structure.save',{kind:'section',values:{test_id:sel.test,type:t,name:TYPES[t]}})}
+        try{await teacherApi('structure.save',{kind:'section',values:{test_id:sel.test,type:t,name:TYPES[t]}})}
         catch(e){toast('Could not create '+TYPES[t]+' section: '+e.message,1)}
       }
       return load(i,true);
@@ -189,7 +196,7 @@ function drawManage(){
     const name=$('#mName').value.trim();if(!name)return toast('Enter a name',1);
     const rec={name};if(parent)rec[L.p]=sel[parent.k];
     try{
-      await IELTSAuth.api('structure.save',{kind:L.k,values:rec,...(mEdit?{id:mEdit}:{})});
+      await teacherApi('structure.save',{kind:L.k,values:rec,...(mEdit?{id:mEdit}:{})});
     }catch(e){return toast(e.message||String(e),1)}
     toast(mEdit?'Saved':'Added');mEdit=null;await load(mTab);drawPicker();drawManage();drawEditor();
   };
@@ -198,7 +205,7 @@ function drawManage(){
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
     if(!ready())return;
     if(!confirm('Delete this '+L.label.toLowerCase()+' and everything inside it? This cannot be undone.'))return;
-    try{await IELTSAuth.api('structure.delete',{kind:L.k,id:b.dataset.d})}
+    try{await teacherApi('structure.delete',{kind:L.k,id:b.dataset.d})}
     catch(e){return toast(e.message||String(e),1)}
     if(sel[L.k]===b.dataset.d){sel[L.k]='';for(let j=mTab+1;j<LV.length;j++){sel[LV[j].k]='';data[LV[j].k]=[]}}
     toast('Deleted');await load(mTab);drawPicker();drawManage();drawEditor();
@@ -300,9 +307,9 @@ async function save(){
       if(qs.some(q=>!q.number))throw new Error('Every question needs a number');
       if(new Set(qs.map(q=>q.number)).size!==qs.length)throw new Error('Duplicate question numbers');
     }
-    await IELTSAuth.api('structure.save',{kind:'section',id:s.id,values:upd});
+    await teacherApi('structure.save',{kind:'section',id:s.id,values:upd});
     Object.assign(s,upd);
-    if(qs) await IELTSAuth.api('structure.saveQuestions',{sectionId:s.id,questions:qs});
+    if(qs) await teacherApi('structure.saveQuestions',{sectionId:s.id,questions:qs});
     toast('Saved');
   }catch(e){toast(e.message||String(e),1)}
   btn.disabled=false;
