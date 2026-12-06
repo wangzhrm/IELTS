@@ -556,11 +556,10 @@
   const reviewPanel = document.getElementById('reviewPanel');
 
   async function dbRequest(path, method = 'GET', body = null) {
-    const res = await fetch(`${DB_BASE}/${path}`, {
+    const res = await IELTSDBAuth.fetchWithAuth(`${DB_BASE}/${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
-        ...(await IELTSDBAuth.authHeader())
+        'Content-Type': 'application/json'
       },
       body: body ? JSON.stringify(body) : undefined
     });
