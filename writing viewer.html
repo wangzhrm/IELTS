@@ -457,7 +457,7 @@
   }
 
   async function db(path) {
-    const res = await fetch(`${DB_BASE}/${path}`, { headers: { 'Content-Type': 'application/json', ...(await IELTSDBAuth.authHeader()) } });
+    const res = await IELTSDBAuth.fetchWithAuth(`${DB_BASE}/${path}`, { headers: { 'Content-Type': 'application/json' } });
     const text = await res.text();
     let json = null; try { json = text ? JSON.parse(text) : null; } catch (_) {}
     if (!res.ok) throw new Error((json && (json.message || json.error || json.msg)) || `HTTP ${res.status}`);
@@ -465,9 +465,9 @@
   }
 
   async function dbWrite(path, method, body, prefer) {
-    const res = await fetch(`${DB_BASE}/${path}`, {
+    const res = await IELTSDBAuth.fetchWithAuth(`${DB_BASE}/${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(await IELTSDBAuth.authHeader()), 'Prefer': prefer || 'return=representation' },
+      headers: { 'Content-Type': 'application/json', 'Prefer': prefer || 'return=representation' },
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const text = await res.text();
