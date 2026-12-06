@@ -114,7 +114,7 @@ function makeDb(base){
     let m='GET',body=null,qs=[];
     const run=async()=>{
       try{
-        const r=await fetch(base+'/v1/rdb/rest/'+t+(qs.length?'?'+qs.join('&'):''),{method:m,headers:{'Content-Type':'application/json',...(await IELTSDBAuth.authHeader())},body:body?JSON.stringify(body):undefined});
+        const r=await IELTSDBAuth.fetchWithAuth(base+'/v1/rdb/rest/'+t+(qs.length?'?'+qs.join('&'):''),{method:m,headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
         const txt=await r.text();let j=null;try{j=txt?JSON.parse(txt):null}catch{}
         if(!r.ok)return{data:null,error:{message:(j&&(j.message||j.error||j.msg))||('HTTP '+r.status+' '+txt.slice(0,200))}};
         return{data:m==='GET'?j:null,error:null};
