@@ -147,8 +147,8 @@ async function load(i,retried){
     const miss=ORDER.filter(t=>!rows.some(r=>r.type===t));
     if(miss.length&&!retried){
       for(const t of miss){
-        const{error:e2}=await db.from(L.t).insert({test_id:sel.test,type:t,name:TYPES[t]});
-        if(e2)toast('Could not create '+TYPES[t]+' section: '+e2.message,1);
+        try{await IELTSAuth.api('structure.save',{kind:'section',values:{test_id:sel.test,type:t,name:TYPES[t]}})}
+        catch(e){toast('Could not create '+TYPES[t]+' section: '+e.message,1)}
       }
       return load(i,true);
     }
@@ -188,8 +188,9 @@ function drawManage(){
     if(!ready())return;
     const name=$('#mName').value.trim();if(!name)return toast('Enter a name',1);
     const rec={name};if(parent)rec[L.p]=sel[parent.k];
-    const{error}=mEdit?await db.from(L.t).update(rec).eq('id',mEdit):await db.from(L.t).insert(rec);
-    if(error)return toast(error.message,1);
+    try{
+      await IELTSAuth.api('structure.save',{kind:L.k,values:rec,...(mEdit?{id:mEdit}:{})});
+    }catch(e){return toast(e.message||String(e),1)}
     toast(mEdit?'Saved':'Added');mEdit=null;await load(mTab);drawPicker();drawManage();drawEditor();
   };
   if($('#mCancel'))$('#mCancel').onclick=()=>{mEdit=null;drawManage()};
@@ -197,8 +198,8 @@ function drawManage(){
   document.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{
     if(!ready())return;
     if(!confirm('Delete this '+L.label.toLowerCase()+' and everything inside it? This cannot be undone.'))return;
-    const{error}=await db.from(L.t).delete().eq('id',b.dataset.d);
-    if(error)return toast(error.message,1);
+    try{await IELTSAuth.api('structure.delete',{kind:L.k,id:b.dataset.d})}
+    catch(e){return toast(e.message||String(e),1)}
     if(sel[L.k]===b.dataset.d){sel[L.k]='';for(let j=mTab+1;j<LV.length;j++){sel[LV[j].k]='';data[LV[j].k]=[]}}
     toast('Deleted');await load(mTab);drawPicker();drawManage();drawEditor();
   });
@@ -299,12 +300,9 @@ async function save(){
       if(qs.some(q=>!q.number))throw new Error('Every question needs a number');
       if(new Set(qs.map(q=>q.number)).size!==qs.length)throw new Error('Duplicate question numbers');
     }
-    let r=await db.from('ielts_sections').update(upd).eq('id',s.id);if(r.error)throw r.error;
+    await IELTSAuth.api('structure.save',{kind:'section',id:s.id,values:upd});
     Object.assign(s,upd);
-    if(qs){
-      r=await db.from('ielts_questions').delete().eq('section_id',s.id);if(r.error)throw r.error;
-      if(qs.length){r=await db.from('ielts_questions').insert(qs);if(r.error)throw r.error}
-    }
+    if(qs) await IELTSAuth.api('structure.saveQuestions',{sectionId:s.id,questions:qs});
     toast('Saved');
   }catch(e){toast(e.message||String(e),1)}
   btn.disabled=false;
