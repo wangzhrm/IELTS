@@ -94,6 +94,10 @@ function lit(value) {
   if (value === null || value === undefined) return 'NULL';
   if (typeof value === 'number') return String(value);
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  // jsonb columns (e.g. ielts_sections.task1_images, ielts_questions.options)
+  // require a valid JSON literal. String(['a','b']) yields 'a,b' which Postgres
+  // cannot parse as json (SQLSTATE 22P02), so serialize arrays/objects to JSON.
+  if (typeof value === 'object') value = JSON.stringify(value);
   return "'" + String(value).replace(/'/g, "''") + "'";
 }
 
