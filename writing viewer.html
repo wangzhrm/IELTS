@@ -596,6 +596,10 @@
   const AI_ENDPOINT = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ai-proxy';
   const AI_DEFAULT_MODEL = 'deepseek-flash';  // supports chart images; deepseek-v4-pro is text-only
   const AI_PROXY = 'https://images.weserv.nl/?url=';
+  // DeepSeek rejects some formats returned by the image proxy (e.g. webp/avif).
+  // Force a compact JPEG so Task 1 chart images are accepted reliably.
+  const AI_IMG_OPTS = '&output=jpg&w=1200&q=80';
+  const imageProxyUrl = u => u.startsWith('data:') ? u : AI_PROXY + encodeURIComponent(u) + AI_IMG_OPTS;
   const LS_MODEL = 'ielts_ai_model', LS_IMGMODE = 'ielts_ai_img_mode';
   const AI_REPORTS_TABLE = 'ielts_ai_reports';
   let currentSub = null;   // submission currently open in the detail view
@@ -724,14 +728,14 @@
     if (mode === 'manual') return manualCharts.slice();
     const list = (task.imgs || []).filter(Boolean);
     if (mode === 'direct') return list;
-    return list.map(u => u.startsWith('data:') ? u : AI_PROXY + encodeURIComponent(u));
+    return list.map(imageProxyUrl);
   }
 
   async function inlineImages(task) {
     if (task.n !== '1') return [];
     const out = [];
     for (const u of (task.imgs || [])) {
-      for (const c of [AI_PROXY + encodeURIComponent(u), u]) {
+      for (const c of [imageProxyUrl(u), u]) {
         try {
           const res = await fetch(c, { mode: 'cors' });
           if (res.ok) { out.push(await blobToDataUri(await res.blob())); break; }
@@ -850,7 +854,7 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     try {
       text = await callQwen(build(images));
     } catch (e) {
-      if (images.length && /download multimodal|invalid_parameter|failed to download/i.test(e.message)) {
+      if (images.length && /download multimodal|invalid_parameter|failed to download|unsupported image/i.test(e.message)) {
         const inline = await inlineImages(task);
         if (inline.length) text = await callQwen(build(inline));
         else throw new Error(e.message + '\n图表下载失败。请在「AI 阅卷设置」里手动上传图表图片后重试。');
