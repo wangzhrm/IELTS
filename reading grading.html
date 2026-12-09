@@ -54,6 +54,7 @@ table.data tr.ans-right{background:#f2fbf6}
 .score-box .band{font-size:22px;font-weight:700;color:var(--darkgreen)}
 .ans-note{margin-top:4px;font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
 .student-answer{color:#1769aa!important;font-weight:700}
+.student-answer.wrong{color:#b3261e!important;font-weight:700}
 .correct-answer{color:#006400!important;font-weight:700}
 .q-correct{border-left:3px solid var(--green);padding-left:8px}
 .q-wrong{border-left:3px solid var(--red);padding-left:8px}
@@ -390,7 +391,7 @@ function applyCorrections(report) {
     if (r) {
       const note = document.createElement('div');
       note.className = 'ans-note';
-      note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
+      note.innerHTML = '<span class="student-answer' + (r.correct ? '' : ' wrong') + '">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
         + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
       q.appendChild(note);
     }
@@ -402,7 +403,7 @@ function applyCorrections(report) {
     if (!r) return;
     const note = document.createElement('div');
     note.className = 'ans-note';
-    note.innerHTML = '<span class="student-answer">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
+    note.innerHTML = '<span class="student-answer' + (r.correct ? '' : ' wrong') + '">学生答案：' + esc(answerDisplay(r.studentAnswer) || '（未作答）') + '</span>'
       + '<span class="correct-answer">正确答案：' + esc(answerDisplay(r.correctAnswer)) + '</span>';
     el.insertAdjacentElement('afterend', note);
     el.classList.add(r.correct ? 'q-correct' : 'q-wrong');
@@ -975,7 +976,7 @@ function renderAnswerTable(rows) {
     const ok = r.correct !== undefined ? !!r.correct : (answered && ansEqual(student, correct));
     return '<tr class="' + (ok ? 'ans-right' : 'ans-wrong') + '">'
       + '<td>' + esc(num) + '</td>'
-      + '<td class="student-answer">' + (answered ? esc(answerDisplay(student)) : '<span class="muted">（未作答）</span>') + '</td>'
+      + '<td class="student-answer' + (ok ? '' : ' wrong') + '">' + (answered ? esc(answerDisplay(student)) : '<span class="muted">（未作答）</span>') + '</td>'
       + '<td class="correct-answer">' + esc(answerDisplay(correct)) + '</td>'
       + '<td>' + (ok ? '<b style="color:#126b43">✔ 正确</b>' : '<b style="color:#c0392b">✘ 错误</b>') + '</td></tr>';
   }).join('') || '<tr><td colspan="4" class="muted">暂无答案数据</td></tr>';
@@ -1162,7 +1163,8 @@ async function exportAttemptPdf() {
         [...node.children].forEach((ch, i) => segs.push({
           text: norm(ch.textContent) + (i < node.children.length - 1 ? '    ' : ''),
           font: 'bold 18px ' + FONT,
-          color: ch.classList.contains('correct-answer') ? '#006400' : (ch.classList.contains('student-answer') ? '#1769aa' : '#333')
+          color: ch.classList.contains('correct-answer') ? '#006400'
+            : (ch.classList.contains('student-answer') ? (ch.classList.contains('wrong') ? '#b3261e' : '#1769aa') : '#333')
         }));
         if (!segs.length && norm(node.textContent)) segs.push({ text: norm(node.textContent), font: 'bold 18px ' + FONT, color: '#333' });
         ensure(32); drawSegments(segs); y += 6; return;
