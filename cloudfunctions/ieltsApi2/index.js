@@ -3107,13 +3107,56 @@ async function getExam(token) {
 
 }
 
+function cleanAnswerKey(v) {
+
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+
+  const out = {};
+
+  Object.entries(v).forEach(([k, val]) => {
+
+    if (!/^\d+$/.test(String(k).trim())) return;
+
+    if (val === undefined || val === null || val === '') return;
+
+    out[String(Number(k))] = Array.isArray(val) ? val.map(x => String(x)) : String(val);
+
+  });
+
+  return out;
+
+}
+
 async function getAnswerKey(testId) {
 
   const raw = await getSettingValue('answer:' + testId);
 
-  if (!raw) return {};
+  if (raw) {
 
-  try { const v = JSON.parse(raw); return v && typeof v === 'object' ? v : {}; } catch (_) { return {}; }
+    try { return cleanAnswerKey(JSON.parse(raw)); } catch (_) {}
+
+  }
+
+  // 老数据或老师把答案保存在题库表里时，settings 里没有 answer:<id>，这里兜底读取
+  for (const table of ['ielts_catalog_tests', 'ielts_lab_tests']) {
+
+    try {
+
+      const test = await dbGetById(table, testId);
+
+      if (test && test.answers && typeof test.answers === 'object') {
+
+        const key = cleanAnswerKey(test.answers);
+
+        if (Object.keys(key).length) return key;
+
+      }
+
+    } catch (_) {}
+
+  }
+
+  return {};
 
 }
 
@@ -3196,6 +3239,43 @@ function scoreByKey(answerKey, answers, total) {
   const n = Number(total) || Object.keys(answerKey).length;
 
   return { score: correct, total: n, band: bandFor(correct, n), report };
+
+}
+
+// 答案键更新后，把该 Test 已提交的答卷全部按新答案键重新批改
+async function regradeSubmittedAttempts(testId, answerKey) {
+
+  const rows = await listSettings('attempt:');
+
+  let count = 0;
+
+  for (const r of rows) {
+
+    let attempt;
+
+    try { attempt = JSON.parse(r.value); } catch (_) { continue; }
+
+    if (!attempt || !attempt.submittedAt || String(attempt.testId) !== String(testId)) continue;
+
+    const scored = scoreByKey(answerKey, attempt.answers || {}, attempt.total || 40);
+
+    attempt.score = scored.score;
+
+    attempt.total = scored.total;
+
+    attempt.band = scored.band;
+
+    attempt.report = scored.report;
+
+    attempt.published = true;
+
+    await saveAttempt(attempt);
+
+    count++;
+
+  }
+
+  return count;
 
 }
 
@@ -4440,23 +4520,14 @@ async function handleApi(action, e) {
 
     if (!test) throw new Error('Test 不存在');
 
-    const clean = {};
-
-    const src = e.answers && typeof e.answers === 'object' ? e.answers : {};
-
-    Object.entries(src).forEach(([k, v]) => {
-
-      if (!/^\d+$/.test(String(k).trim())) return;
-
-      if (v === undefined || v === null || v === '') return;
-
-      clean[String(Number(k))] = Array.isArray(v) ? v.map(x => String(x)) : String(v);
-
-    });
+    const clean = cleanAnswerKey(e.answers);
 
     await setSettingJson('answer:' + e.testId, clean);
 
-    return { ok: true, count: Object.keys(clean).length };
+    // 答案键一旦更新，立即把该 Test 下所有已提交答卷重新判分，避免仍显示旧的 0 分
+    const regraded = await regradeSubmittedAttempts(e.testId, clean);
+
+    return { ok: true, count: Object.keys(clean).length, regraded };
 
   }
 
@@ -4635,17 +4706,22 @@ async function handleApi(action, e) {
 
     if (!attempt) return { attempt: null, name: student?.name || student?.username || '', exam: examInfo };
 
-    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published: !!attempt.published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
+    // 提交即出分：有答案键的已提交答卷都视为已发布；没有答案键时先等老师保存答案，避免显示虚假的 0 分
+    const answerKey = await getAnswerKey(exam.testId);
 
-    // 进行中的答卷回传答案，保证刷新页面或老师重新激活后能从原进度继续
+    const published = !!attempt.published || (!!attempt.submittedAt && Object.keys(answerKey).length > 0);
 
-    if (!attempt.submittedAt) view.answers = attempt.answers || {};
+    const view = { id: attempt.id, status: attempt.submittedAt ? 'submitted' : 'in_progress', deadlineAt: attempt.deadlineAt, submittedAt: attempt.submittedAt, published, highlights: Array.isArray(attempt.highlights) ? attempt.highlights : [] };
 
-    if (attempt.published) {
+    // 已提交也回传学生自己的答案：学生可随时用原链接只读查看答案；
+    // 但在老师发布成绩之前，绝不返回得分、批改报告和正确答案。
+    view.answers = attempt.answers || {};
 
-      view.answers = attempt.answers || {}; view.report = attempt.report || [];
+    if (attempt.submittedAt) {
 
-      view.score = attempt.score; view.band = attempt.band; view.answerKey = await getAnswerKey(exam.testId);
+      view.report = attempt.report || [];
+
+      view.score = attempt.score; view.band = attempt.band; view.answerKey = answerKey;
 
     }
 
@@ -4709,11 +4785,26 @@ async function handleApi(action, e) {
 
     if (action === 'exam.submitToken') {
 
-      const scored = scoreByKey(await getAnswerKey(exam.testId), attempt.answers, exam.questionCount);
+      const answerKey = await getAnswerKey(exam.testId);
 
       attempt.submittedAt = new Date().toISOString();
 
-      attempt.score = scored.score; attempt.total = scored.total; attempt.band = scored.band; attempt.report = scored.report;
+      // 有答案键就立即出分；没有答案键时不能给 0 分，等老师保存答案后自动重批
+      if (Object.keys(answerKey).length) {
+
+        const scored = scoreByKey(answerKey, attempt.answers, exam.questionCount);
+
+        attempt.score = scored.score; attempt.total = scored.total; attempt.band = scored.band; attempt.report = scored.report;
+
+        attempt.published = true;
+
+      } else {
+
+        attempt.score = null; attempt.band = null; attempt.report = []; attempt.total = exam.questionCount || 40;
+
+        attempt.published = false;
+
+      }
 
     }
 

@@ -1092,7 +1092,7 @@ async function saveAnswers() {
     if (!selectedTest) throw new Error('请先选择 Test');
     answerKey = collectAnswers();
     const d = await api('answers.save', { testId: selectedTest.id, answers: answerKey });
-    notice('msg', '已保存 ' + d.count + ' 个答案。', 'ok');
+    notice('msg', '已保存 ' + d.count + ' 个答案' + (d.regraded ? '，并重新批改 ' + d.regraded + ' 份已提交答卷' : '') + '。', 'ok');
     loadProgress();
   } catch (e) { notice('msg', e.message, 'error'); }
 }
