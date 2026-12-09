@@ -1041,83 +1041,173 @@ function pdfBlobFromCanvases(canvases) {
   push('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF');
   return new Blob(chunks, { type: 'application/pdf' });
 }
-function pdfRows() {
-  const key = detail?.answerKey || {};
-  const verdict = {};
-  currentReport().forEach(r => { verdict[String(r.number)] = r; });
-  const answers = answersByNumber(questions);
-  const prompts = {}; questions.forEach(q => { prompts[String(q.number)] = q.prompt || ''; });
-  const nums = [...new Set([...questions.map(q => String(q.number)), ...Object.keys(key), ...Object.keys(answers), ...Object.keys(verdict)])]
-    .filter(v => /^\d+$/.test(v)).sort((a, b) => Number(a) - Number(b));
-  return nums.map(num => {
-    const r = verdict[num] || {};
-    const student = answers[num] ?? r.studentAnswer ?? '';
-    const correct = key[num] ?? r.correctAnswer ?? '';
-    const answered = student !== '' && student !== null && student !== undefined;
-    const ok = r.correct !== undefined ? !!r.correct : (answered && ansEqual(student, correct));
-    return { number: num, prompt: prompts[num] || r.prompt || '', student, correct, answered, correctFlag: ok };
-  });
+/* 单栏答卷 PDF：Passage 1 → 其题目 → Passage 2 → 其题目 … */
+function pdfComputeBand(score, total) {
+  if (!total) return 0;
+  const scaled = Math.round(score / total * 40);
+  const table = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 6], [19, 5.5], [15, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2], [1, 1], [0, 0]];
+  return table.find(x => scaled >= x[0])[1];
 }
-function exportAttemptPdf() {
+async function exportAttemptPdf() {
+  let url = '';
   try {
     if (!detail || !selectedAttempt) throw new Error('请先点击学生姓名打开答卷');
     notice('msg', '正在生成 PDF…');
-    const rows = pdfRows();
-    const W = 1240, H = 1754, M = 80, CW = W - 2 * M;
+    const paper = document.querySelector('#previewGrading .ielts-paper');
+    if (!paper) throw new Error('请先打开一份已批改的答卷');
+    const sourcePages = [...paper.querySelectorAll('.exam-page')];
+    const holder = document.createElement('div');
+    holder.className = 'ielts-paper';
+    sourcePages.forEach(pg => {
+      const blocks = [pg.querySelector('.exam-left .passage'), pg.querySelector('.exam-right .passage')];
+      blocks.forEach(src => {
+        if (!src) return;
+        const copy = src.cloneNode(true);
+        // cloneNode 不复制 input/select 的当前值，这里手工同步
+        const srcFields = [...src.querySelectorAll('input,select,textarea')];
+        const dstFields = [...copy.querySelectorAll('input,select,textarea')];
+        srcFields.forEach((el, i) => {
+          const d = dstFields[i]; if (!d) return;
+          try { d.value = el.value; } catch (_) {}
+          if (el.checked !== undefined) d.checked = el.checked;
+        });
+        holder.appendChild(copy);
+      });
+    });
+    const ex = detail.exam || examDetail?.exam || {};
+    const st = detail.student || {};
+    const rows = currentReport();
+    const total = Number(detail.attempt?.total || ex.questionCount || rows.length || 40);
+    const score = detail.attempt?.score ?? rows.filter(r => r.correct).length;
+    const band = detail.attempt?.band ?? pdfComputeBand(score, total);
+
+    const W = 1240, H = 1754, M = 72, CW = W - 2 * M;
     const FONT = '"Microsoft YaHei", "PingFang SC", Arial, sans-serif';
     const pages = []; let cv, ctx, y;
+    const norm = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+    const header = () => {
+      ctx.font = '20px ' + FONT; ctx.fillStyle = '#7b8898';
+      ctx.fillText('IELTS Reading · 学生答卷（单栏版）', M, 34);
+      ctx.font = '17px ' + FONT;
+      ctx.fillText((st.name || '') + '  ·  ' + (ex.testTitle || ''), W - M - 360, 34);
+      ctx.strokeStyle = '#dfe6ee'; ctx.beginPath(); ctx.moveTo(M, 70); ctx.lineTo(W - M, 70); ctx.stroke();
+      y = 104;
+    };
     const newPage = () => {
       cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.textBaseline = 'top';
-      ctx.font = '22px ' + FONT; ctx.fillStyle = '#7b8898';
-      ctx.fillText('IELTS Reading · 学生答卷与答案对照', M, 34);
-      ctx.strokeStyle = '#dfe6ee'; ctx.beginPath(); ctx.moveTo(M, 72); ctx.lineTo(W - M, 72); ctx.stroke();
-      y = 104;
+      header();
     };
     const ensure = need => { if (y + need > H - M) { pages.push(cv); newPage(); } };
-    const put = (text, font, color, x = M) => { ctx.font = font; ctx.fillStyle = color; ctx.fillText(String(text), x, y); };
-    const putWrapped = (label, value, color, bold = false, maxLines = 8) => {
-      ctx.font = (bold ? 'bold ' : '') + '25px ' + FONT;
-      const lines = pdfWrap(ctx, label + String(value ?? ''), CW - 20).slice(0, maxLines);
-      lines.forEach((t, i) => { ctx.fillStyle = color; ctx.fillText(t, M + 10, y + i * 33); });
-      y += lines.length * 33 + 4;
+    const drawSegments = (segments, x = M, maxWidth = CW, leading = 28) => {
+      let parts = [], width = 0;
+      const flush = () => {
+        if (!parts.length) return;
+        if (y + leading > H - M) { pages.push(cv); newPage(); }
+        let cx = x;
+        parts.forEach(p => { ctx.font = p.font; ctx.fillStyle = p.color; ctx.fillText(p.text, cx, y); cx += ctx.measureText(p.text).width; });
+        y += leading; parts = []; width = 0;
+      };
+      segments.forEach(seg => {
+        const font = seg.font || '18px ' + FONT, color = seg.color || '#000';
+        for (const ch of String(seg.text ?? '')) {
+          ctx.font = font;
+          const cw = ctx.measureText(ch).width;
+          if (width + cw > maxWidth) flush();
+          parts.push({ text: ch, font, color }); width += cw;
+        }
+      });
+      flush();
     };
+    const drawText = (text, font, color, x = M, leading = 28) => {
+      String(text ?? '').split('\n').forEach(line => drawSegments([{ text: line, font, color }], x, CW, leading));
+    };
+    const styleFor = el => {
+      if (el.matches?.('.passage-title')) return { font: 'bold 28px ' + FONT, color: '#000', gap: 12, leading: 38 };
+      if (el.matches?.('.passage-kicker,.passage-instruction,.q-instruction')) return { font: 'italic 17px ' + FONT, color: '#444', gap: 8, leading: 26 };
+      if (el.matches?.('.questions-label,.notes-title,.passage-sub')) return { font: 'bold 21px ' + FONT, color: '#000', gap: 10, leading: 30 };
+      if (el.matches?.('.q-example')) return { font: '16px ' + FONT, color: '#666', gap: 8, leading: 24 };
+      if (el.matches?.('H1,H2,H3,H4,H5,H6')) return { font: 'bold 20px ' + FONT, color: '#000', gap: 8, leading: 28 };
+      if (el.matches?.('LI')) return { font: '18px ' + FONT, color: '#000', gap: 4, leading: 27 };
+      if (el.matches?.('P,DIV,TD,TH,CAPTION')) return { font: '18px ' + FONT, color: '#000', gap: 8, leading: 28 };
+      return { font: '18px ' + FONT, color: '#000', gap: 4, leading: 27 };
+    };
+    const drawImageNode = async el => {
+      const src = el.getAttribute('src') || '';
+      if (!src) return;
+      let img;
+      try {
+        img = new Image(); img.crossOrigin = 'anonymous';
+        await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = src; });
+        const scale = Math.min(CW / img.naturalWidth, 1.6);
+        const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+        ensure(h + 24);
+        ctx.drawImage(img, M, y, w, h); y += h + 16;
+      } catch (_) {
+        drawText('[图片：' + src + ']', '16px ' + FONT, '#7b8898');
+      }
+    };
+    const drawNode = async (node, depth = 0) => {
+      if (depth > 40) return;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const t = norm(node.textContent);
+        if (t) { ensure(28); drawText(t, '18px ' + FONT, '#000'); }
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.matches?.('.exam-topbar,.exam-qnav')) return;
+      if (node.tagName === 'BR') { y += 24; return; }
+      if (node.classList?.contains('ans-note')) {
+        const segs = [];
+        [...node.children].forEach((ch, i) => segs.push({
+          text: norm(ch.textContent) + (i < node.children.length - 1 ? '    ' : ''),
+          font: 'bold 18px ' + FONT,
+          color: ch.classList.contains('correct-answer') ? '#006400' : (ch.classList.contains('student-answer') ? '#1769aa' : '#333')
+        }));
+        if (!segs.length && norm(node.textContent)) segs.push({ text: norm(node.textContent), font: 'bold 18px ' + FONT, color: '#333' });
+        ensure(32); drawSegments(segs); y += 6; return;
+      }
+      if (node.tagName === 'IMG') { await drawImageNode(node); return; }
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(node.tagName)) return;
+      const special = node.querySelector('img,.ans-note,br,.passage-head,.questions');
+      const st = styleFor(node);
+      if (!special) {
+        const t = norm(node.textContent);
+        if (t) { ensure(st.leading + st.gap); drawText(t, st.font, st.color, M, st.leading); y += st.gap; }
+        return;
+      }
+      for (const child of node.childNodes) await drawNode(child, depth + 1);
+      y += st.gap || 0;
+    };
+
     newPage();
-    put('学生答卷与答案对照', 'bold 44px ' + FONT, '#16212e'); y += 62;
-    const ex = detail.exam || examDetail?.exam || {};
-    const st = detail.student || {};
-    putWrapped('学生：' + (st.name || ''), '', '#16212e', true, 1);
-    putWrapped('试卷：' + [ex.categoryName, ex.volumeTitle, ex.testTitle].filter(Boolean).join(' › '), '', '#16212e', false, 2);
-    putWrapped('提交时间：' + (detail.attempt?.submittedAt ? new Date(detail.attempt.submittedAt).toLocaleString() : '—'), '', '#5c6b7d', false, 1);
-    putWrapped('得分：' + (document.getElementById('liveScore').textContent || '—')
-      + '    正确率：' + (document.getElementById('liveRate').textContent || '—')
-      + '    雅思阅读分数：' + (document.getElementById('liveBand').textContent || '—'), '', '#16212e', true, 2);
-    putWrapped('发布状态：' + (detail.attempt?.published ? '已发布给学生' : '未发布给学生'), '', '#5c6b7d', false, 1);
-    y += 10;
+    drawText('学生答卷与答案对照', 'bold 44px ' + FONT, '#16212e', M, 54); y += 10;
+    drawText('学生：' + (st.name || ''), 'bold 24px ' + FONT, '#16212e', M, 32);
+    drawText('试卷：' + [ex.categoryName, ex.volumeTitle, ex.testTitle].filter(Boolean).join(' › '), '22px ' + FONT, '#16212e', M, 30);
+    drawText('提交时间：' + (detail.attempt?.submittedAt ? new Date(detail.attempt.submittedAt).toLocaleString() : '—'), '19px ' + FONT, '#5c6b7d', M, 28);
+    drawText('得分：' + score + ' / ' + total + '    正确率：' + Math.round(score / (total || 1) * 100) + '%    雅思阅读分数：Band ' + band + ' / 9',
+      'bold 26px ' + FONT, '#006400', M, 36);
+    drawText('说明：每道题中，绿色为正确答案/答对，红色为答错的学生答案，红色答案后附正确答案。试卷按 Passage 顺序单栏排列。',
+      '17px ' + FONT, '#7b8898', M, 26);
+    y += 8;
     ctx.strokeStyle = '#c9d3dd'; ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke(); y += 26;
-    rows.forEach(r => {
-      ensure(420);
-      put('Q' + r.number + '   ' + (!r.answered ? '— 未作答' : (r.correctFlag ? '✔ 正确' : '✘ 错误')),
-        'bold 29px ' + FONT, !r.answered ? '#7b8898' : (r.correctFlag ? '#006400' : '#c0392b'));
-      y += 42;
-      putWrapped('题目：' + (r.prompt || '（无题干）'), '', '#4a5a6d', false, 8);
-      putWrapped('学生答案：' + (r.answered ? answerDisplay(r.student) : '（未作答）'), '', '#1769aa', true, 4);
-      putWrapped('正确答案：' + answerDisplay(r.correct), '', '#006400', true, 4);
-      y += 4;
-      ctx.strokeStyle = '#e6ebf0'; ctx.beginPath(); ctx.moveTo(M, y); ctx.lineTo(W - M, y); ctx.stroke(); y += 20;
-    });
-    putWrapped('说明：本 PDF 由批改页导出，学生答案与教师批改结果以本页为准。', '', '#7b8898', false, 2);
-    pages.push(cv);
+
+    for (const block of holder.children) { await drawNode(block); y += 18; }
+    if (y > 104) pages.push(cv);
+
     const blob = pdfBlobFromCanvases(pages);
-    const url = URL.createObjectURL(blob);
+    url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const safe = name => String(name || '').replace(/[\\/:*?"<>|]/g, '_').slice(0, 40);
     a.href = url;
     a.download = '答卷_' + safe(st.name || '学生') + '_' + safe(ex.testTitle || '') + '_' + new Date().toISOString().slice(0, 10) + '.pdf';
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30000);
-    notice('msg', ''); toast('已生成 PDF，共 ' + rows.length + ' 题');
-  } catch (e) { notice('msg', ''); toast('导出失败：' + e.message, true); }
+    notice('msg', ''); toast('已生成单栏答卷 PDF，共 ' + pages.length + ' 页');
+  } catch (e) {
+    notice('msg', ''); toast('导出失败：' + e.message, true);
+  } finally {
+    if (url) setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
 }
 async function reactivateAttempt(studentId, attemptId) {
   if (!selectedExam || !attemptId) return;
