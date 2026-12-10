@@ -760,6 +760,8 @@ WORD COUNT — CRITICAL: the exact word count is computed by the system and supp
 
 LANGUAGE RULE — IMPORTANT: write ALL analysis, comments, reasons, headlines and advice in SIMPLIFIED CHINESE. Only the student's quoted sentences, the rewritten English sentences, and the band-9 model essay may be in English. Never prefix Chinese text with labels like "中文：". Never write English commentary.
 
+JSON SAFETY — CRITICAL: this report MUST be valid JSON. NEVER put a literal double-quote character inside a JSON string value. When you quote a student sentence or any phrase inside a value, use single quotes ' ' or Chinese corner brackets 「」 instead of double quotes. Escape any unavoidable double quote as \\". Always close every string, array and object. Keep the JSON compact — do not add line breaks or commentary inside string values.
+
 Return STRICT JSON ONLY — no markdown code fences, no text before or after — using exactly this shape:
 {
   "band": 4.5,
@@ -863,14 +865,80 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
     return parseReport(text, wc, task.n);
   }
 
+  // The model sometimes emits a stray unescaped " inside a string value (e.g. it quotes a
+  // student sentence with straight quotes), raw control characters, or a truncated tail.
+  // Repair those before giving up so a single bad character does not waste the whole call.
+  function repairJsonText(s) {
+    const out = [];
+    let inString = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (!inString) {
+        out.push(ch);
+        if (ch === '"') inString = true;
+        continue;
+      }
+      if (ch === '\\') {
+        out.push(ch);
+        if (i + 1 < s.length) out.push(s[++i]);
+        continue;
+      }
+      if (ch === '"') {
+        let j = i + 1;
+        while (j < s.length && /\s/.test(s[j])) j++;
+        const nx = s[j];
+        // A genuine closing quote is followed by a JSON delimiter or end of input.
+        if (nx === undefined || nx === ',' || nx === '}' || nx === ']' || nx === ':') {
+          inString = false;
+          out.push(ch);
+        } else {
+          out.push('\\"'); // inner quote inside a value -> escape it
+        }
+        continue;
+      }
+      if (ch === '\n') { out.push('\\n'); continue; }
+      if (ch === '\r') { out.push('\\r'); continue; }
+      if (ch === '\t') { out.push('\\t'); continue; }
+      out.push(ch);
+    }
+    let fixed = out.join('');
+    // Auto-close unbalanced braces/brackets from a truncated generation.
+    let depth = 0, brackets = 0;
+    inString = false;
+    for (let i = 0; i < fixed.length; i++) {
+      const ch = fixed[i];
+      if (ch === '\\') { i++; continue; }
+      if (ch === '"') { inString = !inString; continue; }
+      if (inString) continue;
+      if (ch === '{') depth++;
+      else if (ch === '}') depth--;
+      else if (ch === '[') brackets++;
+      else if (ch === ']') brackets--;
+    }
+    if (inString) fixed += '"';
+    while (brackets > 0) { fixed += ']'; brackets--; }
+    while (depth > 0) { fixed += '}'; depth--; }
+    return fixed;
+  }
+
   function parseReport(txt, wordCount, taskNum) {
     let s = String(txt || '').trim();
     const fence = s.match(/^```(?:json)?\s*([\s\S]*?)```/i);
     if (fence) s = fence[1].trim();
     const a = s.indexOf('{'), b = s.lastIndexOf('}');
     if (a < 0 || b <= a) throw new Error('模型输出不是有效 JSON，请点「重新批改」重试。\n' + s.slice(0, 200));
+    let obj, firstErr;
     try {
-      const obj = JSON.parse(s.slice(a, b + 1));
+      obj = JSON.parse(s.slice(a, b + 1));
+    } catch (e) {
+      firstErr = e;
+      try {
+        obj = JSON.parse(repairJsonText(s.slice(a)));
+      } catch (_) {
+        throw new Error('报告解析失败（' + firstErr.message + '），请点「重新批改」重试。');
+      }
+    }
+    {
       // The model sometimes labels Chinese text with a "中文：" prefix — strip it everywhere.
       const strip = v => {
         if (typeof v === 'string') return v.replace(/^\s*中文\s*[:：]\s*/, '').trim();
@@ -887,7 +955,6 @@ ROADMAP RULES: output one object for EVERY integer target band from (floor(band)
       }
       return clean;
     }
-    catch (e) { throw new Error('报告解析失败（' + e.message + '），请点「重新批改」重试。'); }
   }
 
   function renderReport(r, task, model, savedAt) {
