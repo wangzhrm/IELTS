@@ -262,20 +262,10 @@
 <!-- ================= BANK STUDENT PICKER MODAL ================= -->
 <div id="bankStuModal" class="stu-modal hidden">
   <div class="stu-modal-box">
-    <div class="panel-head"><h2>选择学生（题库答题统计）</h2><button class="btn gray sm" id="bankStuModalClose">关闭 ✕</button></div>
-    <div class="desc" style="margin-bottom:14px">勾选学生后，每道题复选框后将显示该学生的「错次/做题次数」。</div>
+    <div class="panel-head"><h2>选择学生</h2><button class="btn gray sm" id="bankStuModalClose">关闭 ✕</button></div>
+    <div class="desc" style="margin-bottom:14px">勾选的学生既用于显示每道题的「错次/做题次数」，也是生成试卷时指定的作答学生（会出现在试卷右侧学生列表中）。</div>
     <div id="bankStuModalList"></div>
     <div style="margin-top:16px;text-align:right"><button class="btn" id="bankStuOk">确定</button></div>
-  </div>
-</div>
-
-<!-- ================= PAPER STUDENT PICKER MODAL ================= -->
-<div id="paperStuModal" class="stu-modal hidden">
-  <div class="stu-modal-box">
-    <div class="panel-head"><h2>指定作答学生</h2><button class="btn gray sm" id="paperStuModalClose">关闭 ✕</button></div>
-    <div class="desc" style="margin-bottom:14px">勾选的学生才会出现在这份试卷的「作答学生」列表中（含未提交、可看空白卷）；未勾选时只显示实际提交的学生。</div>
-    <div id="paperStuModalList"></div>
-    <div style="margin-top:16px;text-align:right"><button class="btn" id="paperStuOk">确定</button></div>
   </div>
 </div>
 
@@ -882,15 +872,14 @@ function editBankQuestion(row){
 
 /* ============================ QUESTION BANK (compose paper) ============================ */
 let BANK_SELECTED=new Set();
-let BANK_STU=new Set();          // 题库页选中的学生 id（仅用于答题统计）
-let PAPER_STU=new Set();         // 生成试卷时指定的作答学生 id
+let BANK_STU=new Set();          // 题库页选中的学生：既用于答题统计，也是生成试卷时指定的作答学生
 let BANK_QSTATS={};              // { studentId: { questionId: {wrong,total} } }
 async function renderBank(){
   $('main').innerHTML=`
-    <div class="page-head"><div><h2>题库</h2><div class="desc">先选择要查看的学生，再按知识点与题型筛选；每道题复选框后显示该学生的（错次/做题次）。勾选题目可组成试卷并生成访问链接。</div></div></div>
+    <div class="page-head"><div><h2>题库</h2><div class="desc">先点「选择学生」勾选学生（同时作为生成试卷的指定作答学生），再按知识点与题型筛选；每道题复选框后显示该学生的（错次/做题次）。勾选题目可组成试卷并生成访问链接。</div></div></div>
     <div class="card">
       <div class="toolbar">
-        <span class="muted small">查看学生：</span>
+        <span class="muted small">选择学生（统计 + 试卷作答学生）：</span>
         <button class="btn ghost sm" id="bankPickStu">选择学生</button>
         <span class="stu-selected" id="bankStuNames"></span>
       </div>
@@ -902,27 +891,19 @@ async function renderBank(){
       </div>
       <div id="bankTable"></div>
       <div class="divider"></div>
-      <div class="toolbar">
-        <span class="muted small">指定作答学生：</span>
-        <button class="btn ghost sm" id="paperPickStu">选择学生</button>
-        <span class="stu-selected" id="paperStuNames"></span>
-        <span class="muted small">（不勾选则试卷页只显示实际提交者）</span>
-      </div>
-      <div class="toolbar"><input id="paperTitle" placeholder="试卷标题，如：雅思语法周测 1" style="max-width:320px"><button class="btn" id="makePaper">生成试卷链接</button><span class="muted small" id="selCount"></span></div>
+      <div class="toolbar"><input id="paperTitle" placeholder="试卷标题，如：雅思语法周测 1" style="max-width:320px"><button class="btn" id="makePaper">生成试卷链接</button><span class="muted small" id="selCount"></span><span class="muted small">（上方勾选的学生即为该试卷的指定作答学生；不勾选则只显示实际提交者）</span></div>
       <div id="paperUrlBox"></div>
     </div>`;
   $('fPoint').onchange=loadBankTable;$('fType').onchange=loadBankTable;$('fRefresh').onclick=()=>{loadBankStats();loadBankTable()};
   $('makePaper').onclick=makePaper;
   $('bankPickStu').onclick=openBankStuModal;
-  $('paperPickStu').onclick=openPaperStuModal;
   BANK_SELECTED=BANK_PRESELECT?new Set(BANK_PRESELECT.ids):new Set();
   if(BANK_PRESELECT){
     if($('paperTitle'))$('paperTitle').value=BANK_PRESELECT.title;
-    if(Array.isArray(BANK_PRESELECT.studentIds))PAPER_STU=new Set(BANK_PRESELECT.studentIds.map(Number));
+    if(Array.isArray(BANK_PRESELECT.studentIds))BANK_STU=new Set(BANK_PRESELECT.studentIds.map(Number));
     BANK_PRESELECT=null;
   }
   renderBankStuNames();
-  renderPaperStuNames();
   await Promise.all([loadBankStats(),loadBankTable()]);
 }
 function renderBankStuNames(){
@@ -942,24 +923,6 @@ $('bankStuOk').onclick=async()=>{
   $('bankStuModal').classList.add('hidden');
   renderBankStuNames();
   await Promise.all([loadBankStats(),loadBankTable()]);
-};
-function renderPaperStuNames(){
-  const el=$('paperStuNames');if(!el)return;
-  const names=[...PAPER_STU].map(id=>{const s=STUDENTS.find(x=>String(x.id)===String(id));return s?(s.name||s.username):''}).filter(Boolean);
-  el.textContent=names.length?('已选：'+names.join(' / ')):'';
-}
-function openPaperStuModal(){
-  $('paperStuModalList').innerHTML=STUDENTS.length?STUDENTS.map(s=>`
-    <label class="stu-pick-item"><input type="checkbox" class="paperStuChk" value="${s.id}" ${PAPER_STU.has(Number(s.id))?'checked':''}> ${esc(s.name||s.username)}</label>
-  `).join(''):'<div class="muted">暂无学生，请先在「用户管理」添加学生账号。</div>';
-  $('paperStuModal').classList.remove('hidden');
-}
-$('paperStuModalClose').onclick=()=>$('paperStuModal').classList.add('hidden');
-$('paperStuModal').addEventListener('click',e=>{if(e.target===$('paperStuModal'))$('paperStuModal').classList.add('hidden')});
-$('paperStuOk').onclick=()=>{
-  PAPER_STU=new Set([...document.querySelectorAll('.paperStuChk:checked')].map(c=>Number(c.value)));
-  $('paperStuModal').classList.add('hidden');
-  renderPaperStuNames();
 };
 async function loadBankStats(){
   try{
@@ -1001,7 +964,7 @@ function updateSelCount(){if($('selCount'))$('selCount').textContent='已选 '+B
 async function makePaper(){
   if(!BANK_SELECTED.size)return toast('请先勾选题目');
   try{
-    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED],studentIds:[...PAPER_STU]});
+    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED],studentIds:[...BANK_STU]});
     const url=location.origin+location.pathname+'?paper='+encodeURIComponent(d.paper.code);
     $('paperUrlBox').innerHTML=`<div class="url-box"><input id="paperUrl" readonly value="${esc(url)}"><button class="btn sm" id="copyUrl">复制</button></div>
       <div class="muted small" style="margin-top:6px">学生打开此链接，用自己的账号密码登录后即可答题。试卷码：${esc(d.paper.code)}</div>`;
