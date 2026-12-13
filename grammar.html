@@ -120,6 +120,8 @@
   .grade-mark button{border:1px solid var(--line);background:#fff;padding:4px 12px;border-radius:7px;font-size:13px}
   .grade-mark button.yes.on{background:#dcfce7;border-color:#86efac;color:#14532d}
   .grade-mark button.no.on{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}
+  .grade-mark button.score{min-width:34px;padding:4px 8px}
+  .grade-mark button.score.on{background:#dbeafe;border-color:#93c5fd;color:#1e3a8a;font-weight:700}
   .badge.pending{background:#fef3c7;color:#92400e}
   .q-translate{width:100%;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;resize:vertical;font-family:inherit;box-sizing:border-box}
   .q-translate:focus{outline:none;border-color:var(--brand)}
@@ -510,7 +512,15 @@ async function renderPointDetail(id){
     <div class="card article" id="article"><div class="print-only" style="font-size:20px;font-weight:800;color:#1f2733;margin-bottom:14px">${esc(p.title)}</div>${p.content}</div>`;
   $('backPoints').onclick=()=>goto('points');
   $('goPractice').onclick=()=>renderPractice(id);
-  $('printPoint').onclick=()=>window.print();
+  $('printPoint').onclick=()=>{
+    // 让浏览器「另存为 PDF」默认文件名就是知识点名称
+    const oldTitle=document.title;
+    const restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore)};
+    window.addEventListener('afterprint',restore);
+    document.title=p.title;
+    window.print();
+    setTimeout(restore,1500);
+  };
   const edit=$('editPoint');
   if(edit) edit.onclick=()=>editPoint(p);
 }
@@ -1135,9 +1145,16 @@ function renderAttemptDetail(d){
   const Man=a.manual_scores||{}, CM=a.correct_map||{}, Ans=a.answers||{};
   const cards=qs.map((q,i)=>{
     const key=String(q.id);
-    const isManual=q.qtype==='correction'||q.qtype==='translation';
-    const val=Object.prototype.hasOwnProperty.call(Man,key)?Man[key]:CM[key];
-    const mv=(val===true||val===false)?val:null;
+    const isTranslation=q.qtype==='translation';
+    const isManual=q.qtype==='correction'||isTranslation;
+    const raw=Object.prototype.hasOwnProperty.call(Man,key)?Man[key]:CM[key];
+    const mv=(raw===true||raw===false)?raw:null;
+    let trScore=null; // 中译英：0–5 分
+    if(isTranslation){
+      if(raw===true)trScore=5;                 // 兼容旧数据与之前保存的 true/false
+      else if(raw===false)trScore=0;
+      else if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw)))trScore=Math.max(0,Math.min(5,Math.round(Number(raw))));
+    }
     const studentAns=Ans[key]!=null&&String(Ans[key]).trim()?String(Ans[key]):'（未作答）';
     const shownAns=String(q.answer||'').split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
     let body='';
@@ -1160,12 +1177,16 @@ function renderAttemptDetail(d){
       <div class="q-stem">${esc(q.stem)}</div>
       <div class="q-body">${body}</div>
       ${q.analysis?`<div class="gmeta" style="margin-top:10px">解析：${esc(q.analysis)}</div>`:''}
-      <div class="grade-mark">
+      ${isTranslation?`<div class="grade-mark">
+        <span class="gmeta">得分（满分 5 分）：</span>
+        ${[0,1,2,3,4,5].map(n=>`<button class="score ${trScore===n?'on':''}" data-v="${n}">${n} 分</button>`).join('')}
+        <span class="badge pending" style="margin-left:4px">需手动打分</span>
+      </div>`:`<div class="grade-mark">
         <span class="gmeta">判定：</span>
         <button class="yes ${mv===true?'on':''}" data-v="1">✓ 正确</button>
         <button class="no ${mv===false?'on':''}" data-v="0">✗ 错误</button>
         ${isManual?'<span class="badge pending" style="margin-left:4px">需手动批改</span>':'<span class="gmeta">（自动判定，可点击修正）</span>'}
-      </div>
+      </div>`}
     </div>`;
   }).join('');
   $('pwMain').innerHTML=`
@@ -1176,27 +1197,38 @@ function renderAttemptDetail(d){
       <button class="btn" id="saveGrade">保存批改</button>
       <button class="btn ghost sm" id="toggleAnswers">隐藏/显示答案</button>
       <span>得分：<b id="scoreNow">${a.score}</b> / ${a.total}</span>
-      <span class="muted small">改错题与翻译题需手动判定；选择/填空的自动判定可点击修正。</span>
+      <span class="muted small">中译英按 0–5 分打分（每题满分 5 分）；改错题按 ✓/✗ 批改；选择/填空的自动判定可点击修正。</span>
     </div>`;
   let answersShown=true;
   $('toggleAnswers').onclick=()=>{
     answersShown=!answersShown;
     $('gradeList').querySelectorAll('.gans,.opt.is-answer').forEach(el=>el.classList.toggle('hidden',!answersShown));
   };
+  const calcScore=()=>{
+    let n=0;
+    $('gradeList').querySelectorAll('.q-card').forEach(c=>{
+      const sc=c.querySelector('.grade-mark button.score.on');
+      if(sc)n+=Number(sc.dataset.v)||0;
+      else if(c.querySelector('.grade-mark button.yes.on'))n+=1;
+    });
+    return n;
+  };
   $('gradeList').querySelectorAll('.grade-mark button').forEach(b=>b.onclick=()=>{
     const card=b.closest('.q-card');
     card.querySelectorAll('.grade-mark button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on');
-    // 实时预估分数
-    let n=0;
-    $('gradeList').querySelectorAll('.q-card').forEach(c=>{if(c.querySelector('.grade-mark button.yes.on'))n++});
-    $('scoreNow').textContent=n;
+    $('scoreNow').textContent=calcScore(); // 实时预估总分
   });
   $('saveGrade').onclick=async()=>{
     const scores={};
+    let missing=false;
     $('gradeList').querySelectorAll('.q-card').forEach(card=>{
+      const sc=card.querySelector('.grade-mark button.score.on');
+      if(sc){scores[card.dataset.qid]=Number(sc.dataset.v);return;}
+      if(card.querySelector('.grade-mark button.score')){missing=true;return;}
       scores[card.dataset.qid]=!!card.querySelector('.grade-mark button.yes.on');
     });
+    if(missing)return toast('请先为每道中译英题选择 0–5 分');
     try{
       const r=await api('saveAttemptGrade',{id:a.id,scores});
       toast('已保存批改，得分 '+r.score+' / '+r.total);
