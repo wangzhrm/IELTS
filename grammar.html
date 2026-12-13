@@ -91,17 +91,22 @@
   .badge.expr{background:#ede9fe;color:#5b21b6;margin-left:6px}
   .group-title{font-size:14px;font-weight:700;color:var(--brand);margin:18px 2px 10px;padding-left:10px;border-left:3px solid var(--brand)}
   /* ---------- papers workspace ---------- */
-  .pw-toggle{margin-bottom:12px}
-  .pw-wrap{display:flex;gap:14px;align-items:flex-start}
-  .pw-left{display:flex;gap:12px;width:560px;flex:none}
-  .pw-col{width:270px;flex:none;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--shadow);max-height:72vh;overflow-y:auto}
+  .pw-drawer{position:fixed;left:0;top:132px;bottom:0;width:620px;z-index:60;background:#f8fafc;border-right:1px solid var(--line);box-shadow:6px 0 20px rgba(0,0,0,.12);transform:translateX(-100%);transition:transform .22s ease;padding:12px;display:flex;gap:12px}
+  .pw-drawer:hover,.pw-drawer.open{transform:translateX(0)}
+  .pw-drawer::after{content:'试卷菜单 ›';position:absolute;right:-30px;top:calc(50% - 64px);width:30px;height:128px;background:var(--brand);color:#fff;border-radius:0 7px 7px 0;writing-mode:vertical-rl;display:flex;align-items:center;justify-content:center;font-size:12px;letter-spacing:2px;cursor:pointer}
+  .pw-col{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--shadow);height:calc(100% - 24px);overflow-y:auto}
   .pw-col h4{margin:2px 0 10px;font-size:13px;color:var(--muted);font-weight:700}
   .pw-item{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:#fafbff}
   .pw-item.on{border-color:var(--brand);background:#eff6ff}
   .pw-item .pw-name{font-weight:700;font-size:14px;margin-bottom:4px;word-break:break-word}
   .pw-item .pw-meta{font-size:12px;color:var(--muted);margin-bottom:8px}
   .pw-btns{display:flex;gap:6px;flex-wrap:wrap}
-  .pw-main{flex:1;min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:var(--shadow);min-height:300px}
+  .pw-main{width:100%;min-width:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 26px;box-shadow:var(--shadow);min-height:420px;box-sizing:border-box}
+  .pw-blank-tip{border:1px dashed var(--line);background:#fafbfc;border-radius:10px;padding:10px 14px;margin-bottom:16px;color:var(--muted);font-size:13px}
+  .pw-score-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-top:1px solid var(--line);margin-top:8px}
+  .pw-score-row input{width:80px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;font-size:14px}
+  .opt.is-picked{border-color:var(--brand);background:#eff6ff}
+  .opt.is-picked::after{content:' ← 学生选择';color:var(--brand);font-size:12px;font-weight:700}
   .pw-stu{width:100%;text-align:left;border:1px solid var(--line);border-radius:9px;padding:9px 11px;margin-bottom:8px;background:#fff;font-size:13px;transition:.12s}
   .pw-stu:hover{background:#f9fafb;border-color:#bfdbfe}
   .pw-stu.on{background:#eff6ff;border-color:var(--brand)}
@@ -183,7 +188,7 @@
   /* ---------- print / save PDF ---------- */
   @media print{
     body{background:#fff}
-    header,.modebar,#grayDot,#toast,.overlay,.stu-modal,.pw-toggle,.no-print{display:none!important}
+    header,.modebar,#grayDot,#toast,.overlay,.stu-modal,.pw-drawer,.no-print{display:none!important}
     main{max-width:none;padding:0;margin:0}
     .page-head{display:none}
     .print-only{display:block!important}
@@ -965,20 +970,15 @@ function fmtDur(sec){
 }
 async function renderPapers(){
   $('main').innerHTML=`<div class="page-head"><div><h2>试卷管理</h2>
-      <div class="desc">左侧菜单第一列列出所有试卷（URL / 删除 / 复制），点击试卷后第二列显示学生答卷，点击答卷可查看并批改。</div></div>
-      <button class="btn ghost sm pw-toggle" id="pwToggle">隐藏试卷菜单</button></div>
-    <div class="pw-wrap" id="pwWrap">
-      <div class="pw-left">
-        <div class="pw-col" id="pwPaperCol"><h4>① 已生成试卷</h4><div id="pwPapers"></div></div>
-        <div class="pw-col" id="pwAttemptCol"><h4>② 学生答卷</h4><div id="pwAttempts"><div class="muted small">请先从左侧选择一个试卷。</div></div></div>
-      </div>
-      <div class="pw-main" id="pwMain"><div class="muted">选择一个学生的答卷以查看与批改。</div></div>
-    </div>`;
-  $('pwToggle').onclick=()=>{
-    const left=$('pwWrap').querySelector('.pw-left');
-    const hidden=left.classList.toggle('hidden');
-    $('pwToggle').textContent=hidden?'显示试卷菜单':'隐藏试卷菜单';
-  };
+      <div class="desc">鼠标移到页面左侧边缘会滑出试卷菜单：第一列是已生成试卷（URL / 删除 / 复制），第二列是作答学生。点击学生后在右侧查看完整试卷并批改。</div></div></div>
+    <div class="pw-drawer" id="pwDrawer">
+      <div class="pw-col"><h4>① 已生成试卷</h4><div id="pwPapers"></div></div>
+      <div class="pw-col"><h4>② 作答学生</h4><div id="pwAttempts"><div class="muted small">请先选择一个试卷。</div></div></div>
+    </div>
+    <div class="pw-main" id="pwMain"><div class="muted">从左侧菜单选择一份试卷，再点击学生姓名查看试卷。</div></div>`;
+  // 抽屉贴在顶栏下方（顶栏高度随模式条显隐变化），移入展开、移出自动收起
+  const hdr=document.querySelector('header');
+  if(hdr)$('pwDrawer').style.top=hdr.offsetHeight+'px';
   try{
     const d=await api('listPapersWithAttempts');
     PAPERS_DATA=d.papers||[];
@@ -1028,17 +1028,29 @@ function selectPaper(id){
   renderPaperColumn();
   const p=PAPERS_DATA.find(x=>x.id===id);if(!p)return;
   const box=$('pwAttempts');
+  // 该试卷所有学生：以已提交答卷者为准，并补上全体学生中尚未提交的
   const list=p.attempts||[];
-  box.innerHTML='<h4>② 学生答卷</h4>'+(list.length?list.map(a=>{
+  const rows=list.map(a=>({name:a.student_name||('学生 '+a.student_id),a}));
+  const submittedIds=new Set(list.map(a=>String(a.student_id)));
+  (STUDENTS||[]).forEach(s=>{
+    if(!submittedIds.has(String(s.id)))rows.push({name:s.name||s.username,a:null});
+  });
+  box.innerHTML='<h4>② 作答学生</h4>'+(rows.length?rows.map((r,idx)=>{
+    if(!r.a)return `<button class="pw-stu" data-stu="${esc(r.name)}" data-paper="${p.id}">
+      <span class="t">${esc(r.name)}</span><span class="badge" style="margin-left:6px;background:#f3f4f6;color:#6b7280">未提交</span>
+      <div class="m">尚未作答 · 点击查看空白试卷</div>
+    </button>`;
+    const a=r.a;
     const scoreTxt=a.graded?`${a.score} / ${a.total} 分`:'待批改';
     return `<button class="pw-stu" data-aid="${a.id}">
-      <span class="t">${esc(a.student_name||('学生 '+a.student_id))}</span>
+      <span class="t">${esc(r.name)}</span>
       ${a.graded?'<span class="badge" style="margin-left:6px">已批改</span>':'<span class="badge pending" style="margin-left:6px">待批改</span>'}
       <div class="m">提交：${esc(new Date(a.created_at).toLocaleString('zh-CN'))} · 用时：${fmtDur(a.duration_sec)} · ${scoreTxt}</div>
     </button>`;
-  }).join(''):'<div class="muted small">该试卷还没有学生提交答卷。学生打开 URL 登录后答题即可出现在这里。</div>');
-  box.querySelectorAll('.pw-stu').forEach(b=>b.onclick=()=>openAttempt(Number(b.dataset.aid)));
-  $('pwMain').innerHTML='<div class="muted">选择一个学生的答卷以查看与批改。</div>';
+  }).join(''):'<div class="muted small">还没有学生作答。学生打开 URL 登录后答题即会出现在这里。</div>');
+  box.querySelectorAll('.pw-stu[data-aid]').forEach(b=>b.onclick=()=>openAttempt(Number(b.dataset.aid)));
+  box.querySelectorAll('.pw-stu[data-stu]').forEach(b=>b.onclick=()=>openBlankPaper(Number(b.dataset.paper),b.dataset.stu));
+  $('pwMain').innerHTML='<div class="muted">点击左侧学生姓名，查看完整试卷。</div>';
 }
 async function openAttempt(id){
   try{
@@ -1048,51 +1060,98 @@ async function openAttempt(id){
     renderAttemptDetail(d);
   }catch(e){toast(e.message)}
 }
+/* 学生尚未提交：显示该试卷的空白卷（仅题目与空答题框） */
+async function openBlankPaper(paperId,stuName){
+  try{
+    const p=PAPERS_DATA.find(x=>x.id===paperId);if(!p)return;
+    const d=await api('getPaper',{code:p.code});
+    $('pwAttempts').querySelectorAll('.pw-stu').forEach(b=>b.classList.remove('on'));
+    const qs=d.questions||[];
+    const cards=qs.length?qs.map((q,i)=>blankPaperCard(q,i)).join(''):'<div class="muted">该试卷暂无题目</div>';
+    $('pwMain').innerHTML=`<div class="pw-blank-tip">学生「${esc(stuName)}」尚未提交答卷。下面是空白试卷，仅用于预览题目；学生提交后可在此查看其作答并批改。</div>
+      <div class="page-head" style="margin-bottom:14px"><div><h3 style="margin:0">${esc(d.paper.title)}</h3>
+        <div class="desc">空白试卷 · 共 ${qs.length} 题 · 作答人：${esc(stuName)}</div></div></div>${cards}`;
+  }catch(e){toast(e.message)}
+}
+function blankPaperCard(q,i){
+  let body='';
+  if(q.qtype==='choice'){
+    body=(Array.isArray(q.options)?q.options:[]).map(o=>`<div class="opt">${esc(o)}</div>`).join('');
+  }else if(q.qtype==='translation'){
+    body=`<textarea class="q-translate" disabled rows="2" placeholder="请把上面的中文翻译成英文……"></textarea>`;
+  }else{
+    body=`<input class="q-fill" disabled placeholder="${q.qtype==='correction'?'请输入修改后的正确句子':'请输入答案'}">`;
+  }
+  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':q.qtype==='translation'?'中译英':'改错题';
+  return `<div class="q-card"><div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge">${badge}</span></div>
+    <div class="q-stem">${esc(q.stem)}</div><div class="q-body">${body}</div></div>`;
+}
 function renderAttemptDetail(d){
-  const a=d.attempt, qs=d.questions;
-  const autoQ=new Set(qs.filter(q=>q.qtype==='choice'||q.qtype==='fill').map(q=>String(q.id)));
-  const Man=a.manual_scores||{}, CM=a.correct_map||{};
-  const rows=qs.map(q=>{
+  const a=d.attempt, qs=d.questions||[];
+  const Man=a.manual_scores||{}, CM=a.correct_map||{}, Ans=a.answers||{};
+  const cards=qs.map((q,i)=>{
     const key=String(q.id);
-    const ans=a.answers[key]!=null?a.answers[key]:'（未作答）';
     const isManual=q.qtype==='correction'||q.qtype==='translation';
     const val=Object.prototype.hasOwnProperty.call(Man,key)?Man[key]:CM[key];
-    const mark=(v)=>v===true||v===false?v:null;
-    const mv=mark(val);
-    return `<div class="grade-row" data-qid="${key}">
-      <div class="gmeta">${esc(q.pointTitle||'')} · ${qtypeLabel(q.qtype)} ${isManual?'· <span class="badge pending">需手动批改</span>':''}</div>
-      <div class="gstem">${esc(q.stem)}</div>
-      <div class="gans"><b>学生答案：</b>${esc(ans)}</div>
-      <div class="gans"><b>参考答案：</b>${esc(q.answer)}</div>
-      ${q.analysis?`<div class="gmeta">解析：${esc(q.analysis)}</div>`:''}
+    const mv=(val===true||val===false)?val:null;
+    const studentAns=Ans[key]!=null&&String(Ans[key]).trim()?String(Ans[key]):'（未作答）';
+    const shownAns=String(q.answer||'').split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
+    let body='';
+    if(q.qtype==='choice'){
+      body=(Array.isArray(q.options)?q.options:[]).map(o=>{
+        const letter=String(o).trim().charAt(0).toUpperCase();
+        const picked=studentAns.toUpperCase().startsWith(letter);
+        const isAnswer=String(q.answer||'').trim().toUpperCase().startsWith(letter);
+        return `<div class="opt ${picked?'is-picked':''} ${isAnswer?'is-answer':''}">${esc(o)}</div>`;
+      }).join('');
+    }else{
+      body=`<div class="gans"><b>学生答案：</b>${esc(studentAns)}</div>
+        <div class="gans"><b>参考答案：</b>${shownAns}</div>`;
+    }
+    const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':q.qtype==='translation'?'中译英':'改错题';
+    const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':q.qtype==='translation'?'expr':'correction';
+    return `<div class="q-card" data-qid="${key}">
+      <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span>
+        <span class="muted small" style="margin-left:auto">${esc(q.pointTitle||'')}</span></div>
+      <div class="q-stem">${esc(q.stem)}</div>
+      <div class="q-body">${body}</div>
+      ${q.analysis?`<div class="gmeta" style="margin-top:10px">解析：${esc(q.analysis)}</div>`:''}
       <div class="grade-mark">
         <span class="gmeta">判定：</span>
         <button class="yes ${mv===true?'on':''}" data-v="1">✓ 正确</button>
         <button class="no ${mv===false?'on':''}" data-v="0">✗ 错误</button>
-        ${!isManual?'<span class="gmeta">（自动判定，可点击修正）</span>':''}
+        ${isManual?'<span class="badge pending" style="margin-left:4px">需手动批改</span>':'<span class="gmeta">（自动判定，可点击修正）</span>'}
       </div>
     </div>`;
   }).join('');
   $('pwMain').innerHTML=`
-    <div class="page-head" style="margin-bottom:12px"><div><h3 style="margin:0">答卷批改 · ${esc(a.student_name||'学生')}</h3>
-      <div class="desc">提交：${esc(new Date(a.created_at).toLocaleString('zh-CN'))} · 用时：${fmtDur(a.duration_sec)} · ${a.graded?'已批改':'待批改'}</div></div></div>
-    <div id="gradeList">${rows}</div>
-    <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+    <div class="page-head" style="margin-bottom:14px"><div><h3 style="margin:0">${esc(d.paper.title)} · ${esc(a.student_name||'学生')}</h3>
+      <div class="desc">提交：${esc(new Date(a.created_at).toLocaleString('zh-CN'))} · 用时：${fmtDur(a.duration_sec)} · ${a.graded?'已批改':'待批改'} · 共 ${qs.length} 题</div></div></div>
+    <div id="gradeList">${cards}</div>
+    <div class="pw-score-row">
       <button class="btn" id="saveGrade">保存批改</button>
-      <span class="muted small">当前自动分：${a.score} / ${a.total}。改错题与翻译题需手动判定；选择/填空的自动判定可修正。</span>
+      <button class="btn ghost sm" id="toggleAnswers">隐藏/显示答案</button>
+      <span>得分：<b id="scoreNow">${a.score}</b> / ${a.total}</span>
+      <span class="muted small">改错题与翻译题需手动判定；选择/填空的自动判定可点击修正。</span>
     </div>`;
+  let answersShown=true;
+  $('toggleAnswers').onclick=()=>{
+    answersShown=!answersShown;
+    $('gradeList').querySelectorAll('.gans,.opt.is-answer').forEach(el=>el.classList.toggle('hidden',!answersShown));
+  };
   $('gradeList').querySelectorAll('.grade-mark button').forEach(b=>b.onclick=()=>{
-    const row=b.closest('.grade-row');
-    row.querySelectorAll('.grade-mark button').forEach(x=>x.classList.remove('on'));
+    const card=b.closest('.q-card');
+    card.querySelectorAll('.grade-mark button').forEach(x=>x.classList.remove('on'));
     b.classList.add('on');
+    // 实时预估分数
+    let n=0;
+    $('gradeList').querySelectorAll('.q-card').forEach(c=>{if(c.querySelector('.grade-mark button.yes.on'))n++});
+    $('scoreNow').textContent=n;
   });
   $('saveGrade').onclick=async()=>{
     const scores={};
-    $('gradeList').querySelectorAll('.grade-row').forEach(row=>{
-      const key=row.dataset.qid;
-      const yes=row.querySelector('.grade-mark button.yes');
-      if(yes.classList.contains('on'))scores[key]=true;
-      else scores[key]=false;
+    $('gradeList').querySelectorAll('.q-card').forEach(card=>{
+      scores[card.dataset.qid]=!!card.querySelector('.grade-mark button.yes.on');
     });
     try{
       const r=await api('saveAttemptGrade',{id:a.id,scores});
