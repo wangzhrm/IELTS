@@ -874,6 +874,20 @@ function editBankQuestion(row){
 let BANK_SELECTED=new Set();
 let BANK_STU=new Set();          // 题库页选中的学生：既用于答题统计，也是生成试卷时指定的作答学生
 let BANK_QSTATS={};              // { studentId: { questionId: {wrong,total} } }
+function todayYMD(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function defaultPaperTitle(){
+  const sel=$('fPoint');
+  const point=(sel&&sel.value&&sel.selectedIndex>=0)?sel.options[sel.selectedIndex].text:'综合练习';
+  return point+todayYMD();
+}
+function syncPaperTitle(force){
+  const el=$('paperTitle');if(!el)return;
+  const v=el.value.trim();
+  if(force||!v||/-\d{2}-\d{2}$/.test(v))el.value=defaultPaperTitle();
+}
 async function renderBank(){
   $('main').innerHTML=`
     <div class="page-head"><div><h2>题库</h2><div class="desc">先点「选择学生」勾选学生（同时作为生成试卷的指定作答学生），再按知识点与题型筛选；每道题复选框后显示该学生的（错次/做题次）。勾选题目可组成试卷并生成访问链接。</div></div></div>
@@ -894,15 +908,18 @@ async function renderBank(){
       <div class="toolbar"><input id="paperTitle" placeholder="试卷标题，如：雅思语法周测 1" style="max-width:320px"><button class="btn" id="makePaper">生成试卷链接</button><span class="muted small" id="selCount"></span><span class="muted small">（上方勾选的学生即为该试卷的指定作答学生；不勾选则只显示实际提交者）</span></div>
       <div id="paperUrlBox"></div>
     </div>`;
-  $('fPoint').onchange=loadBankTable;$('fType').onchange=loadBankTable;$('fRefresh').onclick=()=>{loadBankStats();loadBankTable()};
+  $('fPoint').onchange=()=>{syncPaperTitle();loadBankTable()};
+  $('fType').onchange=loadBankTable;$('fRefresh').onclick=()=>{loadBankStats();loadBankTable()};
   $('makePaper').onclick=makePaper;
   $('bankPickStu').onclick=openBankStuModal;
+  let presetTitle=false;
   BANK_SELECTED=BANK_PRESELECT?new Set(BANK_PRESELECT.ids):new Set();
   if(BANK_PRESELECT){
-    if($('paperTitle'))$('paperTitle').value=BANK_PRESELECT.title;
+    if($('paperTitle')&&BANK_PRESELECT.title){$('paperTitle').value=BANK_PRESELECT.title;presetTitle=true}
     if(Array.isArray(BANK_PRESELECT.studentIds))BANK_STU=new Set(BANK_PRESELECT.studentIds.map(Number));
     BANK_PRESELECT=null;
   }
+  if(!presetTitle)syncPaperTitle(true);
   renderBankStuNames();
   await Promise.all([loadBankStats(),loadBankTable()]);
 }
@@ -964,7 +981,7 @@ function updateSelCount(){if($('selCount'))$('selCount').textContent='已选 '+B
 async function makePaper(){
   if(!BANK_SELECTED.size)return toast('请先勾选题目');
   try{
-    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED],studentIds:[...BANK_STU]});
+    const d=await api('createPaper',{title:$('paperTitle').value.trim()||defaultPaperTitle(),questionIds:[...BANK_SELECTED],studentIds:[...BANK_STU]});
     const url=location.origin+location.pathname+'?paper='+encodeURIComponent(d.paper.code);
     $('paperUrlBox').innerHTML=`<div class="url-box"><input id="paperUrl" readonly value="${esc(url)}"><button class="btn sm" id="copyUrl">复制</button></div>
       <div class="muted small" style="margin-top:6px">学生打开此链接，用自己的账号密码登录后即可答题。试卷码：${esc(d.paper.code)}</div>`;
@@ -1011,6 +1028,7 @@ function renderPaperColumn(){
       <div class="pw-meta">${n} 题 · ${esc(p.created_by)} · ${esc(new Date(p.created_at).toLocaleString('zh-CN'))}</div>
       <div class="pw-btns">
         <button class="btn ghost sm pUrl" data-code="${esc(p.code)}">URL</button>
+        <button class="btn ghost sm pRename" data-pid="${p.id}">重命名</button>
         <button class="btn red sm pDel" data-pid="${p.id}" data-title="${esc(p.title)}">删除</button>
         <button class="btn gray sm pDup" data-pid="${p.id}">复制</button>
       </div></div>`;
@@ -1026,6 +1044,23 @@ function renderPaperColumn(){
     try{
       await api('deletePaper',{id:Number(b.dataset.pid)});
       toast('已删除');CUR_PAPER_ID=null;CUR_ATTEMPT=null;renderPapers();
+    }catch(e){toast(e.message)}
+  });
+  box.querySelectorAll('.pRename').forEach(b=>b.onclick=async()=>{
+    const id=Number(b.dataset.pid);
+    const p=PAPERS_DATA.find(x=>x.id===id);if(!p)return;
+    const input=prompt('修改试卷名称：',p.title);
+    if(input===null)return;
+    const title=input.trim();
+    if(!title)return toast('试卷名称不能为空');
+    if(title===p.title)return;
+    try{
+      await api('renamePaper',{id,title});
+      p.title=title;
+      renderPaperColumn();
+      const h=$('pwMain').querySelector('h3');
+      if(h&&CUR_ATTEMPT){const parts=h.textContent.split(' · ');h.textContent=title+' · '+(parts.slice(1).join(' · ')||'');}
+      toast('已重命名');
     }catch(e){toast(e.message)}
   });
   box.querySelectorAll('.pDup').forEach(b=>b.onclick=()=>duplicatePaper(Number(b.dataset.pid)));
