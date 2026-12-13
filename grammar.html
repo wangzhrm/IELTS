@@ -607,7 +607,8 @@ $('genBtn').onclick=async()=>{
     AI_DRAFT=d.questions||[];
     if(!AI_DRAFT.length)throw new Error('AI 未返回题目，请重试');
     renderAIDraft();
-    toast('已生成 '+AI_DRAFT.length+' 题，请审阅');
+    const refHint=d.existingCount?('　已参考并避开题库中 '+d.existingCount+' 道已有题目'):'';
+    toast('已生成 '+AI_DRAFT.length+' 题，请审阅'+refHint);
   }catch(e){$('aiList').innerHTML='<div class="q-feedback bad">'+esc(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent='AI 生成 10 题'}
 };
