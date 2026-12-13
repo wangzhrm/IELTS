@@ -87,6 +87,10 @@
   .badge{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;background:#eff6ff;color:var(--brand)}
   .badge.fill{background:#fef3c7;color:#92400e}
   .badge.correction{background:#dcfce7;color:#166534}
+  .badge.expr{background:#ede9fe;color:#5b21b6;margin-left:6px}
+  .group-title{font-size:14px;font-weight:700;color:var(--brand);margin:18px 2px 10px;padding-left:10px;border-left:3px solid var(--brand)}
+  .q-translate{width:100%;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:14px;resize:vertical;font-family:inherit;box-sizing:border-box}
+  .q-translate:focus{outline:none;border-color:var(--brand)}
   .q-idx{color:var(--muted);font-size:13px;font-weight:600}
   .q-stem{font-size:15px;margin-bottom:12px;white-space:pre-wrap;word-break:break-word}
   .opt{display:block;padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer;transition:.12s}
@@ -237,7 +241,7 @@
         <select id="aiPoint"></select>
         <button class="btn sm" id="genBtn">AI 生成 10 题</button>
       </div>
-      <p class="muted small">AI 会读取所选知识点的讲解内容，生成选择题 / 填空题 / 改错题各若干。请先审阅，再点击「收入题库」保存到数据库。</p>
+      <p class="muted small" id="aiHelp">AI 会读取所选知识点的讲解内容与题库中已有题目，生成不重复的新题。请先审阅，再点击「收入题库」保存到数据库。</p>
       <div id="aiList"></div>
       <button class="btn block" id="saveAI">收入题库（保存勾选题目）</button>
     </div>
@@ -387,24 +391,32 @@ $('modeTeacher').onclick=async()=>{MODE='teacher';syncModeUI();await updateMode(
 $('modeStudent').onclick=async()=>{MODE='student';syncModeUI();await updateMode()};
 
 /* ============================ POINTS HOME ============================ */
-function renderPoints(){
-  $('main').innerHTML=`
-    <div class="page-head">
-      <div><h2>雅思写作语法知识点</h2><div class="desc">按中国学生最常犯错、最易导致写作失分的顺序排列。点击知识点查看讲解，点击「练习」从题库抽题训练。</div></div>
-    </div>
-    <div id="ptList"></div>`;
-  $('ptList').innerHTML=POINTS.map(p=>`
-    <div class="pt-row">
+function isExprId(id){return String(id||'').startsWith('expr-')}
+function qtypeLabel(t){return t==='choice'?'选择题':t==='fill'?'填空题':t==='translation'?'中译英':t==='correction'?'改错题':String(t||'')}
+function pointRow(p){
+  return `<div class="pt-row">
       <div class="pt-num">${p.sort_order}</div>
       <div class="pt-main" data-id="${esc(p.id)}">
-        <h3>${esc(p.title)}</h3>
+        <h3>${esc(p.title)}${isExprId(p.id)?' <span class="badge expr">中译英</span>':''}</h3>
         <p>${esc(p.summary)}</p>
       </div>
       <div class="pt-actions">
         <button class="btn ghost sm" data-detail="${esc(p.id)}">查看讲解</button>
         <button class="btn sm" data-practice="${esc(p.id)}">练习 →</button>
       </div>
-    </div>`).join('');
+    </div>`;
+}
+function renderPoints(){
+  const grammar=POINTS.filter(p=>!isExprId(p.id));
+  const expr=POINTS.filter(p=>isExprId(p.id));
+  $('main').innerHTML=`
+    <div class="page-head">
+      <div><h2>雅思写作知识点与实用表达</h2><div class="desc">第一部分按中国学生最常犯错、最易导致失分的顺序排列；第二部分是雅思写作高频实用表达法，配以中译英翻译训练。</div></div>
+    </div>
+    <div id="ptList"></div>`;
+  let html='<div class="group-title">一、语法纠错重点（最易失分优先）</div>'+grammar.map(pointRow).join('');
+  if(expr.length) html+='<div class="group-title">二、实用表达法（中译英训练，从最常见开始）</div>'+expr.map(pointRow).join('');
+  $('ptList').innerHTML=html;
   $('ptList').querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>renderPointDetail(b.dataset.detail));
   $('ptList').querySelectorAll('[data-practice]').forEach(b=>b.onclick=()=>renderPractice(b.dataset.practice));
   $('ptList').querySelectorAll('.pt-main').forEach(b=>b.onclick=()=>renderPointDetail(b.dataset.id));
@@ -489,20 +501,25 @@ async function renderPractice(pointId){
   }
 }
 function quizCard(q,i){
-  let body='';
+  let body='', hint='';
   if(q.qtype==='choice'){
     body=(Array.isArray(q.options)?q.options:[]).map((o,k)=>{
       const letter=String(o).trim().charAt(0);
       return `<label class="opt" data-opt="${i}-${esc(letter)}"><input type="radio" name="q_${q.id}" value="${esc(letter)}"> ${esc(o)}</label>`;
     }).join('');
+  }else if(q.qtype==='translation'){
+    body=`<textarea class="q-translate" data-ans="${q.id}" placeholder="请把上面的中文翻译成英文……" rows="2"></textarea>`+
+      (PRAC_MODE==='student'?`<div style="margin-top:8px"><button class="btn sm q-submit-one">提交判定</button></div>`:'');
+    hint='<div class="muted small" style="margin:-4px 0 10px">请将中文句子翻译成地道英文。</div>';
   }else{
     body=`<input class="q-fill" data-ans="${q.id}" placeholder="${q.qtype==='correction'?'请输入修改后的正确句子':'请输入答案'}">`;
   }
-  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':'改错题';
-  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':'correction';
+  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':q.qtype==='translation'?'中译英':'改错题';
+  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':q.qtype==='translation'?'expr':'correction';
   return `<div class="q-card" data-qid="${q.id}" data-answer="${esc(q.answer)}" data-analysis="${esc(q.analysis)}" data-qtype="${q.qtype}">
     <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span></div>
     <div class="q-stem">${esc(q.stem)}</div>
+    ${hint}
     <div class="q-body">${body}</div>
     <div class="q-fb"></div>
   </div>`;
@@ -518,7 +535,9 @@ function revealAllAnswers(){
       });
     }else{
       const fb=card.querySelector('.q-fb');
-      fb.innerHTML=`正确答案：<b>${esc(answer)}</b>`;
+      const label=qtype==='translation'?'参考答案':'正确答案';
+      const shown=String(answer).split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
+      fb.innerHTML=`${label}：<b>${shown}</b>`;
       fb.className='q-feedback ok';
     }
     let sol=card.querySelector('.q-solution');
@@ -537,6 +556,10 @@ async function submitOneAnswer(card){
     const el=card.querySelector('input[type=radio]:checked');
     if(!el){toast('请先选择一项');return}
     answer=el.value;
+  }else if(qtype==='translation'){
+    const el=card.querySelector('textarea.q-translate');
+    if(!el||!el.value.trim()){toast('请写出英文译文');return}
+    answer=el.value.trim();
   }else{
     const el=card.querySelector('input.q-fill');
     if(!el||!el.value.trim()){toast('请输入答案');return}
@@ -547,7 +570,9 @@ async function submitOneAnswer(card){
     const d=await api('gradeAnswer',{questionId:qid,answer});
     const fb=card.querySelector('.q-fb');
     fb.className='q-feedback '+(d.correct?'ok':'bad');
-    fb.innerHTML=(d.correct?'✓ 正确':'✗ 错误')+`　正确答案：${esc(d.answer)}`+(d.analysis?'<br>解析：'+esc(d.analysis):'')+
+    const label=qtype==='translation'?'参考答案':'正确答案';
+    const shown=String(d.answer||'').split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
+    fb.innerHTML=(d.correct?'✓ 正确':'✗ 错误')+`　${label}：<b>${shown}</b>`+(qtype==='translation'?`<br>你的译文：${esc(answer)}`:'')+(d.analysis?'<br>解析：'+esc(d.analysis):'')+
       (d.attributed?`<br><span class="muted small">已计入 ${d.attributed} 名学生</span>`:'');
     if(qtype==='choice'){
       const letter=String(d.answer).trim().charAt(0).toUpperCase();
@@ -558,20 +583,31 @@ async function submitOneAnswer(card){
       });
       card.querySelectorAll('input[type=radio]').forEach(x=>x.disabled=true);
     }else{
-      const inp=card.querySelector('input.q-fill');if(inp)inp.disabled=true;
+      const inp=card.querySelector('input.q-fill, textarea.q-translate');if(inp)inp.disabled=true;
+      const btn=card.querySelector('.q-submit-one');if(btn)btn.remove();
     }
   }catch(e){card.dataset.locked='';toast(e.message)}
 }
-/* 学生模式事件绑定：点选即判 / 输入框回车判定 */
+/* 学生模式事件绑定：点选即判 / 输入框回车判定 / 翻译题按钮或 Ctrl+Enter */
 document.addEventListener('change',e=>{
   if(PRAC_MODE!=='student')return;
   if(e.target && e.target.matches('#quizList input[type=radio]')){
     const card=e.target.closest('.q-card');if(card)submitOneAnswer(card);
   }
 });
+document.addEventListener('click',e=>{
+  if(PRAC_MODE!=='student')return;
+  if(e.target && e.target.matches('#quizList .q-submit-one')){
+    const card=e.target.closest('.q-card');if(card)submitOneAnswer(card);
+  }
+});
 document.addEventListener('keydown',e=>{
-  if(PRAC_MODE!=='student'||e.key!=='Enter')return;
-  if(e.target && e.target.matches('#quizList input.q-fill')){
+  if(PRAC_MODE!=='student')return;
+  if(e.key==='Enter' && e.target && e.target.matches('#quizList input.q-fill')){
+    const card=e.target.closest('.q-card');if(card)submitOneAnswer(card);
+  }
+  if(e.key==='Enter' && (e.ctrlKey||e.metaKey) && e.target && e.target.matches('#quizList textarea.q-translate')){
+    e.preventDefault();
     const card=e.target.closest('.q-card');if(card)submitOneAnswer(card);
   }
 });
@@ -594,9 +630,18 @@ function openPanel(tab){
   $('aiPoint').innerHTML=opts;$('bankPointPanel').innerHTML=opts;
   const target=CURRENT_POINT||(POINTS[0]&&POINTS[0].id);
   if(target){$('aiPoint').value=target;$('bankPointPanel').value=target}
-  $('aiPoint').onchange=()=>{$('bankPointPanel').value=$('aiPoint').value;loadPanelBank()};
-  $('bankPointPanel').onchange=()=>{$('aiPoint').value=$('bankPointPanel').value;loadPanelBank()};
+  syncAIMode();
+  $('aiPoint').onchange=()=>{$('bankPointPanel').value=$('aiPoint').value;syncAIMode();loadPanelBank()};
+  $('bankPointPanel').onchange=()=>{$('aiPoint').value=$('bankPointPanel').value;syncAIMode();loadPanelBank()};
   loadPanelBank();
+}
+/* 表达法知识点生成中译英翻译题，语法知识点生成三种题型 */
+function syncAIMode(){
+  const expr=isExprId($('aiPoint').value);
+  $('genBtn').textContent=expr?'AI 生成 5 题（中译英）':'AI 生成 10 题';
+  $('aiHelp').textContent=expr
+    ?'该知识点为实用表达法：AI 会读取讲解与题库已有中文句子，生成 5 道不重复的中译英翻译题（每题 1–2 句）。请审阅后点击「收入题库」。'
+    :'AI 会读取所选知识点的讲解内容与题库中已有题目，生成选择题 / 填空题 / 改错题各若干。请先审阅，再点击「收入题库」保存到数据库。';
 }
 let AI_DRAFT=[];
 $('genBtn').onclick=async()=>{
@@ -610,7 +655,7 @@ $('genBtn').onclick=async()=>{
     const refHint=d.existingCount?('　已参考并避开题库中 '+d.existingCount+' 道已有题目'):'';
     toast('已生成 '+AI_DRAFT.length+' 题，请审阅'+refHint);
   }catch(e){$('aiList').innerHTML='<div class="q-feedback bad">'+esc(e.message)+'</div>'}
-  finally{btn.disabled=false;btn.textContent='AI 生成 10 题'}
+  finally{btn.disabled=false;syncAIMode()}
 };
 /* 用「练习页」相同的样式渲染单道题，供教师审阅 AI 生成效果 */
 function previewCardHtml(q,i){
@@ -620,27 +665,33 @@ function previewCardHtml(q,i){
       const letter=String(o).trim().charAt(0).toUpperCase();
       return `<label class="opt"><input type="radio" disabled> ${esc(o)}</label>`;
     }).join('');
+  }else if(q.qtype==='translation'){
+    body=`<textarea class="q-translate" disabled placeholder="请写出英文译文……" rows="2"></textarea>`;
   }else{
     body=`<input class="q-fill" disabled placeholder="${q.qtype==='correction'?'请输入修改后的正确句子':'请输入答案'}">`;
   }
-  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':'改错题';
-  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':'correction';
+  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':q.qtype==='translation'?'中译英':'改错题';
+  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':q.qtype==='translation'?'expr':'correction';
+  const label=q.qtype==='translation'?'参考答案':'正确答案';
+  const shown=String(q.answer||'').split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
   return `
     <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span></div>
+    ${q.qtype==='translation'?'<div class="muted small" style="margin:-4px 0 10px">请将以上中文翻译成地道英文。</div>':''}
     <div class="q-stem">${esc(q.stem)}</div>
     <div class="q-body">${body}</div>
-    <div class="ai-meta"><b>正确答案：</b>${esc(q.answer||'')}${q.analysis?'<div class="ans-line"><b>解析：</b>'+esc(q.analysis)+'</div>':''}</div>`;
+    <div class="ai-meta"><b>${label}：</b>${shown}${q.analysis?'<div class="ans-line"><b>解析：</b>'+esc(q.analysis)+'</div>':''}</div>`;
 }
 /* 编辑态表单（点“编辑”才出现，方便修改题干/选项/答案） */
 function editFormHtml(q){
+  const tr=q.qtype==='translation';
   return `
     <div class="ai-edit-zone">
       <div class="row" style="margin-bottom:8px">
-        <label>题型 <select class="aiType"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select></label>
+        <label>题型 <select class="aiType"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option><option value="translation" ${tr?'selected':''}>中译英</option></select></label>
       </div>
-      <textarea class="aiStem" placeholder="题干">${esc(q.stem)}</textarea>
-      <input class="aiOptions" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（|| 分隔，如 A. xx || B. xx）">
-      <input class="aiAnswer" value="${esc(q.answer)}" placeholder="正确答案">
+      <textarea class="aiStem" placeholder="${tr?'中文句子（要翻译成英文）':'题干'}">${esc(q.stem)}</textarea>
+      ${tr?'':`<input class="aiOptions" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（|| 分隔，如 A. xx || B. xx）">`}
+      <input class="aiAnswer" value="${esc(q.answer)}" placeholder="${tr?'参考英文译文（多个用 | 分隔）':'正确答案'}">
       <input class="aiAnalysis" value="${esc(q.analysis)}" placeholder="解析">
       <button class="btn ghost sm aiDone" style="margin-top:6px">完成编辑</button>
     </div>`;
@@ -662,7 +713,8 @@ function renderAIDraft(){
     if(zone){ // 切回预览：先把编辑值写回 AI_DRAFT
       q.qtype=zone.querySelector('.aiType').value;
       q.stem=zone.querySelector('.aiStem').value.trim();
-      const raw=zone.querySelector('.aiOptions').value.trim();
+      const optsEl=zone.querySelector('.aiOptions');
+      const raw=optsEl?optsEl.value.trim():'';
       q.options=raw?raw.split('||').map(s=>s.trim()).filter(Boolean):[];
       q.answer=zone.querySelector('.aiAnswer').value.trim();
       q.analysis=zone.querySelector('.aiAnalysis').value.trim();
@@ -680,7 +732,8 @@ $('saveAI').onclick=async()=>{
     const q=AI_DRAFT[Number(el.dataset.i)];
     const zone=el.querySelector('.ai-edit-zone');
     if(zone){ // 处于编辑态：以编辑框内容为准
-      const optsRaw=zone.querySelector('.aiOptions').value.trim();
+      const optsEl=zone.querySelector('.aiOptions');
+      const optsRaw=optsEl?optsEl.value.trim():'';
       rows.push({
         qtype:zone.querySelector('.aiType').value,
         stem:zone.querySelector('.aiStem').value.trim(),
@@ -706,7 +759,7 @@ async function loadPanelBank(){
       <div class="bank-row" data-id="${q.id}">
         <div class="body">
           <div class="stem">${esc(q.stem)}</div>
-          <div class="meta">${q.qtype==='choice'?'选择':q.qtype==='fill'?'填空':'改错'} · 答案：${esc(q.answer)} · ${q.source==='ai'?'AI生成':'手工'}</div>
+          <div class="meta">${qtypeLabel(q.qtype)} · 答案：${esc(q.answer)} · ${q.source==='ai'?'AI生成':'手工'}</div>
         </div>
         <div class="ops"><button class="btn ghost sm bEdit">编辑</button><button class="btn red sm bDel">删除</button></div>
       </div>`).join(''):'<div class="muted">该知识点暂无题目</div>';
@@ -722,7 +775,7 @@ function editBankQuestion(row){
   api('getQuestions',{limit:1000}).then(d=>{
     const q=d.questions.find(x=>x.id===id);if(!q)return;
     row.innerHTML=`<div class="body" style="width:100%">
-      <select class="eType" style="margin-bottom:6px"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select>
+      <select class="eType" style="margin-bottom:6px"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option><option value="translation" ${q.qtype==='translation'?'selected':''}>中译英</option></select>
       <textarea class="eStem" style="min-height:70px">${esc(q.stem)}</textarea>
       <input class="eOpts" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（|| 分隔）">
       <input class="eAns" value="${esc(q.answer)}" placeholder="答案">
@@ -755,7 +808,7 @@ async function renderBank(){
       </div>
       <div class="toolbar">
         <select id="fPoint"><option value="">全部知识点</option>${POINTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select>
-        <select id="fType"><option value="">全部题型</option><option value="choice">选择题</option><option value="fill">填空题</option><option value="correction">改错题</option></select>
+        <select id="fType"><option value="">全部题型</option><option value="choice">选择题</option><option value="fill">填空题</option><option value="correction">改错题</option><option value="translation">中译英</option></select>
         <button class="btn ghost sm" id="fRefresh">刷新</button>
         <span class="muted small" id="bankCount"></span>
       </div>
@@ -815,7 +868,7 @@ async function loadBankTable(){
         const pt=POINTS.find(p=>p.id===q.point_id);
         return `<tr><td><input type="checkbox" class="bkChk" value="${q.id}" ${BANK_SELECTED.has(q.id)?'checked':''}></td>
           <td>${qstatHtml(q.id)}</td>
-          <td>${esc(pt?pt.title:q.point_id)}</td><td>${q.qtype==='choice'?'选择':q.qtype==='fill'?'填空':'改错'}</td>
+          <td>${esc(pt?pt.title:q.point_id)}</td><td>${qtypeLabel(q.qtype)}</td>
           <td>${esc(q.stem.slice(0,90))}</td><td>${esc(q.answer)}</td></tr>`;
       }).join('')+'</tbody></table>':'<div class="muted">没有符合条件的题目</div>';
     $('bankTable').querySelectorAll('.bkChk').forEach(c=>c.onchange=()=>{
@@ -941,6 +994,7 @@ function showUserForm(u){
 /* ============================ STUDENT EXAM ============================ */
 async function renderExam(code){
   CURRENT_VIEW='exam';
+  PRAC_MODE='teacher'; // 试卷统一提交，不启用练习页的逐题判定
   document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('active'));
   try{
     const d=await api('getPaper',{code});
@@ -955,7 +1009,7 @@ async function renderExam(code){
       const answers={};
       d.questions.forEach(q=>{
         if(q.qtype==='choice'){const el=document.querySelector(`input[name="q_${q.id}"]:checked`);if(el)answers[String(q.id)]=el.value}
-        else{const el=document.querySelector(`input[data-ans="${q.id}"]`);if(el&&el.value.trim())answers[String(q.id)]=el.value.trim()}
+        else{const el=document.querySelector(`[data-ans="${q.id}"]`);if(el&&el.value.trim())answers[String(q.id)]=el.value.trim()}
       });
       try{
         const r=await api('submitPaper',{code,answers});
@@ -963,7 +1017,10 @@ async function renderExam(code){
         r.details.forEach(x=>{
           const card=document.querySelector(`.q-card[data-qid="${x.id}"]`);if(!card)return;
           const fb=card.querySelector('.q-fb');fb.className='q-feedback '+(x.correct?'ok':'bad');
-          fb.innerHTML=(x.correct?'✓ 正确':'✗ 错误')+`　正确答案：${esc(x.answer)}`+(x.analysis?'<br>解析：'+esc(x.analysis):'');
+          const isTr=card.dataset.qtype==='translation';
+          const label=isTr?'参考答案':'正确答案';
+          const shown=String(x.answer||'').split('|').map(s=>esc(s.trim())).filter(Boolean).join('　或　');
+          fb.innerHTML=(x.correct?'✓ 正确':'✗ 错误')+`　${label}：<b>${shown}</b>`+(x.analysis?'<br>解析：'+esc(x.analysis):'');
         });
         $('submitExam').remove();$('examResult').scrollIntoView({behavior:'smooth'});
       }catch(e){toast(e.message)}
