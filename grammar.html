@@ -53,8 +53,14 @@
   .modebar .seg button{border:none;padding:6px 14px;background:#fff;color:#4b5563;font-size:13px}
   .modebar .seg button.on{background:var(--brand);color:#fff}
   .modebar select{width:auto;padding:6px 10px;font-size:13px;min-width:150px}
-  .modebar .sel-students{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  .modebar .sel-students label{display:flex;align-items:center;gap:4px;background:#f9fafb;border:1px solid var(--line);padding:4px 9px;border-radius:16px;font-size:12px}
+  .modebar .sel-students{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .modebar .sel-students .stu-selected{color:var(--brand);font-weight:600;background:#eff6ff;border:1px solid #dbeafe;padding:4px 10px;border-radius:8px;font-size:13px}
+  /* student picker modal */
+  .stu-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:flex;align-items:center;justify-content:center}
+  .stu-modal-box{width:420px;max-width:92vw;background:#fff;border-radius:12px;padding:22px;box-shadow:0 8px 32px rgba(0,0,0,.2);max-height:80vh;overflow-y:auto}
+  .stu-pick-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;cursor:pointer}
+  .stu-pick-item:hover{background:#f9fafb}
+  .stu-pick-item input{width:16px;height:16px;cursor:pointer}
   main{max-width:1100px;margin:0 auto;padding:24px 20px 80px}
   .page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
   .page-head h2{margin:0;font-size:22px}
@@ -96,15 +102,21 @@
   /* ---------- gray dot + panel ---------- */
   #grayDot{position:fixed;right:20px;bottom:20px;width:44px;height:44px;border-radius:50%;background:#9ca3af;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:40;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;transition:.15s}
   #grayDot:hover{background:#6b7280;transform:scale(1.06)}
-  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;justify-content:flex-end}
-  .panel{width:560px;max-width:95vw;height:100%;background:#fff;overflow-y:auto;box-shadow:-4px 0 24px rgba(0,0,0,.15);padding:20px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;justify-content:center;align-items:stretch}
+  .panel{width:100%;max-width:none;height:100%;background:#fff;overflow-y:auto;padding:24px 32px}
   .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
   .panel-head h2{margin:0;font-size:19px}
   .panel-tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
   .panel-tabs button{border:none;background:transparent;padding:9px 14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
   .panel-tabs button.on{color:var(--brand);border-color:var(--brand)}
-  .ai-q{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff}
-  .ai-q .row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .ai-q{border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;background:#fff;box-shadow:var(--shadow)}
+  .ai-q .row{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .ai-q .row label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .ai-q .row input[type=checkbox]{width:auto}
+  .ai-q .ai-meta{margin-top:12px;padding:10px 12px;background:#f9fafb;border-radius:8px;font-size:13px}
+  .ai-q .ai-meta b{color:var(--brand)}
+  .ai-q .ai-meta .ans-line{margin-top:4px;color:#374151;white-space:pre-wrap}
+  .ai-q .ai-edit-zone{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
   .ai-q select{width:auto;padding:5px 8px;font-size:12px}
   .ai-q textarea{font-size:13px;min-height:60px;margin-bottom:6px}
   .ai-q input{font-size:13px;margin-bottom:5px}
@@ -178,6 +190,16 @@
     </div>
   </header>
   <main id="main"></main>
+</div>
+
+<!-- ================= STUDENT PICKER MODAL ================= -->
+<div id="stuModal" class="stu-modal hidden">
+  <div class="stu-modal-box">
+    <div class="panel-head"><h2>选择辅导学生</h2><button class="btn gray sm" id="stuModalClose">关闭 ✕</button></div>
+    <div class="desc" style="margin-bottom:14px">勾选一个或多个学生，答题结果将计入所选学生的正确率。</div>
+    <div id="stuModalList"></div>
+    <div style="margin-top:16px;text-align:right"><button class="btn" id="stuModalOk">确定</button></div>
+  </div>
 </div>
 
 <!-- ================= GRAY DOT + AI PANEL ================= -->
@@ -262,12 +284,12 @@ async function afterLogin(){
   }catch(e){TOKEN='';localStorage.removeItem('ieltsgram_token');$('loginErr').textContent='登录已过期，请重新登录';return}
   $('loginWrap').classList.add('hidden');
   $('app').classList.remove('hidden');
-  $('grayDot').classList.remove('hidden');
   $('whoPill').textContent=(ME.name||ME.username)+(ME.role==='teacher'?' · 教师':' · 学生');
   $('navUsers').style.display = ME.role==='teacher'?'':'none';
   MODE=ME.role==='teacher'?MODE:'teacher';
   if(ME.role==='teacher') syncModeUI();
   else { $('modebar').style.display='none'; }
+  syncGrayDot();
 
   POINTS=(await api('getPoints')).points;
   try{ STUDENTS=(await api('listUsers')).users.filter(u=>u.role==='student'); }catch(e){ STUDENTS=[]; }
@@ -291,23 +313,56 @@ function goto(view){
 }
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>goto(b.dataset.view));
 
+function syncGrayDot(){
+  // 灰色圆点（AI 出题 / 题库管理）仅教师账号、且处于教师模式时显示
+  const show = ME && ME.role==='teacher' && MODE==='teacher';
+  $('grayDot').classList.toggle('hidden', !show);
+}
+function selectedNames(){
+  return SELECTED.map(id=>{
+    const s=STUDENTS.find(x=>String(x.id)===String(id));
+    return s?(s.name||s.username):'';
+  }).filter(Boolean);
+}
 function syncModeUI(){
   $('modeTeacher').classList.toggle('on',MODE==='teacher');
   $('modeStudent').classList.toggle('on',MODE==='student');
+  syncGrayDot();
   const wrap=$('studentSelWrap');
   if(MODE==='student'){
     wrap.classList.remove('hidden');
-    wrap.innerHTML='<span class="muted">辅导学生：</span>'+STUDENTS.map(s=>
-      '<label><input type="checkbox" class="stuChk" value="'+s.id+'" '+(SELECTED.map(String).includes(String(s.id))?'checked':'')+'> '+esc(s.name||s.username)+'</label>'
-    ).join('')+(STUDENTS.length?'':'<span class="muted small">（暂无学生，请先在用户管理添加）</span>');
-    wrap.querySelectorAll('.stuChk').forEach(c=>c.onchange=updateMode);
+    const names=selectedNames();
+    // “辅导学生”本身是按钮；点击后弹窗勾选，确定后姓名显示在按钮后面（以 / 间隔）
+    wrap.innerHTML='<button class="btn ghost sm" id="pickStuBtn" title="点击选择辅导学生">辅导学生</button>'+
+      (names.length?`<span class="stu-selected">${names.map(esc).join(' / ')}</span>`:'');
+    $('pickStuBtn').onclick=openStuModal;
   }else{
     wrap.classList.add('hidden');wrap.innerHTML='';
   }
 }
+function openStuModal(){
+  const picked=SELECTED.map(String);
+  $('stuModalList').innerHTML=STUDENTS.length?STUDENTS.map(s=>`
+    <label class="stu-pick-item">
+      <input type="checkbox" class="stuPickChk" value="${s.id}" ${picked.includes(String(s.id))?'checked':''}>
+      <span>${esc(s.name||s.username)}</span>
+    </label>`).join(''):'<div class="muted small">暂无学生，请先在「用户管理」添加。</div>';
+  $('stuModal').classList.remove('hidden');
+}
+$('stuModalClose').onclick=()=>$('stuModal').classList.add('hidden');
+$('stuModal').addEventListener('click',e=>{if(e.target===$('stuModal'))$('stuModal').classList.add('hidden')});
+$('stuModalOk').onclick=async()=>{
+  const sel=[...document.querySelectorAll('.stuPickChk:checked')].map(c=>Number(c.value));
+  try{
+    const d=await api('setMode',{mode:MODE,selectedStudents:sel});
+    SELECTED=d.selectedStudents||[];
+    $('stuModal').classList.add('hidden');
+    syncModeUI();
+    toast('辅导学生已更新');
+  }catch(e){toast(e.message)}
+};
 async function updateMode(){
-  const sel=[...document.querySelectorAll('.stuChk:checked')].map(c=>Number(c.value));
-  try{const d=await api('setMode',{mode:MODE,selectedStudents:sel});SELECTED=d.selectedStudents||[];toast('模式已更新')}
+  try{const d=await api('setMode',{mode:MODE,selectedStudents:SELECTED});SELECTED=d.selectedStudents||[];toast('模式已更新')}
   catch(e){toast(e.message)}
 }
 $('modeTeacher').onclick=async()=>{MODE='teacher';syncModeUI();await updateMode()};
@@ -383,14 +438,16 @@ async function renderPractice(pointId){
   $('main').innerHTML=`
     <div class="page-head">
       <div><h2>练习 · ${esc(pt?pt.title:pointId)}</h2><div class="desc" id="pracDesc">${MODE==='student'&&SELECTED.length?'当前为学生模式，答题结果将计入所选学生正确率':'答题结果提交后显示正确答案与解析'}</div></div>
-      <div style="display:flex;gap:8px"><button class="btn ghost sm" id="openAiFromPrac">AI 出题</button><button class="btn gray sm" id="backDetail">← 讲解</button></div>
+      <div style="display:flex;gap:8px"><button class="btn gray sm" id="backDetail">← 讲解</button></div>
     </div>
     <div id="pracResult"></div>
     <div id="quizList"></div>`;
   $('backDetail').onclick=()=>renderPointDetail(pointId);
-  $('openAiFromPrac').onclick=()=>openPanel('ai');
   if(!qs.length){
-    $('quizList').innerHTML=`<div class="card muted">题库中还没有这个知识点的题目。点击右下角灰色圆点用 AI 生成，或稍后再来。</div>`;
+    const hint = (ME && ME.role==='teacher' && MODE==='teacher')
+      ? '题库中还没有这个知识点的题目。点击右下角灰色圆点用 AI 生成，或稍后再来。'
+      : '题库中还没有这个知识点的题目，请稍后再来。';
+    $('quizList').innerHTML=`<div class="card muted">${hint}</div>`;
     return;
   }
   $('quizList').innerHTML=qs.map((q,i)=>quizCard(q,i)).join('')+
@@ -478,34 +535,86 @@ $('genBtn').onclick=async()=>{
   }catch(e){$('aiList').innerHTML='<div class="q-feedback bad">'+esc(e.message)+'</div>'}
   finally{btn.disabled=false;btn.textContent='AI 生成 10 题'}
 };
+/* 用「练习页」相同的样式渲染单道题，供教师审阅 AI 生成效果 */
+function previewCardHtml(q,i){
+  let body='';
+  if(q.qtype==='choice'){
+    body=(Array.isArray(q.options)?q.options:[]).map(o=>{
+      const letter=String(o).trim().charAt(0).toUpperCase();
+      return `<label class="opt"><input type="radio" disabled> ${esc(o)}</label>`;
+    }).join('');
+  }else{
+    body=`<input class="q-fill" disabled placeholder="${q.qtype==='correction'?'请输入修改后的正确句子':'请输入答案'}">`;
+  }
+  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':'改错题';
+  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':'correction';
+  return `
+    <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span></div>
+    <div class="q-stem">${esc(q.stem)}</div>
+    <div class="q-body">${body}</div>
+    <div class="ai-meta"><b>正确答案：</b>${esc(q.answer||'')}${q.analysis?'<div class="ans-line"><b>解析：</b>'+esc(q.analysis)+'</div>':''}</div>`;
+}
+/* 编辑态表单（点“编辑”才出现，方便修改题干/选项/答案） */
+function editFormHtml(q){
+  return `
+    <div class="ai-edit-zone">
+      <div class="row" style="margin-bottom:8px">
+        <label>题型 <select class="aiType"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select></label>
+      </div>
+      <textarea class="aiStem" placeholder="题干">${esc(q.stem)}</textarea>
+      <input class="aiOptions" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（|| 分隔，如 A. xx || B. xx）">
+      <input class="aiAnswer" value="${esc(q.answer)}" placeholder="正确答案">
+      <input class="aiAnalysis" value="${esc(q.analysis)}" placeholder="解析">
+      <button class="btn ghost sm aiDone" style="margin-top:6px">完成编辑</button>
+    </div>`;
+}
 function renderAIDraft(){
   $('aiList').innerHTML=AI_DRAFT.map((q,i)=>`
     <div class="ai-q" data-i="${i}">
       <div class="row">
-        <input type="checkbox" class="aiChk" checked style="width:auto">
-        <select class="aiType"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select>
+        <label><input type="checkbox" class="aiChk" checked> 收入题库</label>
+        <button class="btn ghost sm aiToggleEdit">编辑</button>
         <button class="btn red sm aiDel">删除</button>
       </div>
-      <textarea class="aiStem" placeholder="题干">${esc(q.stem)}</textarea>
-      <input class="aiOptions" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（选择题填写，用 || 分隔，如 A. xx || B. xx）">
-      <input class="aiAnswer" value="${esc(q.answer)}" placeholder="正确答案">
-      <input class="aiAnalysis" value="${esc(q.analysis)}" placeholder="解析">
+      <div class="ai-preview">${previewCardHtml(q,i)}</div>
     </div>`).join('');
   $('aiList').querySelectorAll('.aiDel').forEach(b=>b.onclick=()=>{b.closest('.ai-q').remove()});
+  $('aiList').querySelectorAll('.aiToggleEdit').forEach(b=>b.onclick=()=>{
+    const box=b.closest('.ai-q'), i=Number(box.dataset.i), q=AI_DRAFT[i];
+    const zone=box.querySelector('.ai-edit-zone');
+    if(zone){ // 切回预览：先把编辑值写回 AI_DRAFT
+      q.qtype=zone.querySelector('.aiType').value;
+      q.stem=zone.querySelector('.aiStem').value.trim();
+      const raw=zone.querySelector('.aiOptions').value.trim();
+      q.options=raw?raw.split('||').map(s=>s.trim()).filter(Boolean):[];
+      q.answer=zone.querySelector('.aiAnswer').value.trim();
+      q.analysis=zone.querySelector('.aiAnalysis').value.trim();
+      box.querySelector('.ai-preview').innerHTML=previewCardHtml(q,i);
+      zone.remove(); b.textContent='编辑';
+    }else{
+      box.insertAdjacentHTML('beforeend',editFormHtml(q)); b.textContent='收起';
+    }
+  });
 }
 $('saveAI').onclick=async()=>{
   const rows=[];
   $('aiList').querySelectorAll('.ai-q').forEach(el=>{
     if(!el.querySelector('.aiChk').checked)return;
-    const optsRaw=el.querySelector('.aiOptions').value.trim();
-    rows.push({
-      qtype:el.querySelector('.aiType').value,
-      stem:el.querySelector('.aiStem').value.trim(),
-      options:optsRaw?optsRaw.split('||').map(s=>s.trim()).filter(Boolean):[],
-      answer:el.querySelector('.aiAnswer').value.trim(),
-      analysis:el.querySelector('.aiAnalysis').value.trim(),
-      source:'ai'
-    });
+    const q=AI_DRAFT[Number(el.dataset.i)];
+    const zone=el.querySelector('.ai-edit-zone');
+    if(zone){ // 处于编辑态：以编辑框内容为准
+      const optsRaw=zone.querySelector('.aiOptions').value.trim();
+      rows.push({
+        qtype:zone.querySelector('.aiType').value,
+        stem:zone.querySelector('.aiStem').value.trim(),
+        options:optsRaw?optsRaw.split('||').map(s=>s.trim()).filter(Boolean):[],
+        answer:zone.querySelector('.aiAnswer').value.trim(),
+        analysis:zone.querySelector('.aiAnalysis').value.trim(),
+        source:'ai'
+      });
+    }else{ // 预览态：直接用数据
+      rows.push({qtype:q.qtype,stem:q.stem,options:q.options||[],answer:q.answer,analysis:q.analysis,source:'ai'});
+    }
   });
   if(!rows.length)return toast('没有勾选任何题目');
   try{
