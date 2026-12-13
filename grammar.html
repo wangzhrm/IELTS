@@ -267,6 +267,16 @@
   </div>
 </div>
 
+<!-- ================= PAPER STUDENT PICKER MODAL ================= -->
+<div id="paperStuModal" class="stu-modal hidden">
+  <div class="stu-modal-box">
+    <div class="panel-head"><h2>指定作答学生</h2><button class="btn gray sm" id="paperStuModalClose">关闭 ✕</button></div>
+    <div class="desc" style="margin-bottom:14px">勾选的学生才会出现在这份试卷的「作答学生」列表中（含未提交、可看空白卷）；未勾选时只显示实际提交的学生。</div>
+    <div id="paperStuModalList"></div>
+    <div style="margin-top:16px;text-align:right"><button class="btn" id="paperStuOk">确定</button></div>
+  </div>
+</div>
+
 <!-- ================= GRAY DOT + AI PANEL ================= -->
 <button id="grayDot" class="hidden" title="AI 出题 / 题库管理">✎</button>
 <div id="panelOverlay" class="overlay hidden">
@@ -862,7 +872,8 @@ function editBankQuestion(row){
 
 /* ============================ QUESTION BANK (compose paper) ============================ */
 let BANK_SELECTED=new Set();
-let BANK_STU=new Set();          // 题库页选中的学生 id
+let BANK_STU=new Set();          // 题库页选中的学生 id（仅用于答题统计）
+let PAPER_STU=new Set();         // 生成试卷时指定的作答学生 id
 let BANK_QSTATS={};              // { studentId: { questionId: {wrong,total} } }
 async function renderBank(){
   $('main').innerHTML=`
@@ -881,15 +892,27 @@ async function renderBank(){
       </div>
       <div id="bankTable"></div>
       <div class="divider"></div>
+      <div class="toolbar">
+        <span class="muted small">指定作答学生：</span>
+        <button class="btn ghost sm" id="paperPickStu">选择学生</button>
+        <span class="stu-selected" id="paperStuNames"></span>
+        <span class="muted small">（不勾选则试卷页只显示实际提交者）</span>
+      </div>
       <div class="toolbar"><input id="paperTitle" placeholder="试卷标题，如：雅思语法周测 1" style="max-width:320px"><button class="btn" id="makePaper">生成试卷链接</button><span class="muted small" id="selCount"></span></div>
       <div id="paperUrlBox"></div>
     </div>`;
   $('fPoint').onchange=loadBankTable;$('fType').onchange=loadBankTable;$('fRefresh').onclick=()=>{loadBankStats();loadBankTable()};
   $('makePaper').onclick=makePaper;
   $('bankPickStu').onclick=openBankStuModal;
+  $('paperPickStu').onclick=openPaperStuModal;
   BANK_SELECTED=BANK_PRESELECT?new Set(BANK_PRESELECT.ids):new Set();
-  if(BANK_PRESELECT){ if($('paperTitle'))$('paperTitle').value=BANK_PRESELECT.title; BANK_PRESELECT=null; }
+  if(BANK_PRESELECT){
+    if($('paperTitle'))$('paperTitle').value=BANK_PRESELECT.title;
+    if(Array.isArray(BANK_PRESELECT.studentIds))PAPER_STU=new Set(BANK_PRESELECT.studentIds.map(Number));
+    BANK_PRESELECT=null;
+  }
   renderBankStuNames();
+  renderPaperStuNames();
   await Promise.all([loadBankStats(),loadBankTable()]);
 }
 function renderBankStuNames(){
@@ -909,6 +932,24 @@ $('bankStuOk').onclick=async()=>{
   $('bankStuModal').classList.add('hidden');
   renderBankStuNames();
   await Promise.all([loadBankStats(),loadBankTable()]);
+};
+function renderPaperStuNames(){
+  const el=$('paperStuNames');if(!el)return;
+  const names=[...PAPER_STU].map(id=>{const s=STUDENTS.find(x=>String(x.id)===String(id));return s?(s.name||s.username):''}).filter(Boolean);
+  el.textContent=names.length?('已选：'+names.join(' / ')):'';
+}
+function openPaperStuModal(){
+  $('paperStuModalList').innerHTML=STUDENTS.length?STUDENTS.map(s=>`
+    <label class="stu-pick-item"><input type="checkbox" class="paperStuChk" value="${s.id}" ${PAPER_STU.has(Number(s.id))?'checked':''}> ${esc(s.name||s.username)}</label>
+  `).join(''):'<div class="muted">暂无学生，请先在「用户管理」添加学生账号。</div>';
+  $('paperStuModal').classList.remove('hidden');
+}
+$('paperStuModalClose').onclick=()=>$('paperStuModal').classList.add('hidden');
+$('paperStuModal').addEventListener('click',e=>{if(e.target===$('paperStuModal'))$('paperStuModal').classList.add('hidden')});
+$('paperStuOk').onclick=()=>{
+  PAPER_STU=new Set([...document.querySelectorAll('.paperStuChk:checked')].map(c=>Number(c.value)));
+  $('paperStuModal').classList.add('hidden');
+  renderPaperStuNames();
 };
 async function loadBankStats(){
   try{
@@ -950,7 +991,7 @@ function updateSelCount(){if($('selCount'))$('selCount').textContent='已选 '+B
 async function makePaper(){
   if(!BANK_SELECTED.size)return toast('请先勾选题目');
   try{
-    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED]});
+    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED],studentIds:[...PAPER_STU]});
     const url=location.origin+location.pathname+'?paper='+encodeURIComponent(d.paper.code);
     $('paperUrlBox').innerHTML=`<div class="url-box"><input id="paperUrl" readonly value="${esc(url)}"><button class="btn sm" id="copyUrl">复制</button></div>
       <div class="muted small" style="margin-top:6px">学生打开此链接，用自己的账号密码登录后即可答题。试卷码：${esc(d.paper.code)}</div>`;
@@ -970,7 +1011,7 @@ function fmtDur(sec){
 }
 async function renderPapers(){
   $('main').innerHTML=`<div class="page-head"><div><h2>试卷管理</h2>
-      <div class="desc">鼠标移到页面左侧边缘会滑出试卷菜单：第一列是已生成试卷（URL / 删除 / 复制），第二列是作答学生。点击学生后在右侧查看完整试卷并批改。</div></div></div>
+      <div class="desc">鼠标移到页面左侧边缘会滑出试卷菜单：第一列是已生成试卷（URL / 删除 / 复制），第二列是作答学生（生成试卷时指定的学生 + 实际提交者）。点击学生后在右侧查看完整试卷并批改。</div></div></div>
     <div class="pw-drawer" id="pwDrawer">
       <div class="pw-col"><h4>① 已生成试卷</h4><div id="pwPapers"></div></div>
       <div class="pw-col"><h4>② 作答学生</h4><div id="pwAttempts"><div class="muted small">请先选择一个试卷。</div></div></div>
@@ -1019,7 +1060,7 @@ function renderPaperColumn(){
 let BANK_PRESELECT=null;
 function duplicatePaper(id){
   const p=PAPERS_DATA.find(x=>x.id===id);if(!p)return;
-  BANK_PRESELECT={ids:(p.question_ids||[]).map(Number),title:p.title+'（副本）'};
+  BANK_PRESELECT={ids:(p.question_ids||[]).map(Number),studentIds:(p.student_ids||[]).map(Number),title:p.title+'（副本）'};
   goto('bank');
   toast('已载入该试卷的题目，可增删后生成新试卷');
 }
@@ -1028,14 +1069,17 @@ function selectPaper(id){
   renderPaperColumn();
   const p=PAPERS_DATA.find(x=>x.id===id);if(!p)return;
   const box=$('pwAttempts');
-  // 该试卷所有学生：以已提交答卷者为准，并补上全体学生中尚未提交的
+  // 只显示生成试卷时指定的学生 + 实际提交答卷的学生（不再自动带出全体学生）
   const list=p.attempts||[];
   const rows=list.map(a=>({name:a.student_name||('学生 '+a.student_id),a}));
   const submittedIds=new Set(list.map(a=>String(a.student_id)));
-  (STUDENTS||[]).forEach(s=>{
-    if(!submittedIds.has(String(s.id)))rows.push({name:s.name||s.username,a:null});
+  const assigned=Array.isArray(p.student_ids)?p.student_ids:[];
+  assigned.forEach(id=>{
+    if(submittedIds.has(String(id)))return;
+    const s=(STUDENTS||[]).find(x=>String(x.id)===String(id));
+    rows.push({name:s?(s.name||s.username):('学生 '+id),a:null});
   });
-  box.innerHTML='<h4>② 作答学生</h4>'+(rows.length?rows.map((r,idx)=>{
+  box.innerHTML=(rows.length?rows.map((r,idx)=>{
     if(!r.a)return `<button class="pw-stu" data-stu="${esc(r.name)}" data-paper="${p.id}">
       <span class="t">${esc(r.name)}</span><span class="badge" style="margin-left:6px;background:#f3f4f6;color:#6b7280">未提交</span>
       <div class="m">尚未作答 · 点击查看空白试卷</div>
@@ -1047,7 +1091,7 @@ function selectPaper(id){
       ${a.graded?'<span class="badge" style="margin-left:6px">已批改</span>':'<span class="badge pending" style="margin-left:6px">待批改</span>'}
       <div class="m">提交：${esc(new Date(a.created_at).toLocaleString('zh-CN'))} · 用时：${fmtDur(a.duration_sec)} · ${scoreTxt}</div>
     </button>`;
-  }).join(''):'<div class="muted small">还没有学生作答。学生打开 URL 登录后答题即会出现在这里。</div>');
+  }).join(''):'<div class="muted small">这份试卷没有指定作答学生，也还没有学生提交。可在「题库」生成试卷时指定学生。</div>');
   box.querySelectorAll('.pw-stu[data-aid]').forEach(b=>b.onclick=()=>openAttempt(Number(b.dataset.aid)));
   box.querySelectorAll('.pw-stu[data-stu]').forEach(b=>b.onclick=()=>openBlankPaper(Number(b.dataset.paper),b.dataset.stu));
   $('pwMain').innerHTML='<div class="muted">点击左侧学生姓名，查看完整试卷。</div>';
