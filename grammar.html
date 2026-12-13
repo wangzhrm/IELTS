@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>雅思写作语法学习系统</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1f2733; --muted:#6b7280; --line:#e5e7eb;
+    --brand:#2563eb; --brand-d:#1d4ed8; --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+    --shadow:0 1px 3px rgba(0,0,0,.08),0 4px 16px rgba(0,0,0,.05);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.6}
+  a{color:var(--brand)}
+  button{font-family:inherit;cursor:pointer}
+  .hidden{display:none!important}
+  /* ---------- login ---------- */
+  #loginWrap{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1e3a8a,#2563eb)}
+  .login-card{background:#fff;border-radius:16px;padding:40px;width:380px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .login-card h1{font-size:22px;margin:0 0 6px}
+  .login-card p.sub{color:var(--muted);margin:0 0 24px;font-size:13px}
+  .field{margin-bottom:16px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#374151}
+  input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  .btn{border:none;border-radius:8px;padding:10px 18px;font-size:14px;font-weight:600;background:var(--brand);color:#fff;transition:.15s}
+  .btn:hover{background:var(--brand-d)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.block{width:100%;padding:12px}
+  .btn.ghost{background:#eef2ff;color:var(--brand)}
+  .btn.ghost:hover{background:#e0e7ff}
+  .btn.gray{background:#f3f4f6;color:#374151}
+  .btn.gray:hover{background:#e5e7eb}
+  .btn.red{background:#fee2e2;color:#b91c1c}
+  .btn.red:hover{background:#fecaca}
+  .btn.sm{padding:6px 12px;font-size:13px}
+  .err{color:var(--bad);font-size:13px;min-height:20px;margin-top:8px}
+  /* ---------- layout ---------- */
+  #app{min-height:100vh}
+  header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;box-shadow:var(--shadow)}
+  .topbar{max-width:1100px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .logo{font-weight:800;font-size:17px;color:var(--brand);white-space:nowrap}
+  .logo small{display:block;font-size:10px;color:var(--muted);font-weight:500}
+  nav{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+  nav button{border:none;background:transparent;padding:8px 13px;border-radius:8px;font-size:14px;color:#4b5563;font-weight:600}
+  nav button.active{background:#eff6ff;color:var(--brand)}
+  nav button:hover{background:#f3f4f6}
+  .userbox{display:flex;align-items:center;gap:10px;font-size:13px}
+  .userbox .pill{background:#f3f4f6;padding:4px 10px;border-radius:20px;color:#374151}
+  .modebar{max-width:1100px;margin:0 auto;padding:0 20px 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+  .modebar .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .modebar .seg button{border:none;padding:6px 14px;background:#fff;color:#4b5563;font-size:13px}
+  .modebar .seg button.on{background:var(--brand);color:#fff}
+  .modebar select{width:auto;padding:6px 10px;font-size:13px;min-width:150px}
+  .modebar .sel-students{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .modebar .sel-students label{display:flex;align-items:center;gap:4px;background:#f9fafb;border:1px solid var(--line);padding:4px 9px;border-radius:16px;font-size:12px}
+  main{max-width:1100px;margin:0 auto;padding:24px 20px 80px}
+  .page-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .page-head h2{margin:0;font-size:22px}
+  .page-head .desc{color:var(--muted);font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;margin-bottom:14px}
+  /* ---------- points list ---------- */
+  .pt-row{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;box-shadow:var(--shadow);transition:.15s}
+  .pt-row:hover{border-color:#bfdbfe;transform:translateY(-1px)}
+  .pt-num{width:32px;height:32px;flex:none;border-radius:50%;background:#eff6ff;color:var(--brand);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .pt-main{flex:1;cursor:pointer}
+  .pt-main h3{margin:0;font-size:16px}
+  .pt-main p{margin:2px 0 0;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pt-actions{display:flex;gap:8px;flex:none}
+  /* ---------- article ---------- */
+  .article h3{font-size:17px;margin:22px 0 8px;color:#111827;border-left:4px solid var(--brand);padding-left:10px}
+  .article p{margin:8px 0;color:#374151}
+  .article ul,.article ol{padding-left:22px;margin:8px 0;color:#374151}
+  .article li{margin:6px 0}
+  .article code{background:#f3f4f6;padding:2px 6px;border-radius:5px;font-family:Consolas,Monaco,monospace;font-size:13px;color:#b91c1c}
+  .edit-area{width:100%;min-height:420px;font-family:Consolas,monospace;font-size:13px}
+  /* ---------- quiz ---------- */
+  .q-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .q-head{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:700;background:#eff6ff;color:var(--brand)}
+  .badge.fill{background:#fef3c7;color:#92400e}
+  .badge.correction{background:#dcfce7;color:#166534}
+  .q-idx{color:var(--muted);font-size:13px;font-weight:600}
+  .q-stem{font-size:15px;margin-bottom:12px;white-space:pre-wrap;word-break:break-word}
+  .opt{display:block;padding:9px 12px;border:1px solid var(--line);border-radius:8px;margin:6px 0;cursor:pointer;transition:.12s}
+  .opt:hover{background:#f9fafb}
+  .opt input{margin-right:8px;width:auto}
+  .opt.sel{border-color:var(--brand);background:#eff6ff}
+  .q-fill input{font-family:Consolas,monospace}
+  .q-feedback{margin-top:10px;padding:10px 12px;border-radius:8px;font-size:13px}
+  .q-feedback.ok{background:#dcfce7;color:#14532d}
+  .q-feedback.bad{background:#fee2e2;color:#7f1d1d}
+  .result-bar{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;text-align:center}
+  .result-bar .big{font-size:34px;font-weight:800;color:var(--brand)}
+  /* ---------- gray dot + panel ---------- */
+  #grayDot{position:fixed;right:20px;bottom:20px;width:44px;height:44px;border-radius:50%;background:#9ca3af;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.25);z-index:40;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;transition:.15s}
+  #grayDot:hover{background:#6b7280;transform:scale(1.06)}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;justify-content:flex-end}
+  .panel{width:560px;max-width:95vw;height:100%;background:#fff;overflow-y:auto;box-shadow:-4px 0 24px rgba(0,0,0,.15);padding:20px}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .panel-head h2{margin:0;font-size:19px}
+  .panel-tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .panel-tabs button{border:none;background:transparent;padding:9px 14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+  .panel-tabs button.on{color:var(--brand);border-color:var(--brand)}
+  .ai-q{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#fff}
+  .ai-q .row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .ai-q select{width:auto;padding:5px 8px;font-size:12px}
+  .ai-q textarea{font-size:13px;min-height:60px;margin-bottom:6px}
+  .ai-q input{font-size:13px;margin-bottom:5px}
+  .bank-row{border:1px solid var(--line);border-radius:10px;padding:11px;margin-bottom:9px;display:flex;gap:10px;align-items:flex-start;background:#fff}
+  .bank-row .chk{width:auto;margin-top:5px}
+  .bank-row .body{flex:1;min-width:0}
+  .bank-row .stem{font-size:13px;word-break:break-word}
+  .bank-row .meta{font-size:11px;color:var(--muted);margin-top:3px}
+  .bank-row .ops{display:flex;flex-direction:column;gap:4px;flex:none}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .toolbar select{width:auto;min-width:140px;padding:8px 10px}
+  .table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+  .table th,.table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+  .table th{background:#f9fafb;font-weight:700;color:#374151}
+  .table tr:last-child td{border-bottom:none}
+  .bar-bg{width:100%;height:16px;background:#f3f4f6;border-radius:8px;overflow:hidden;min-width:120px}
+  .bar-fill{height:100%;background:var(--brand);border-radius:8px;transition:width .3s}
+  .toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 20px;border-radius:8px;z-index:99;font-size:14px;box-shadow:var(--shadow)}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .divider{height:1px;background:var(--line);margin:18px 0}
+  .url-box{display:flex;gap:8px;align-items:center;background:#f9fafb;border:1px dashed var(--line);padding:10px;border-radius:8px;margin-top:8px}
+  .url-box input{font-family:Consolas,monospace;font-size:12px}
+  @media(max-width:700px){.pt-row{flex-wrap:wrap}.panel{width:100%}.topbar{padding:10px 14px}main{padding:16px 14px 80px}}
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginWrap">
+  <div class="login-card">
+    <h1>雅思写作语法学习系统</h1>
+    <p class="sub">IELTS Writing Grammar Learning System · 登录后使用</p>
+    <div class="field">
+      <label>用户名</label>
+      <input id="loginUser" autocomplete="username" placeholder="请输入用户名">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input id="loginPass" type="password" autocomplete="current-password" placeholder="请输入密码">
+    </div>
+    <button class="btn block" id="loginBtn">登 录</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app" class="hidden">
+  <header>
+    <div class="topbar">
+      <div class="logo">雅思语法学习<small>IELTS Grammar</small></div>
+      <nav id="nav">
+        <button data-view="points" class="active">语法知识点</button>
+        <button data-view="bank">题库</button>
+        <button data-view="papers">试卷</button>
+        <button data-view="stats">学习统计</button>
+        <button data-view="users" id="navUsers">用户管理</button>
+      </nav>
+      <div class="userbox">
+        <span class="pill" id="whoPill"></span>
+        <button class="btn gray sm" id="logoutBtn">退出</button>
+      </div>
+    </div>
+    <div class="modebar" id="modebar">
+      <span class="muted">模式：</span>
+      <div class="seg">
+        <button id="modeTeacher" class="on">教师模式</button>
+        <button id="modeStudent">学生模式</button>
+      </div>
+      <span id="studentSelWrap" class="sel-students hidden"></span>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<!-- ================= GRAY DOT + AI PANEL ================= -->
+<button id="grayDot" class="hidden" title="AI 出题 / 题库管理">✎</button>
+<div id="panelOverlay" class="overlay hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2 id="panelTitle">AI 出题 · 题库管理</h2>
+      <button class="btn gray sm" id="panelClose">关闭 ✕</button>
+    </div>
+    <div class="panel-tabs">
+      <button id="tabAI" class="on">AI 生成题目</button>
+      <button id="tabBank">本知识点题库（编辑/删除）</button>
+    </div>
+    <div id="panelAI">
+      <div class="toolbar">
+        <select id="aiPoint"></select>
+        <button class="btn sm" id="genBtn">AI 生成 10 题</button>
+      </div>
+      <p class="muted small">AI 会读取所选知识点的讲解内容，生成选择题 / 填空题 / 改错题各若干。请先审阅，再点击「收入题库」保存到数据库。</p>
+      <div id="aiList"></div>
+      <button class="btn block" id="saveAI">收入题库（保存勾选题目）</button>
+    </div>
+    <div id="panelBank" class="hidden">
+      <div class="toolbar">
+        <select id="bankPointPanel"></select>
+      </div>
+      <div id="bankListPanel"></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* ============================ CONFIG & STATE ============================ */
+const API = 'https://civil-prawn-d0gflguvzee35fad8-1395372774.ap-shanghai.app.tcloudbase.com/ieltsgram-api';
+let TOKEN = localStorage.getItem('ieltsgram_token') || '';
+let ME = null;              // {id,name,username,role}
+let MODE = 'teacher';       // teacher | student
+let SELECTED = [];          // selected student ids
+let POINTS = [];            // all knowledge points
+let CURRENT_VIEW = 'points';
+let CURRENT_POINT = null;
+let STUDENTS = [];          // for mode selection / stats
+
+/* ============================ UTIL ============================ */
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),2200)}
+
+async function api(action,payload={}){
+  const r = await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','X-Ieltsgram-Token':TOKEN},body:JSON.stringify({action,payload})});
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error||'请求失败');
+  return j.data;
+}
+
+/* ============================ LOGIN ============================ */
+async function doLogin(){
+  $('loginErr').textContent='';
+  try{
+    const d = await api('login',{username:$('loginUser').value.trim(),password:$('loginPass').value});
+    TOKEN=d.token; ME=d.user; localStorage.setItem('ieltsgram_token',TOKEN);
+    await afterLogin();
+  }catch(e){$('loginErr').textContent=e.message}
+}
+$('loginBtn').onclick=doLogin;
+$('loginUser').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginPass').focus()});
+$('loginPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+$('logoutBtn').onclick=async()=>{
+  try{await api('logout')}catch(e){}
+  TOKEN='';ME=null;localStorage.removeItem('ieltsgram_token');
+  $('app').classList.add('hidden');$('loginWrap').classList.remove('hidden');$('grayDot').classList.add('hidden');
+};
+
+async function afterLogin(){
+  try{
+    const v = await api('verify');
+    ME=v.user; MODE=v.mode||'teacher'; SELECTED=v.selectedStudents||[];
+  }catch(e){TOKEN='';localStorage.removeItem('ieltsgram_token');$('loginErr').textContent='登录已过期，请重新登录';return}
+  $('loginWrap').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  $('grayDot').classList.remove('hidden');
+  $('whoPill').textContent=(ME.name||ME.username)+(ME.role==='teacher'?' · 教师':' · 学生');
+  $('navUsers').style.display = ME.role==='teacher'?'':'none';
+  MODE=ME.role==='teacher'?MODE:'teacher';
+  if(ME.role==='teacher') syncModeUI();
+  else { $('modebar').style.display='none'; }
+
+  POINTS=(await api('getPoints')).points;
+  try{ STUDENTS=(await api('listUsers')).users.filter(u=>u.role==='student'); }catch(e){ STUDENTS=[]; }
+
+  // Did we arrive via a paper URL?
+  const params=new URLSearchParams(location.search);
+  const code=params.get('paper');
+  if(code){ renderExam(code); return; }
+  goto('points');
+}
+
+/* ============================ NAV / MODE ============================ */
+function goto(view){
+  CURRENT_VIEW=view;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  if(view==='points') renderPoints();
+  else if(view==='bank') renderBank();
+  else if(view==='papers') renderPapers();
+  else if(view==='stats') renderStats();
+  else if(view==='users') renderUsers();
+}
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>goto(b.dataset.view));
+
+function syncModeUI(){
+  $('modeTeacher').classList.toggle('on',MODE==='teacher');
+  $('modeStudent').classList.toggle('on',MODE==='student');
+  const wrap=$('studentSelWrap');
+  if(MODE==='student'){
+    wrap.classList.remove('hidden');
+    wrap.innerHTML='<span class="muted">辅导学生：</span>'+STUDENTS.map(s=>
+      '<label><input type="checkbox" class="stuChk" value="'+s.id+'" '+(SELECTED.map(String).includes(String(s.id))?'checked':'')+'> '+esc(s.name||s.username)+'</label>'
+    ).join('')+(STUDENTS.length?'':'<span class="muted small">（暂无学生，请先在用户管理添加）</span>');
+    wrap.querySelectorAll('.stuChk').forEach(c=>c.onchange=updateMode);
+  }else{
+    wrap.classList.add('hidden');wrap.innerHTML='';
+  }
+}
+async function updateMode(){
+  const sel=[...document.querySelectorAll('.stuChk:checked')].map(c=>Number(c.value));
+  try{const d=await api('setMode',{mode:MODE,selectedStudents:sel});SELECTED=d.selectedStudents||[];toast('模式已更新')}
+  catch(e){toast(e.message)}
+}
+$('modeTeacher').onclick=async()=>{MODE='teacher';syncModeUI();await updateMode()};
+$('modeStudent').onclick=async()=>{MODE='student';syncModeUI();await updateMode()};
+
+/* ============================ POINTS HOME ============================ */
+function renderPoints(){
+  $('main').innerHTML=`
+    <div class="page-head">
+      <div><h2>雅思写作语法知识点</h2><div class="desc">按中国学生最常犯错、最易导致写作失分的顺序排列。点击知识点查看讲解，点击「练习」从题库抽题训练。</div></div>
+    </div>
+    <div id="ptList"></div>`;
+  $('ptList').innerHTML=POINTS.map(p=>`
+    <div class="pt-row">
+      <div class="pt-num">${p.sort_order}</div>
+      <div class="pt-main" data-id="${esc(p.id)}">
+        <h3>${esc(p.title)}</h3>
+        <p>${esc(p.summary)}</p>
+      </div>
+      <div class="pt-actions">
+        <button class="btn ghost sm" data-detail="${esc(p.id)}">查看讲解</button>
+        <button class="btn sm" data-practice="${esc(p.id)}">练习 →</button>
+      </div>
+    </div>`).join('');
+  $('ptList').querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>renderPointDetail(b.dataset.detail));
+  $('ptList').querySelectorAll('[data-practice]').forEach(b=>b.onclick=()=>renderPractice(b.dataset.practice));
+  $('ptList').querySelectorAll('.pt-main').forEach(b=>b.onclick=()=>renderPointDetail(b.dataset.id));
+}
+
+/* ============================ POINT DETAIL ============================ */
+async function renderPointDetail(id){
+  let d;
+  try{d=await api('getPoint',{id})}catch(e){return toast(e.message)}
+  CURRENT_POINT=id;
+  const p=d.point;
+  $('main').innerHTML=`
+    <div class="page-head">
+      <div><h2>${esc(p.title)}</h2><div class="desc">${esc(p.summary)}</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" id="goPractice">练习本知识点 →</button>
+        ${ME.role==='teacher'?'<button class="btn gray sm" id="editPoint">编辑讲解</button>':''}
+        <button class="btn ghost sm" id="backPoints">← 返回列表</button>
+      </div>
+    </div>
+    <div class="card article" id="article">${p.content}</div>`;
+  $('backPoints').onclick=()=>goto('points');
+  $('goPractice').onclick=()=>renderPractice(id);
+  const edit=$('editPoint');
+  if(edit) edit.onclick=()=>editPoint(p);
+}
+function editPoint(p){
+  $('article').innerHTML=`<div class="field"><label>标题</label><input id="epTitle" value="${esc(p.title)}"></div>
+    <div class="field"><label>一句话摘要</label><input id="epSummary" value="${esc(p.summary)}"></div>
+    <div class="field"><label>讲解内容（支持 HTML 标签）</label><textarea id="epContent" class="edit-area">${esc(p.content)}</textarea></div>
+    <div style="display:flex;gap:8px"><button class="btn" id="epSave">保存</button><button class="btn gray" id="epCancel">取消</button></div>`;
+  $('epCancel').onclick=()=>renderPointDetail(p.id);
+  $('epSave').onclick=async()=>{
+    try{
+      await api('savePoint',{id:p.id,title:$('epTitle').value,summary:$('epSummary').value,content:$('epContent').value});
+      POINTS=(await api('getPoints')).points;
+      toast('讲解已保存');renderPointDetail(p.id);
+    }catch(e){toast(e.message)}
+  };
+}
+
+/* ============================ PRACTICE ============================ */
+async function renderPractice(pointId){
+  CURRENT_POINT=pointId;
+  let d;
+  try{d=await api('getQuestions',{pointId,limit:200})}catch(e){return toast(e.message)}
+  const qs=d.questions;
+  const pt=POINTS.find(p=>p.id===pointId);
+  $('main').innerHTML=`
+    <div class="page-head">
+      <div><h2>练习 · ${esc(pt?pt.title:pointId)}</h2><div class="desc" id="pracDesc">${MODE==='student'&&SELECTED.length?'当前为学生模式，答题结果将计入所选学生正确率':'答题结果提交后显示正确答案与解析'}</div></div>
+      <div style="display:flex;gap:8px"><button class="btn ghost sm" id="openAiFromPrac">AI 出题</button><button class="btn gray sm" id="backDetail">← 讲解</button></div>
+    </div>
+    <div id="pracResult"></div>
+    <div id="quizList"></div>`;
+  $('backDetail').onclick=()=>renderPointDetail(pointId);
+  $('openAiFromPrac').onclick=()=>openPanel('ai');
+  if(!qs.length){
+    $('quizList').innerHTML=`<div class="card muted">题库中还没有这个知识点的题目。点击右下角灰色圆点用 AI 生成，或稍后再来。</div>`;
+    return;
+  }
+  $('quizList').innerHTML=qs.map((q,i)=>quizCard(q,i)).join('')+
+    `<button class="btn block" id="submitQuiz">提交答案（共 ${qs.length} 题）</button>`;
+  $('submitQuiz').onclick=()=>submitQuiz(qs);
+}
+function quizCard(q,i){
+  let body='';
+  if(q.qtype==='choice'){
+    body=(Array.isArray(q.options)?q.options:[]).map((o,k)=>{
+      const letter=String(o).trim().charAt(0);
+      return `<label class="opt" data-opt="${i}-${esc(letter)}"><input type="radio" name="q_${q.id}" value="${esc(letter)}"> ${esc(o)}</label>`;
+    }).join('');
+  }else{
+    body=`<input class="q-fill" data-ans="${q.id}" placeholder="${q.qtype==='correction'?'请输入修改后的正确句子':'请输入答案'}">`;
+  }
+  const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':'改错题';
+  const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':'correction';
+  return `<div class="q-card" data-qid="${q.id}">
+    <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span></div>
+    <div class="q-stem">${esc(q.stem)}</div>
+    <div class="q-body">${body}</div>
+    <div class="q-fb"></div>
+  </div>`;
+}
+async function submitQuiz(qs){
+  const answers={};
+  qs.forEach(q=>{
+    if(q.qtype==='choice'){
+      const el=document.querySelector(`input[name="q_${q.id}"]:checked`);
+      if(el)answers[String(q.id)]=el.value;
+    }else{
+      const el=document.querySelector(`input[data-ans="${q.id}"]`);
+      if(el&&el.value.trim())answers[String(q.id)]=el.value.trim();
+    }
+  });
+  if(!Object.keys(answers).length)return toast('请至少作答一题');
+  try{
+    const d=await api('submitPractice',{answers});
+    $('pracResult').innerHTML=`<div class="result-bar"><div class="big">${d.score} / ${d.total}</div>
+      <div class="muted">本组正确率 ${d.total?Math.round(d.score/d.total*100):0}% ${d.attributed?`· 已计入 ${d.attributed} 名学生`:''}</div></div>`;
+    d.details.forEach(x=>{
+      const card=document.querySelector(`.q-card[data-qid="${x.id}"]`);
+      if(!card)return;
+      const fb=card.querySelector('.q-fb');
+      fb.className='q-feedback '+(x.correct?'ok':'bad');
+      fb.innerHTML=(x.correct?'✓ 正确':'✗ 错误')+`　正确答案：${esc(x.answer)}`+(x.analysis?'<br>解析：'+esc(x.analysis):'');
+    });
+    $('pracResult').scrollIntoView({behavior:'smooth'});
+  }catch(e){toast(e.message)}
+}
+
+/* ============================ PANEL (AI + BANK EDIT) ============================ */
+$('grayDot').onclick=()=>openPanel('ai');
+$('panelClose').onclick=()=>$('panelOverlay').classList.add('hidden');
+$('panelOverlay').addEventListener('click',e=>{if(e.target===$('panelOverlay'))$('panelOverlay').classList.add('hidden')});
+$('tabAI').onclick=()=>openPanel('ai');
+$('tabBank').onclick=()=>openPanel('bank');
+
+function openPanel(tab){
+  if(ME.role!=='teacher'){toast('AI 出题与题库管理仅教师可用');return}
+  $('panelOverlay').classList.remove('hidden');
+  $('tabAI').classList.toggle('on',tab==='ai');
+  $('tabBank').classList.toggle('on',tab==='bank');
+  $('panelAI').classList.toggle('hidden',tab!=='ai');
+  $('panelBank').classList.toggle('hidden',tab!=='bank');
+  const opts=POINTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('');
+  $('aiPoint').innerHTML=opts;$('bankPointPanel').innerHTML=opts;
+  const target=CURRENT_POINT||(POINTS[0]&&POINTS[0].id);
+  if(target){$('aiPoint').value=target;$('bankPointPanel').value=target}
+  $('aiPoint').onchange=()=>{$('bankPointPanel').value=$('aiPoint').value;loadPanelBank()};
+  $('bankPointPanel').onchange=()=>{$('aiPoint').value=$('bankPointPanel').value;loadPanelBank()};
+  loadPanelBank();
+}
+let AI_DRAFT=[];
+$('genBtn').onclick=async()=>{
+  const btn=$('genBtn');btn.disabled=true;btn.textContent='AI 生成中…';
+  $('aiList').innerHTML='<div class="muted">正在调用 DeepSeek 生成题目，请稍候（约 10-40 秒）…</div>';
+  try{
+    const d=await api('aiGenerate',{pointId:$('aiPoint').value});
+    AI_DRAFT=d.questions||[];
+    if(!AI_DRAFT.length)throw new Error('AI 未返回题目，请重试');
+    renderAIDraft();
+    toast('已生成 '+AI_DRAFT.length+' 题，请审阅');
+  }catch(e){$('aiList').innerHTML='<div class="q-feedback bad">'+esc(e.message)+'</div>'}
+  finally{btn.disabled=false;btn.textContent='AI 生成 10 题'}
+};
+function renderAIDraft(){
+  $('aiList').innerHTML=AI_DRAFT.map((q,i)=>`
+    <div class="ai-q" data-i="${i}">
+      <div class="row">
+        <input type="checkbox" class="aiChk" checked style="width:auto">
+        <select class="aiType"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select>
+        <button class="btn red sm aiDel">删除</button>
+      </div>
+      <textarea class="aiStem" placeholder="题干">${esc(q.stem)}</textarea>
+      <input class="aiOptions" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（选择题填写，用 || 分隔，如 A. xx || B. xx）">
+      <input class="aiAnswer" value="${esc(q.answer)}" placeholder="正确答案">
+      <input class="aiAnalysis" value="${esc(q.analysis)}" placeholder="解析">
+    </div>`).join('');
+  $('aiList').querySelectorAll('.aiDel').forEach(b=>b.onclick=()=>{b.closest('.ai-q').remove()});
+}
+$('saveAI').onclick=async()=>{
+  const rows=[];
+  $('aiList').querySelectorAll('.ai-q').forEach(el=>{
+    if(!el.querySelector('.aiChk').checked)return;
+    const optsRaw=el.querySelector('.aiOptions').value.trim();
+    rows.push({
+      qtype:el.querySelector('.aiType').value,
+      stem:el.querySelector('.aiStem').value.trim(),
+      options:optsRaw?optsRaw.split('||').map(s=>s.trim()).filter(Boolean):[],
+      answer:el.querySelector('.aiAnswer').value.trim(),
+      analysis:el.querySelector('.aiAnalysis').value.trim(),
+      source:'ai'
+    });
+  });
+  if(!rows.length)return toast('没有勾选任何题目');
+  try{
+    const d=await api('saveQuestions',{pointId:$('aiPoint').value,questions:rows});
+    toast('已收入题库 '+d.count+' 题');loadPanelBank();
+  }catch(e){toast(e.message)}
+};
+async function loadPanelBank(){
+  try{
+    const d=await api('getQuestions',{pointId:$('bankPointPanel').value,limit:500});
+    $('bankListPanel').innerHTML=d.questions.length?d.questions.map(q=>`
+      <div class="bank-row" data-id="${q.id}">
+        <div class="body">
+          <div class="stem">${esc(q.stem)}</div>
+          <div class="meta">${q.qtype==='choice'?'选择':q.qtype==='fill'?'填空':'改错'} · 答案：${esc(q.answer)} · ${q.source==='ai'?'AI生成':'手工'}</div>
+        </div>
+        <div class="ops"><button class="btn ghost sm bEdit">编辑</button><button class="btn red sm bDel">删除</button></div>
+      </div>`).join(''):'<div class="muted">该知识点暂无题目</div>';
+    $('bankListPanel').querySelectorAll('.bDel').forEach(b=>b.onclick=async()=>{
+      if(!confirm('确定删除这道题？'))return;
+      try{await api('deleteQuestion',{id:Number(b.closest('.bank-row').dataset.id)});toast('已删除');loadPanelBank()}catch(e){toast(e.message)}
+    });
+    $('bankListPanel').querySelectorAll('.bEdit').forEach(b=>b.onclick=()=>editBankQuestion(b.closest('.bank-row')));
+  }catch(e){$('bankListPanel').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+function editBankQuestion(row){
+  const id=Number(row.dataset.id);
+  api('getQuestions',{limit:1000}).then(d=>{
+    const q=d.questions.find(x=>x.id===id);if(!q)return;
+    row.innerHTML=`<div class="body" style="width:100%">
+      <select class="eType" style="margin-bottom:6px"><option value="choice" ${q.qtype==='choice'?'selected':''}>选择题</option><option value="fill" ${q.qtype==='fill'?'selected':''}>填空题</option><option value="correction" ${q.qtype==='correction'?'selected':''}>改错题</option></select>
+      <textarea class="eStem" style="min-height:70px">${esc(q.stem)}</textarea>
+      <input class="eOpts" value="${esc((q.options||[]).join(' || '))}" placeholder="选项（|| 分隔）">
+      <input class="eAns" value="${esc(q.answer)}" placeholder="答案">
+      <input class="eAna" value="${esc(q.analysis)}" placeholder="解析">
+      <div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm eSave">保存</button><button class="btn gray sm eCancel">取消</button></div>
+    </div>`;
+    row.querySelector('.eCancel').onclick=()=>loadPanelBank();
+    row.querySelector('.eSave').onclick=async()=>{
+      const opts=row.querySelector('.eOpts').value.trim();
+      try{
+        await api('updateQuestion',{id,qtype:row.querySelector('.eType').value,stem:row.querySelector('.eStem').value.trim(),options:opts?opts.split('||').map(s=>s.trim()).filter(Boolean):[],answer:row.querySelector('.eAns').value.trim(),analysis:row.querySelector('.eAna').value.trim()});
+        toast('已保存');loadPanelBank();
+      }catch(e){toast(e.message)}
+    };
+  });
+}
+
+/* ============================ QUESTION BANK (compose paper) ============================ */
+let BANK_SELECTED=new Set();
+async function renderBank(){
+  $('main').innerHTML=`
+    <div class="page-head"><div><h2>题库</h2><div class="desc">按知识点与题型筛选，勾选题目组成试卷并生成学生访问链接。</div></div></div>
+    <div class="card">
+      <div class="toolbar">
+        <select id="fPoint"><option value="">全部知识点</option>${POINTS.map(p=>`<option value="${esc(p.id)}">${esc(p.title)}</option>`).join('')}</select>
+        <select id="fType"><option value="">全部题型</option><option value="choice">选择题</option><option value="fill">填空题</option><option value="correction">改错题</option></select>
+        <button class="btn ghost sm" id="fRefresh">刷新</button>
+        <span class="muted small" id="bankCount"></span>
+      </div>
+      <div id="bankTable"></div>
+      <div class="divider"></div>
+      <div class="toolbar"><input id="paperTitle" placeholder="试卷标题，如：雅思语法周测 1" style="max-width:320px"><button class="btn" id="makePaper">生成试卷链接</button><span class="muted small" id="selCount"></span></div>
+      <div id="paperUrlBox"></div>
+    </div>`;
+  $('fPoint').onchange=loadBankTable;$('fType').onchange=loadBankTable;$('fRefresh').onclick=loadBankTable;
+  $('makePaper').onclick=makePaper;
+  BANK_SELECTED=new Set();
+  await loadBankTable();
+}
+async function loadBankTable(){
+  const pointId=$('fPoint').value,qtype=$('fType').value;
+  try{
+    const d=await api('getQuestions',{pointId,qtype,limit:1000});
+    $('bankCount').textContent='共 '+d.questions.length+' 题';
+    $('bankTable').innerHTML=d.questions.length?`<table class="table"><thead><tr><th style="width:36px"></th><th>知识点</th><th>题型</th><th>题干</th><th>答案</th></tr></thead><tbody>`+
+      d.questions.map(q=>{
+        const pt=POINTS.find(p=>p.id===q.point_id);
+        return `<tr><td><input type="checkbox" class="bkChk" value="${q.id}" ${BANK_SELECTED.has(q.id)?'checked':''}></td>
+          <td>${esc(pt?pt.title:q.point_id)}</td><td>${q.qtype==='choice'?'选择':q.qtype==='fill'?'填空':'改错'}</td>
+          <td>${esc(q.stem.slice(0,90))}</td><td>${esc(q.answer)}</td></tr>`;
+      }).join('')+'</tbody></table>':'<div class="muted">没有符合条件的题目</div>';
+    $('bankTable').querySelectorAll('.bkChk').forEach(c=>c.onchange=()=>{
+      if(c.checked)BANK_SELECTED.add(Number(c.value));else BANK_SELECTED.delete(Number(c.value));
+      updateSelCount();
+    });
+    updateSelCount();
+  }catch(e){$('bankTable').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+function updateSelCount(){if($('selCount'))$('selCount').textContent='已选 '+BANK_SELECTED.size+' 题'}
+async function makePaper(){
+  if(!BANK_SELECTED.size)return toast('请先勾选题目');
+  try{
+    const d=await api('createPaper',{title:$('paperTitle').value.trim()||'雅思语法练习卷',questionIds:[...BANK_SELECTED]});
+    const url=location.origin+location.pathname+'?paper='+encodeURIComponent(d.paper.code);
+    $('paperUrlBox').innerHTML=`<div class="url-box"><input id="paperUrl" readonly value="${esc(url)}"><button class="btn sm" id="copyUrl">复制</button></div>
+      <div class="muted small" style="margin-top:6px">学生打开此链接，用自己的账号密码登录后即可答题。试卷码：${esc(d.paper.code)}</div>`;
+    $('copyUrl').onclick=()=>{$('paperUrl').select();document.execCommand('copy');toast('链接已复制')};
+    toast('试卷已生成');
+  }catch(e){toast(e.message)}
+}
+
+/* ============================ PAPERS ============================ */
+async function renderPapers(){
+  $('main').innerHTML=`<div class="page-head"><div><h2>试卷管理</h2><div class="desc">已生成的试卷及其访问链接。</div></div></div><div id="paperList"></div>`;
+  try{
+    const d=await api('listPapers');
+    $('paperList').innerHTML=d.papers.length?d.papers.map(p=>{
+      const url=location.origin+location.pathname+'?paper='+encodeURIComponent(p.code);
+      const n=(p.question_ids||[]).length;
+      return `<div class="card"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div><b>${esc(p.title)}</b> <span class="muted small">· ${n} 题 · ${esc(p.created_by)} · ${esc(new Date(p.created_at).toLocaleString('zh-CN'))}</span></div>
+        <div style="display:flex;gap:8px"><button class="btn ghost sm pOpen">打开</button><button class="btn red sm pDel">删除</button></div>
+      </div><div class="url-box"><input readonly value="${esc(url)}"><button class="btn sm pCopy">复制</button></div></div>`;
+    }).join(''):'<div class="card muted">还没有试卷。请到「题库」勾选题目生成。</div>';
+    $('paperList').querySelectorAll('.pCopy').forEach(b=>b.onclick=()=>{b.previousElementSibling.select();document.execCommand('copy');toast('已复制')});
+    $('paperList').querySelectorAll('.pOpen').forEach(b=>b.onclick=()=>{const u=b.closest('.card').querySelector('input').value;location.href=u});
+    $('paperList').querySelectorAll('.pDel').forEach(b=>b.onclick=async()=>{
+      if(!confirm('删除该试卷？相关答题记录也会删除。'))return;
+      const card=b.closest('.card');const code=card.querySelector('input').value.split('paper=')[1];
+      try{
+        const d=await api('listPapers');const p=d.papers.find(x=>code&&decodeURIComponent(code)===x.code);
+        if(p){await api('deletePaper',{id:p.id});toast('已删除');renderPapers()}
+      }catch(e){toast(e.message)}
+    });
+  }catch(e){$('paperList').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+
+/* ============================ STATS ============================ */
+async function renderStats(){
+  $('main').innerHTML=`<div class="page-head"><div><h2>学习统计</h2><div class="desc">查看所选学生在各个语法知识点上的正确率（基于已完成试卷与计入的练习）。</div></div></div>
+    <div class="card"><div class="toolbar"><label>选择学生：</label><select id="statStudent"><option value="">请选择学生</option></select></div>
+    <div id="statTable"></div></div>`;
+  try{
+    const d=await api('stats',{});
+    STUDENTS=d.students||[];
+    $('statStudent').innerHTML='<option value="">请选择学生</option>'+STUDENTS.map(s=>`<option value="${s.id}">${esc(s.name||s.username)}</option>`).join('');
+    $('statStudent').onchange=()=>loadStats($('statStudent').value);
+    if(STUDENTS.length){$('statStudent').value=STUDENTS[0].id;loadStats(STUDENTS[0].id)}
+    else $('statTable').innerHTML='<div class="muted">暂无学生，请先在「用户管理」添加学生账号。</div>';
+  }catch(e){$('statTable').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+async function loadStats(sid){
+  if(!sid){$('statTable').innerHTML='<div class="muted">请选择学生</div>';return}
+  try{
+    const d=await api('stats',{studentId:sid});
+    $('statTable').innerHTML=`<table class="table"><thead><tr><th>语法知识点</th><th>正确 / 总题</th><th>正确率</th><th style="width:220px"></th></tr></thead><tbody>`+
+      d.rows.map(r=>{
+        const acc=r.accuracy;
+        const pct=acc==null?0:acc;
+        return `<tr><td>${esc(r.title)}</td><td>${r.correct} / ${r.total}</td>
+          <td>${acc==null?'<span class="muted">未作答</span>':acc+'%'}</td>
+          <td><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></td></tr>`;
+      }).join('')+'</tbody></table>';
+  }catch(e){$('statTable').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+
+/* ============================ USERS ============================ */
+async function renderUsers(){
+  if(ME.role!=='teacher'){goto('points');return}
+  $('main').innerHTML=`<div class="page-head"><div><h2>用户管理</h2><div class="desc">添加、修改、删除用户；学生用其用户名与密码登录答题。</div></div>
+      <button class="btn" id="addUserBtn">+ 添加用户</button></div>
+    <div id="userList"></div><div id="userFormBox"></div>`;
+  $('addUserBtn').onclick=()=>showUserForm(null);
+  await loadUsers();
+}
+async function loadUsers(){
+  try{
+    const d=await api('listUsers');
+    $('userList').innerHTML=`<table class="table"><thead><tr><th>姓名</th><th>用户名</th><th>角色</th><th>注册时间</th><th>操作</th></tr></thead><tbody>`+
+      d.users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.role==='teacher'?'教师':'学生'}</td>
+        <td>${esc(new Date(u.created_at).toLocaleString('zh-CN'))}</td>
+        <td><button class="btn ghost sm uEdit" data-id="${u.id}">编辑</button> <button class="btn red sm uDel" data-id="${u.id}" data-name="${esc(u.name||u.username)}">删除</button></td></tr>`).join('')+'</tbody></table>';
+    $('userList').querySelectorAll('.uEdit').forEach(b=>b.onclick=()=>showUserForm(d.users.find(u=>u.id===Number(b.dataset.id))));
+    $('userList').querySelectorAll('.uDel').forEach(b=>b.onclick=async()=>{
+      if(!confirm('确定删除用户「'+b.dataset.name+'」？'))return;
+      try{await api('deleteUser',{id:Number(b.dataset.id)});toast('已删除');loadUsers()}catch(e){toast(e.message)}
+    });
+  }catch(e){$('userList').innerHTML='<div class="err">'+esc(e.message)+'</div>'}
+}
+function showUserForm(u){
+  const isEdit=!!u;
+  $('userFormBox').innerHTML=`<div class="card" style="margin-top:14px"><h3>${isEdit?'编辑用户':'添加用户'}</h3>
+    <div class="toolbar">
+      <div class="field" style="margin:0;flex:1"><label>姓名</label><input id="ufName" value="${esc(u?u.name:'')}"></div>
+      <div class="field" style="margin:0;flex:1"><label>用户名</label><input id="ufUser" value="${esc(u?u.username:'')}"></div>
+      <div class="field" style="margin:0;flex:1"><label>密码${isEdit?'（留空则不改）':''}</label><input id="ufPass" type="password"></div>
+      <div class="field" style="margin:0;width:120px"><label>角色</label><select id="ufRole"><option value="student" ${u&&u.role==='student'?'selected':''}>学生</option><option value="teacher" ${u&&u.role==='teacher'?'selected':''}>教师</option></select></div>
+    </div>
+    <div style="display:flex;gap:8px"><button class="btn" id="ufSave">保存</button><button class="btn gray" id="ufCancel">取消</button></div></div>`;
+  $('ufCancel').onclick=()=>$('userFormBox').innerHTML='';
+  $('ufSave').onclick=async()=>{
+    const payload={name:$('ufName').value.trim(),username:$('ufUser').value.trim(),role:$('ufRole').value};
+    if($('ufPass').value)payload.password=$('ufPass').value;
+    if(isEdit)payload.id=u.id;
+    if(!payload.username)return toast('用户名必填');
+    if(!isEdit&&!payload.password)return toast('密码必填');
+    try{await api(isEdit?'updateUser':'addUser',payload);toast('已保存');$('userFormBox').innerHTML='';loadUsers()}
+    catch(e){toast(e.message)}
+  };
+}
+
+/* ============================ STUDENT EXAM ============================ */
+async function renderExam(code){
+  CURRENT_VIEW='exam';
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.remove('active'));
+  try{
+    const d=await api('getPaper',{code});
+    $('main').innerHTML=`<div class="page-head"><div><h2>${esc(d.paper.title)}</h2>
+      <div class="desc">答题人：${esc(d.student.name||d.student.username)} · 共 ${d.questions.length} 题</div></div></div>
+      <div id="examResult"></div><div id="examList"></div>`;
+    if(!d.questions.length){$('examList').innerHTML='<div class="card muted">该试卷暂无题目</div>';return}
+    $('examList').innerHTML=d.questions.map((q,i)=>quizCard(q,i)).join('')+
+      `<button class="btn block" id="submitExam">提交试卷</button>`;
+    $('submitExam').onclick=async()=>{
+      if(!confirm('确定提交试卷？提交后不可修改。'))return;
+      const answers={};
+      d.questions.forEach(q=>{
+        if(q.qtype==='choice'){const el=document.querySelector(`input[name="q_${q.id}"]:checked`);if(el)answers[String(q.id)]=el.value}
+        else{const el=document.querySelector(`input[data-ans="${q.id}"]`);if(el&&el.value.trim())answers[String(q.id)]=el.value.trim()}
+      });
+      try{
+        const r=await api('submitPaper',{code,answers});
+        $('examResult').innerHTML=`<div class="result-bar"><div style="font-size:18px">答卷已提交</div><div class="big">${r.score} / ${r.total}</div></div>`;
+        r.details.forEach(x=>{
+          const card=document.querySelector(`.q-card[data-qid="${x.id}"]`);if(!card)return;
+          const fb=card.querySelector('.q-fb');fb.className='q-feedback '+(x.correct?'ok':'bad');
+          fb.innerHTML=(x.correct?'✓ 正确':'✗ 错误')+`　正确答案：${esc(x.answer)}`+(x.analysis?'<br>解析：'+esc(x.analysis):'');
+        });
+        $('submitExam').remove();$('examResult').scrollIntoView({behavior:'smooth'});
+      }catch(e){toast(e.message)}
+    };
+  }catch(e){$('main').innerHTML='<div class="card err">'+esc(e.message)+'</div>'}
+}
+
+/* ============================ BOOT ============================ */
+(async function boot(){
+  if(TOKEN){
+    try{
+      const v=await api('verify');
+      if(v&&v.user){await afterLogin();return}
+    }catch(e){TOKEN='';localStorage.removeItem('ieltsgram_token')}
+  }
+  $('loginWrap').classList.remove('hidden');
+})();
+</script>
+</body>
+</html>
