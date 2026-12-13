@@ -336,6 +336,8 @@ $('logoutBtn').onclick=async()=>{
   try{await api('logout')}catch(e){}
   TOKEN='';ME=null;localStorage.removeItem('ieltsgram_token');
   $('app').classList.add('hidden');$('loginWrap').classList.remove('hidden');$('grayDot').classList.add('hidden');
+  // 恢复教师界面元素，避免同一浏览器换账号登录后仍被隐藏
+  $('nav').style.display='';$('modebar').style.display='';
 };
 
 async function afterLogin(){
@@ -346,24 +348,37 @@ async function afterLogin(){
   $('loginWrap').classList.add('hidden');
   $('app').classList.remove('hidden');
   $('whoPill').textContent=(ME.name||ME.username)+(ME.role==='teacher'?' · 教师':' · 学生');
+
+  const isStudent = ME.role === 'student';
+  // 学生账号只保留答题能力：隐藏全部教师导航（知识点/题库/试卷/统计/用户管理）
+  // 和模式切换条，顶栏仅保留标题、姓名与「退出」。教师界面保持原样。
+  $('nav').style.display = isStudent ? 'none' : '';
   $('navUsers').style.display = ME.role==='teacher'?'':'none';
-  MODE=ME.role==='teacher'?MODE:'teacher';
-  if(ME.role==='teacher') syncModeUI();
-  else { $('modebar').style.display='none'; }
+  MODE=isStudent?'teacher':MODE;
+  if(isStudent){ $('modebar').style.display='none'; }
+  else { $('modebar').style.display=''; syncModeUI(); }
   syncGrayDot();
+
+  // 学生凭老师发的试卷链接进入：只渲染试卷答题页
+  const params=new URLSearchParams(location.search);
+  const code=params.get('paper');
+  if(isStudent){
+    if(code){ await renderExam(code); return; }
+    $('main').innerHTML=`<div class="page-head"><div><h2>答题入口</h2>
+      <div class="desc">请使用老师发送给你的试卷链接打开本页面，登录后即可答题。</div></div></div>
+      <div class="card muted">当前没有打开的试卷。可点击右上角「退出」退出登录。</div>`;
+    return;
+  }
 
   POINTS=(await api('getPoints')).points;
   try{ STUDENTS=(await api('listUsers')).users.filter(u=>u.role==='student'); }catch(e){ STUDENTS=[]; }
-
-  // Did we arrive via a paper URL?
-  const params=new URLSearchParams(location.search);
-  const code=params.get('paper');
   if(code){ renderExam(code); return; }
   goto('points');
 }
 
 /* ============================ NAV / MODE ============================ */
 function goto(view){
+  if(ME && ME.role==='student') return; // 学生账号只能答题，禁止进入教师页面
   CURRENT_VIEW=view;
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   if(view==='points') renderPoints();
