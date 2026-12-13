@@ -531,22 +531,54 @@ function editPoint(p){
 
 /* ============================ PRACTICE ============================ */
 let PRAC_MODE='teacher';   // 当前练习页交互模式：teacher(显示答案) | student(逐题即时判定)
+let PRAC_ONLY_UNDONE=false;
+let PRAC_QSTATS={};
+const QTYPE_ORDER={choice:0,fill:1,correction:2,translation:3};
+function pracStatHtml(q){
+  if(!SELECTED.length||!Object.keys(PRAC_QSTATS).length)return '';
+  const parts=[];
+  SELECTED.forEach(sid=>{
+    const s=STUDENTS.find(x=>String(x.id)===String(sid));
+    const st=(PRAC_QSTATS[String(sid)]||{})[String(q.id)]||{wrong:0,total:0};
+    parts.push(`<span class="pill" title="错次 / 做题次数">${esc(s?(s.name||s.username):sid)} ${st.wrong}/${st.total}</span>`);
+  });
+  return `<span class="qstat">${parts.join('')}</span>`;
+}
+function pracDone(qid){
+  return SELECTED.some(sid=>{
+    const st=(PRAC_QSTATS[String(sid)]||{})[String(qid)];
+    return st&&Number(st.total)>0;
+  });
+}
 async function renderPractice(pointId){
   CURRENT_POINT=pointId;
   let d;
   try{d=await api('getQuestions',{pointId,limit:200})}catch(e){return toast(e.message)}
-  const qs=d.questions;
+  // 固定顺序：选择题 → 填空题 → 改错题 → 中译英；同类型保持题库原顺序
+  const origin={};(d.questions||[]).forEach((q,k)=>origin[q.id]=k);
+  const qs=[...(d.questions||[])].sort((a,b)=>
+    (QTYPE_ORDER[a.qtype]??9)-(QTYPE_ORDER[b.qtype]??9)||origin[a.id]-origin[b.id]);
   const pt=POINTS.find(p=>p.id===pointId);
   PRAC_MODE=(ME.role==='teacher' && MODE==='student') ? 'student' : 'teacher';
   const isStu=PRAC_MODE==='student';
+  const showStats=ME.role==='teacher'&&SELECTED.length>0;
+  const canDelete=ME.role==='teacher'&&MODE==='teacher';
+  PRAC_QSTATS={};
+  if(showStats){
+    try{const st=await api('questionStats',{studentIds:[...SELECTED]});PRAC_QSTATS=st.stats||{}}
+    catch(e){PRAC_QSTATS={}}
+  }
   const desc=isStu
     ? (SELECTED.length?`学生模式：点选答案后立即判定，结果将计入所选 ${SELECTED.length} 名学生的正确率`
         :'学生模式：点选答案后立即判定（请先在顶部「辅导学生」中选择学生以计入正确率）')
     :'教师模式：点击「显示答案」可在原题中查看正确答案与每题解析（不计入统计）';
   $('main').innerHTML=`
     <div class="page-head">
-      <div><h2>练习 · ${esc(pt?pt.title:pointId)}</h2><div class="desc" id="pracDesc">${desc}</div></div>
-      <div style="display:flex;gap:8px">
+      <div><h2>练习 · ${esc(pt?pt.title:pointId)}</h2><div class="desc" id="pracDesc">${desc}</div>
+        ${showStats?`<div class="toolbar" style="margin-top:8px"><label class="muted small"><input type="checkbox" id="onlyUndone" ${PRAC_ONLY_UNDONE?'checked':''}> 只显示未做过题目</label><span class="muted small" style="margin-left:8px">题型后的徽标为「错次 / 做题次数」</span></div>`:''}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+        ${canDelete?'<button class="btn red sm" id="delSelected">删除所选题目</button>':''}
         ${!isStu?'<button class="btn ghost sm" id="showAnswers">显示答案</button>':''}
         <button class="btn gray sm" id="backDetail">← 讲解</button>
       </div>
@@ -555,6 +587,30 @@ async function renderPractice(pointId){
     <div id="quizList"></div>`;
   $('backDetail').onclick=()=>renderPointDetail(pointId);
   if(!isStu)$('showAnswers').onclick=()=>revealAllAnswers();
+  const renderList=()=>{
+    const list=PRAC_ONLY_UNDONE?qs.filter(q=>!pracDone(q.id)):qs;
+    if(!list.length){
+      $('quizList').innerHTML='<div class="card muted">所选学生都已做过这些题目，或没有符合条件的题目。</div>';
+      return;
+    }
+    $('quizList').innerHTML=list.map((q,i)=>quizCard(q,i,{
+      statHtml:showStats?pracStatHtml(q):'',selectable:canDelete
+    })).join('');
+    if(!isStu){
+      $('quizList').insertAdjacentHTML('beforeend','<button class="btn ghost block" id="showAnswers2">显示答案</button>');
+      $('showAnswers2').onclick=()=>revealAllAnswers();
+    }
+  };
+  const only=$('onlyUndone');
+  if(only)only.onchange=()=>{PRAC_ONLY_UNDONE=only.checked;renderList()};
+  const delBtn=$('delSelected');
+  if(delBtn)delBtn.onclick=async()=>{
+    const ids=[...document.querySelectorAll('#quizList .pracDelChk:checked')].map(c=>Number(c.value));
+    if(!ids.length)return toast('请先勾选题目');
+    if(!confirm('删除选中的 '+ids.length+' 道题？此操作不可恢复。'))return;
+    try{const r=await api('deleteQuestions',{ids});toast('已删除 '+r.deleted+' 道题');await renderPractice(pointId)}
+    catch(e){toast(e.message)}
+  };
   if(!qs.length){
     const hint = (ME && ME.role==='teacher' && MODE==='teacher')
       ? '题库中还没有这个知识点的题目。点击右下角灰色圆点用 AI 生成，或稍后再来。'
@@ -562,16 +618,9 @@ async function renderPractice(pointId){
     $('quizList').innerHTML=`<div class="card muted">${hint}</div>`;
     return;
   }
-  $('quizList').innerHTML=qs.map((q,i)=>quizCard(q,i)).join('');
-  if(isStu){
-    // 学生模式：点选即判定，无需统一提交按钮
-  }else{
-    // 教师模式：提供显示答案按钮（在标题栏），页尾再加一个方便操作
-    $('quizList').insertAdjacentHTML('beforeend','<button class="btn ghost block" id="showAnswers2">显示答案</button>');
-    $('showAnswers2').onclick=()=>revealAllAnswers();
-  }
+  renderList();
 }
-function quizCard(q,i){
+function quizCard(q,i,opts={}){
   let body='', hint='';
   if(q.qtype==='choice'){
     body=(Array.isArray(q.options)?q.options:[]).map((o,k)=>{
@@ -587,8 +636,10 @@ function quizCard(q,i){
   }
   const badge=q.qtype==='choice'?'选择题':q.qtype==='fill'?'填空题':q.qtype==='translation'?'中译英':'改错题';
   const bcls=q.qtype==='choice'?'':q.qtype==='fill'?'fill':q.qtype==='translation'?'expr':'correction';
+  const statHtml=opts.statHtml||'';
+  const delChk=opts.selectable?`<input type="checkbox" class="pracDelChk" value="${q.id}" title="勾选后在教师模式下可删除">`:'';
   return `<div class="q-card" data-qid="${q.id}" data-answer="${esc(q.answer)}" data-analysis="${esc(q.analysis)}" data-qtype="${q.qtype}">
-    <div class="q-head"><span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span></div>
+    <div class="q-head">${delChk}<span class="q-idx">第 ${i+1} 题</span><span class="badge ${bcls}">${badge}</span>${statHtml}</div>
     <div class="q-stem">${esc(q.stem)}</div>
     ${hint}
     <div class="q-body">${body}</div>
